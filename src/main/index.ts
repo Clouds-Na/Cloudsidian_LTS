@@ -15,7 +15,8 @@ function createWindow(): void {
     minHeight: 680,
     show: false,
     autoHideMenuBar: true,
-    ...(process.platform === 'linux' ? { icon } : {}),
+    // Windows 与 Linux 都显式指定窗口图标（脚手架原本只在 Linux 传，导致 Windows 任务栏一直用默认原子图标）
+    icon,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: false
@@ -44,7 +45,7 @@ function createWindow(): void {
 }
 
 app.whenReady().then(async () => {
-  electronApp.setAppUserModelId('com.electron')
+  electronApp.setAppUserModelId('com.cloudsna.cloudsidian')
 
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window)

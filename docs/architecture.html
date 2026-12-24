@@ -156,9 +156,9 @@
 <body>
 
 <header>
-  <h1>Cloudsidian 架构分层图</h1>
-  <p class="principle">
-    核心原则：<strong>单向流动 —— 上层调用下层，下层不知道上层的存在。</strong>
+      <h1>Cloudsidian 架构分层图（对应 v1.3.0+ 现状）</h1>
+      <p class="principle">
+        核心原则：<strong>单向依赖 —— 上层调用下层，下层不 import 上层</strong>（下层可通过约定 IPC 频道向桥推送事件，由上层订阅响应，不构成代码依赖）。
     本图配合《备忘录.md》第五章使用：图管全局结构，表管改代码时的具体落点。
   </p>
 </header>
@@ -173,14 +173,15 @@
     </div>
     <div class="row">
       <span class="label">干什么</span>
-      画界面、收点击和输入、管界面状态（如当前选中哪篇），调用桥上的 API 拿结果。
+      画界面、收点击和输入、管共享界面状态与草稿/自动保存、承载 CodeMirror 6 Live Preview 装饰，调用桥上的 API。
     </div>
     <div class="row">
       <span class="label">典型文件</span>
-      <code>App.vue</code><br />
-      <code>components/*.vue</code>
+      <code>App.vue</code>、<code>workspace.ts</code>（共享状态）<br />
+      <code>components/*.vue</code>（Sidebar / EditorPane / QuickOpen 等）<br />
+      <code>editor/</code>（CM6 扩展：纯规则 + 薄封装）
     </div>
-    <div class="ban">红线：禁止 import fs 直接读写硬盘；禁止把索引/链接算法写进组件。</div>
+    <div class="ban">红线：禁止 import fs 直接读写硬盘；复杂业务规则不堆进 .vue 组件。</div>
   </div>
 
   <div class="arrow">
@@ -197,7 +198,7 @@
     </div>
     <div class="row">
       <span class="label">干什么</span>
-      用 <code>contextBridge</code> 给界面开"白名单窗口"，转发 IPC 请求和结果。
+      用 <code>contextBridge</code> 给界面开"白名单窗口"，转发 <code>invoke</code> 请求与结果，并用 <code>ipcRenderer.on</code> 订阅主进程推送的事件转给界面。
     </div>
     <div class="row">
       <span class="label">典型文件</span>
@@ -222,9 +223,13 @@
     </div>
     <div class="row">
       <span class="label">干什么</span>
-      用 <code>ipcMain.handle</code> 接界面请求、检查参数、调用业务层、返回结果。<code>index.ts</code> 只管启动和建窗口。
+      用 <code>ipcMain.handle</code> 接请求、校验入参、调业务层；调用 Electron <code>dialog</code> / <code>shell</code> 系统能力（选目录、回收站、定位资源管理器）；用 <code>webContents.send</code> 推送监听事件。<code>index.ts</code> 管启动建窗与挂载。
     </div>
-    <div class="ban">红线：不在 ipc handler 里堆复杂业务；index.ts 不放功能逻辑。</div>
+    <div class="row">
+      <span class="label">典型文件</span>
+      <code>vault.ipc.ts</code>、<code>note.ipc.ts</code>、<code>watch.ipc.ts</code>
+    </div>
+    <div class="ban">红线：不在 ipc handler 里堆复杂业务；index.ts 不堆功能逻辑。</div>
   </div>
 
   <div class="arrow">
@@ -241,11 +246,12 @@
     </div>
     <div class="row">
       <span class="label">干什么</span>
-      核心规则与流程编排：双链解析、正反排索引、重命名改链规则、保存流程。
+      核心规则与流程编排：路径防越界与文件名合法性校验、原子保存防覆盖/防复活、仓库状态与上次笔记记忆、文件粘贴去重命名、外部监听防抖与自写回声内容快照比对。
     </div>
     <div class="row">
-      <span class="label">写法要求</span>
-      尽量写成纯 TypeScript 模块，方便日后用 Vitest 单独测试。
+      <span class="label">典型文件 / 要求</span>
+      <code>vaultService.ts</code>、<code>noteService.ts</code>、<code>watchService.ts</code><br />
+      纯 TypeScript，不 import Electron/Vue，编译后可直接在 Node 跑断言单测。
     </div>
     <div class="ban">红线：不知道 Vue 和窗口的存在；不直接散落 fs 调用（交给文件层）。</div>
   </div>
@@ -264,13 +270,16 @@
     </div>
     <div class="row">
       <span class="label">干什么</span>
-      唯一真正碰磁盘的一层：列目录、读写 .md、原子写入、移到回收目录。
+      碰磁盘与系统数据的一层：列目录（跳过隐藏项/符号链接）、读正文剥 BOM、原子写入（唯一 tmp + 重试）、独占新建、重命名、字节级复制、合并式全局配置读写；以及底层目录监听和系统剪贴板读写封装。
     </div>
     <div class="row">
-      <span class="label">底层工具</span>
-      Node 自带 <code>fs/promises</code>（将来监听用 chokidar）
+      <span class="label">典型文件与工具</span>
+      <code>vaultFs.ts</code>（<code>fs/promises</code>）<br />
+      <code>watcherFs.ts</code>（封装 chokidar）<br />
+      <code>clipboardFs.ts</code>（封装系统原生文件剪贴板）<br />
+      注：移入回收站由控制层调 <code>shell.trashItem</code>。
     </div>
-    <div class="ban">红线：只读写文件，不做双链业务判断；只允许主进程侧调用。</div>
+    <div class="ban">红线：只做读写不做业务判断；只允许主进程侧调用。</div>
   </div>
 
   <div class="arrow">
@@ -317,7 +326,7 @@
         <strong>结果怎么回来？</strong>请求是「<code>invoke</code>（调用）→ 主进程处理 → 把结果 Promise 传回界面」的一来一回，上图箭头表示调用与依赖方向，返回数据沿原路自动回来。
       </li>
       <li>
-        <strong>例外情况（主动通知）</strong>：以后做「外部文件修改监听」（F-11）时，主进程发现文件被别的软件改了，会主动向界面发一条事件（如 <code>vault:changed</code>）。这也是走约定的 IPC 事件通道，不是主进程直接改 Vue 变量。
+        <strong>已实现的双向通信（主动推送）</strong>：除「界面发起 → 主进程返回」的一问一答外，F-11 已启用<strong>主进程 → 界面的主动推送</strong>：监听服务判定外部文件变化后，控制层用 <code>webContents.send(VAULT_WATCH_CHANNEL, ev)</code> 推送，preload 通过 <code>onVaultExternalEvent(cb)</code> 转交界面（只传事件数据，不暴露原始 IPC event 对象），界面在 <code>workspace.ts</code> 里处理刷新或冲突弹窗。这不违反分层：仍是下层通知事件、由上层决定如何响应，主进程并不直接改 Vue 变量。
       </li>
       <li>
         <strong>什么时候改这张图？</strong>平时新增功能、新建某个 service 文件，<strong>不用改这张图</strong>（它只画稳定的大层）。只有当分层划分、目录位置、跨层通信方式发生变化时，才同步修改本图和《备忘录.md》第五章。

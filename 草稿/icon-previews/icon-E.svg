@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <radialGradient id="bgE" cx="50%" cy="42%" r="65%">
+      <stop offset="0%" stop-color="#7C3AED"/>
+      <stop offset="55%" stop-color="#4F46E5"/>
+      <stop offset="100%" stop-color="#1E1B4B"/>
+    </radialGradient>
+    <radialGradient id="haloE" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#C4B5FD" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#C4B5FD" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cloudBackE" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#C4B5FD"/>
+      <stop offset="100%" stop-color="#8B5CF6"/>
+    </linearGradient>
+    <linearGradient id="cloudMainE" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#DDD6FE"/>
+    </linearGradient>
+    <linearGradient id="ringE" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="50%" stop-color="#FDE68A"/>
+      <stop offset="100%" stop-color="#F472B6"/>
+    </linearGradient>
+    <filter id="shadowE" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="18" stdDeviation="20" flood-color="#1E1B4B" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+  <rect x="44" y="44" width="936" height="936" rx="216" fill="url(#bgE)"/>
+  <!-- 星云光晕 -->
+  <circle cx="512" cy="460" r="390" fill="url(#haloE)"/>
+  <!-- 背景繁星 -->
+  <g fill="#E0E7FF">
+    <circle cx="180" cy="200" r="7" opacity="0.8"/>
+    <circle cx="820" cy="180" r="9" opacity="0.85"/>
+    <circle cx="860" cy="430" r="6" opacity="0.7"/>
+    <circle cx="150" cy="480" r="6" opacity="0.65"/>
+    <circle cx="300" cy="140" r="5" opacity="0.7"/>
+    <circle cx="700" cy="120" r="5" opacity="0.6"/>
+  </g>
+  <path d="M 790 255 L 801 283 L 829 294 L 801 305 L 790 333 L 779 305 L 751 294 L 779 283 Z" fill="#FDE68A"/>
+  <path d="M 232 318 L 239 337 L 258 344 L 239 351 L 232 370 L 225 351 L 206 344 L 225 337 Z" fill="#BAE6FD"/>
+  <!-- 星轨圆环（后半圈在云后） -->
+  <ellipse cx="512" cy="520" rx="420" ry="150" transform="rotate(-18 512 520)" fill="none" stroke="url(#ringE)" stroke-width="22" opacity="0.55"/>
+  <!-- 后侧紫云（制造层叠） -->
+  <path d="M 276 736 C 166 736 96 664 96 582 C 96 502 156 442 234 434 C 250 340 328 272 422 272 C 468 210 548 184 624 202 C 714 224 770 302 770 396 C 860 406 928 476 928 566 C 928 668 846 736 736 736 Z" transform="translate(150, 65) scale(0.72)" fill="url(#cloudBackE)" filter="url(#shadowE)"/>
+  <!-- 主云朵 -->
+  <path d="M 276 736 C 166 736 96 664 96 582 C 96 502 156 442 234 434 C 250 340 328 272 422 272 C 468 210 548 184 624 202 C 714 224 770 302 770 396 C 860 406 928 476 928 566 C 928 668 846 736 736 736 Z" transform="translate(20, 95) scale(0.9)" fill="url(#cloudMainE)" filter="url(#shadowE)"/>
+  <!-- 星轨前半圈（压在云前，形成穿插立体感） -->
+  <path d="M 115 670 C 210 780 690 700 925 405" fill="none" stroke="url(#ringE)" stroke-width="24" stroke-linecap="round" filter="url(#shadowE)"/>
+  <!-- 轨道前端小星球 -->
+  <circle cx="214" cy="716" r="32" fill="#38BDF8" stroke="#FFFFFF" stroke-width="8"/>
+</svg>

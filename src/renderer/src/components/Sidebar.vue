@@ -194,40 +194,97 @@ onBeforeUnmount(() => {
 
     <div class="toolbar">
       <button
-        class="tool-btn"
+        class="icon-tool-btn"
         type="button"
         :disabled="!workspace.rootPath"
-        title="在选中文件夹（或根目录）下新建笔记"
+        title="新建笔记（在选中文件夹或根目录下）"
+        aria-label="新建笔记"
         @click="createNoteAction"
       >
-        ＋ 笔记
+        <svg
+          viewBox="0 0 24 24"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="#d4d4d8"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M14 2.5H6.5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V8z" />
+          <path d="M14 2.5V8h5.5" />
+          <path d="M12 11.8v5.4M9.3 14.5h5.4" stroke="#a78bfa" stroke-width="2.3" />
+        </svg>
       </button>
       <button
-        class="tool-btn"
+        class="icon-tool-btn"
         type="button"
         :disabled="!workspace.rootPath"
-        title="在选中文件夹（或根目录）下新建文件夹"
+        title="新建文件夹（在选中文件夹或根目录下）"
+        aria-label="新建文件夹"
         @click="createFolderAction"
       >
-        ＋ 文件夹
+        <svg
+          viewBox="0 0 24 24"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="#d4d4d8"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path
+            d="M21.5 18.5a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2h5l2 2.8h8a2 2 0 0 1 2 2z"
+          />
+          <path d="M12 11.2v5.6M9.2 14h5.6" stroke="#38bdf8" stroke-width="2.3" />
+        </svg>
       </button>
       <button
-        class="tool-btn"
+        class="icon-tool-btn"
         type="button"
         :disabled="!canEditSelected"
         title="重命名当前选中的文件或文件夹"
+        aria-label="重命名"
         @click="renameSelectedAction"
       >
-        重命名
+        <svg
+          viewBox="0 0 24 24"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="#d4d4d8"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M12 20.5h8.5" />
+          <path d="M16.6 3.4a2.12 2.12 0 0 1 3 3L7.5 18.5 3.5 19.5l1-4z" stroke="#fbbf24" />
+        </svg>
       </button>
       <button
-        class="tool-btn danger"
+        class="icon-tool-btn"
         type="button"
         :disabled="!canEditSelected"
         title="移入 Windows 系统回收站（可还原）"
+        aria-label="删除（移入回收站）"
         @click="deleteSelectedAction"
       >
-        删除
+        <svg
+          viewBox="0 0 24 24"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="#d4d4d8"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M3.5 6.5h17" />
+          <path d="M8.5 6.5V4.8a1.5 1.5 0 0 1 1.5-1.5h4a1.5 1.5 0 0 1 1.5 1.5v1.7" />
+          <path d="M18.8 6.5l-.9 12.7a2 2 0 0 1-2 1.8H8.1a2 2 0 0 1-2-1.8L5.2 6.5" />
+          <path d="M10 10.8v5.7M14 10.8v5.7" stroke="#f87171" stroke-width="2.2" />
+        </svg>
       </button>
       <button
         class="tool-btn today-btn"
@@ -414,6 +471,40 @@ onBeforeUnmount(() => {
 .today-btn {
   color: #cfc4ff;
   border-color: #4a4170;
+}
+
+.icon-tool-btn {
+  width: 32px;
+  height: 32px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  cursor: pointer;
+  transition:
+    background-color 0.12s ease,
+    border-color 0.12s ease;
+}
+
+.icon-tool-btn:hover:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+/* 悬停时外层轮廓（继承 svg stroke）变亮白，带自己 stroke 属性的彩色符号保持原色 */
+.icon-tool-btn:hover:not(:disabled) svg {
+  stroke: #ffffff;
+}
+
+.icon-tool-btn:disabled {
+  opacity: 0.32;
+  background-color: transparent;
+  border-color: transparent;
+  cursor: not-allowed;
 }
 
 .tool-btn {

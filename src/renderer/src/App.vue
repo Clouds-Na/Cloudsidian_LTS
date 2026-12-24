@@ -57,7 +57,7 @@ onBeforeUnmount(() => {
     </div>
 
     <footer class="status-bar">
-      <span>Cloudsidian V1.3.0 · 本地纯 Markdown 笔记</span>
+      <span>Cloudsidian V2.0.0 · 本地纯 Markdown 笔记</span>
       <span>{{ workspace.activeFilePath ? '笔记已打开' : '就绪' }}</span>
     </footer>
 
