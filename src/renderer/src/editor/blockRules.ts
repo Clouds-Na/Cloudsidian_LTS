@@ -152,13 +152,16 @@ export function computeBlockDecorations(input: BlockComputeInput): BlockDecorati
       // 3. 列表项 ListItem（只取直接子 ListMark，防误伤嵌套子列表）
       if (ref.type.name === 'ListItem') {
         let listMark: SyntaxNode | null = null
+        let hasTaskNode = false
         for (let ch = ref.node.firstChild; ch; ch = ch.nextSibling) {
           if (ch.type.name === 'ListMark') {
             listMark = ch
-            break
+          } else if (ch.type.name === 'Task') {
+            hasTaskNode = true
           }
         }
-        if (!listMark) return
+        // 任务列表项（含 Task）交由 extraRules 渲染复选框，此处跳过圆点避免区间重叠/双标记
+        if (!listMark || hasTaskNode) return
 
         const markText = docText.slice(listMark.from, listMark.to)
         // 仅处理无序列表符号（- / * / +）；有序列表 1. 保持原样不隐藏

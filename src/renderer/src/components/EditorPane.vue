@@ -7,6 +7,7 @@ import { saveActiveNote, workspace } from '../workspace'
 import { createEditorExtensions } from '../editor/baseExtensions'
 import { inlineLivePreview } from '../editor/inlineLivePreview'
 import { blockLivePreview } from '../editor/blockLivePreview'
+import { extraLivePreview } from '../editor/extraLivePreview'
 
 const hostRef = ref<HTMLDivElement | null>(null)
 const editableCompartment = new Compartment()
@@ -32,8 +33,8 @@ const statusText = computed<string>(() => {
 })
 
 function buildLivePreviewExtensions(): Extension {
-  // S2 行内 Live Preview + S3 块级 Live Preview（共用同一开关一起开/关）
-  return [inlineLivePreview(), blockLivePreview()]
+  // S2 行内 + S3 块级 + 格式防漏补充包（复选框/分割线/代码块），共用同一开关一起开/关
+  return [inlineLivePreview(), blockLivePreview(), extraLivePreview()]
 }
 
 function createState(doc: string, editable: boolean): EditorState {
