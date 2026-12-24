@@ -1,5 +1,5 @@
-appId: com.electron.app
-productName: cloudsdian
+appId: com.cloudsna.cloudsidian
+productName: Cloudsidian
 directories:
   buildResources: build
 files:
@@ -12,12 +12,22 @@ files:
 asarUnpack:
   - resources/**
 win:
-  executableName: cloudsdian
+  target:
+    - nsis
+  executableName: Cloudsidian
 nsis:
-  artifactName: ${name}-${version}-setup.${ext}
-  shortcutName: ${productName}
-  uninstallDisplayName: ${productName}
-  createDesktopShortcut: always
+  # 引导式安装（非一键静默安装）：oneClick=false 启用安装向导，允许修改安装目录
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  installerLanguages:
+    - zh_CN
+    - en_US
+  artifactName: Cloudsidian-Setup-${version}.${ext}
+  shortcutName: Cloudsidian
+  uninstallDisplayName: Cloudsidian
 mac:
   entitlementsInherit: build/entitlements.mac.plist
   extendInfo:

@@ -1,7 +1,7 @@
 {
   "name": "cloudsdian",
   "version": "1.0.0",
-  "description": "An Electron application with Vue and TypeScript",
+  "description": "一个仿 Obsidian 风格的本地 Markdown 笔记桌面应用",
   "main": "./out/main/index.js",
   "author": "example.com",
   "homepage": "https://electron-vite.org",
