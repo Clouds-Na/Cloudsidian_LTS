@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Cloudsidian 布局草稿预览</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+      background: #111114;
+      color: #dcddde;
+      padding-bottom: 40px;
+    }
+    /* 上方控制栏（只属于草稿预览页，正式软件不会有） */
+    .control-bar {
+      max-width: 1500px;
+      margin: 0 auto;
+      padding: 14px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px 24px;
+      align-items: center;
+      background: #26242c;
+      border-bottom: 2px solid #8b7cf6;
+    }
+    .control-title {
+      font-weight: 700;
+      color: #c4b5fd;
+      font-size: 14px;
+      width: 100%;
+    }
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: #b8b8c0;
+    }
+    .control-group button {
+      padding: 6px 12px;
+      border: 1px solid #45434f;
+      background: #33313c;
+      color: #dcddde;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .control-group button:hover { border-color: #8b7cf6; }
+    .control-group button.active {
+      background: #8b7cf6;
+      border-color: #8b7cf6;
+      color: #fff;
+    }
+
+    /* 缩放容器：让 1440 宽的模拟窗口能完整放进浏览器里看 */
+    .stage {
+      margin: 24px auto 0;
+      width: fit-content;
+      transform-origin: top center;
+    }
+
+    /* 模拟软件窗口外框 */
+    .window-frame {
+      width: 1440px;
+      height: 860px;
+      margin: 0 auto;
+      background: #1e1e22;
+      border: 2px solid #5b4fcf;
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
+    }
+    .window-frame.no-frame {
+      border-radius: 0;
+      border-color: #3a3a42;
+    }
+    .titlebar {
+      height: 34px;
+      background: #2b2a33;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      font-size: 13px;
+      color: #cfcfd6;
+      border-bottom: 1px solid #3a3944;
+      flex-shrink: 0;
+    }
+    .titlebar-btns {
+      display: flex;
+      gap: 22px;
+      font-size: 14px;
+      color: #b0b0ba;
+    }
+    .titlebar-note {
+      font-size: 11px;
+      color: #8f8d99;
+      margin-left: 12px;
+    }
+
+    /* 软件主体区域 */
+    .app-layout {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* 区域通用角标（只为让你看清哪块是哪块，正式版会去掉或换成真实按钮） */
+    .region-tag {
+      display: inline-block;
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(139, 124, 246, 0.18);
+      color: #b9adff;
+      font-weight: 400;
+    }
+
+    /* 1. 左侧文件栏 */
+    .sidebar {
+      width: 240px;
+      flex-shrink: 0;
+      background: #19191d;
+      border-right: 1px solid #2c2c33;
+      display: flex;
+      flex-direction: column;
+      padding: 10px 0;
+    }
+    .vault-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 14px 12px;
+      border-bottom: 1px solid #28282e;
+      font-weight: 600;
+      font-size: 14px;
+    }
+    .mini-btn {
+      font-size: 11px;
+      color: #b9adff;
+      border: 1px solid #3d3856;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+    .sidebar-actions {
+      display: flex;
+      gap: 8px;
+      padding: 10px 14px 6px;
+      font-size: 12px;
+      color: #b5b5be;
+    }
+    .sidebar-actions span {
+      background: #25252c;
+      padding: 3px 8px;
+      border-radius: 4px;
+    }
+    .file-tree {
+      flex: 1;
+      padding: 6px 8px;
+      font-size: 13px;
+      line-height: 2;
+      color: #c6c6ce;
+      overflow: hidden;
+    }
+    .file-item { padding: 0 8px; border-radius: 5px; }
+    .file-item.folder { color: #a5a3b0; font-weight: 600; margin-top: 4px; }
+    .file-item.indent { padding-left: 28px; font-size: 13px; }
+    .file-item.selected { background: rgba(139, 124, 246, 0.22); color: #fff; }
+    .sidebar-footer {
+      padding: 8px 14px 4px;
+      font-size: 11px;
+      color: #777582;
+    }
+
+    /* 中间主区域（标签栏 + 编辑/预览） */
+    .main-col {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .tabs-bar {
+      height: 38px;
+      flex-shrink: 0;
+      background: #19191d;
+      border-bottom: 1px solid #2c2c33;
+      display: flex;
+      align-items: stretch;
+      padding: 0 8px;
+      gap: 4px;
+      font-size: 12px;
+    }
+    .tab {
+      display: flex;
+      align-items: center;
+      padding: 0 14px;
+      color: #9b9aa6;
+      border-bottom: 2px solid transparent;
+      gap: 8px;
+    }
+    .tab.active {
+      background: #24242b;
+      color: #f0f0f5;
+      border-bottom-color: #8b7cf6;
+    }
+    .tabs-hint {
+      margin-left: auto;
+      align-self: center;
+      font-size: 11px;
+      color: #6f6d7b;
+      padding-right: 6px;
+    }
+
+    .split-work {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+    }
+    .pane {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .editor-pane { background: #1e1e22; }
+    .divider-v {
+      width: 4px;
+      flex-shrink: 0;
+      background: #2c2c33;
+      position: relative;
+    }
+    .divider-v:hover { background: #8b7cf6; }
+    .pane-header {
+      height: 34px;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #a3a2ae;
+      border-bottom: 1px solid #2a2a31;
+      background: #212126;
+      flex-shrink: 0;
+    }
+    .editor-body {
+      padding: 20px 26px;
+      font-family: Consolas, 'Courier New', monospace;
+      font-size: 14px;
+      line-height: 2;
+      color: #d5d5de;
+      white-space: pre-wrap;
+    }
+    .editor-body .ln { color: #5c5b66; display: inline-block; width: 28px; user-select: none; }
+    .editor-body .md-sym { color: #8b7cf6; }
+    .editor-body .link { color: #a88bfa; }
+
+    .preview-body {
+      padding: 18px 28px;
+      font-size: 14px;
+      line-height: 1.8;
+      color: #d8d8df;
+      overflow: hidden;
+    }
+    .preview-body h1 { font-size: 26px; margin: 0 0 12px; color: #fff; }
+    .preview-body h2 { font-size: 19px; margin: 20px 0 8px; color: #f0f0f5; }
+    .preview-body ul { padding-left: 22px; margin: 8px 0; }
+    .preview-body li { margin: 3px 0; }
+    .preview-body .wiki-link { color: #a88bfa; border-bottom: 1px dashed rgba(168,139,250,0.4); cursor: pointer; }
+    .preview-body blockquote {
+      margin: 14px 0;
+      padding: 6px 14px;
+      border-left: 3px solid #8b7cf6;
+      background: rgba(139, 124, 246, 0.08);
+      color: #c8c2e8;
+    }
+
+    /* 右侧反链面板（方案 B 才显示） */
+    .right-panel {
+      width: 250px;
+      flex-shrink: 0;
+      background: #19191d;
+      border-left: 1px solid #2c2c33;
+      padding: 12px 14px;
+      font-size: 13px;
+      display: none;
+    }
+    .app-layout.show-right .right-panel { display: block; }
+    .right-panel h4 {
+      margin: 0 0 10px;
+      font-size: 12px;
+      color: #b5b5c0;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .backlink-card {
+      background: #232329;
+      border: 1px solid #33323d;
+      border-radius: 6px;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+    }
+    .backlink-card .bl-title { color: #a88bfa; font-size: 12px; margin-bottom: 4px; }
+    .backlink-card .bl-text { color: #9d9ca8; font-size: 11px; line-height: 1.5; }
+
+    .status-bar {
+      height: 26px;
+      flex-shrink: 0;
+      background: #19191d;
+      border-top: 1px solid #2c2c33;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      font-size: 11px;
+      color: #8d8c98;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="control-bar">
+    <div class="control-title">🛠 布局草稿预览（这里只是给你看效果的网页，正式软件不会有上面这条紫色控制栏）</div>
+
+    <div class="control-group">
+      <span>布局方案：</span>
+      <button id="btnA" class="active" onclick="setLayout('A')">方案 A：三栏（文件 + 编辑 + 预览）</button>
+      <button id="btnB" onclick="setLayout('B')">方案 B：带最右侧「反向链接栏」</button>
+    </div>
+
+    <div class="control-group">
+      <span>默认窗口尺寸（逻辑像素）：</span>
+      <button class="size-btn active" onclick="setSize(1440, 860, this)">1440 × 860（推荐）</button>
+      <button class="size-btn" onclick="setSize(1280, 800, this)">1280 × 800（紧凑）</button>
+      <button class="size-btn" onclick="setSize(1600, 920, this)">1600 × 920（宽敞）</button>
+    </div>
+
+    <div class="control-group">
+      <button onclick="toggleFrame()">显示/隐藏窗口外框</button>
+      <label style="cursor:pointer; user-select:none;">
+        <input type="checkbox" checked onchange="toggleTabs(this.checked)" /> 顶部标签栏外观（功能属 F-15，P2 已搁置）
+      </label>
+    </div>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="window-frame" id="winFrame">
+      <!-- 模拟 Windows 标题栏 -->
+      <div class="titlebar" id="titlebar">
+        <div>❄ Cloudsidian <span class="titlebar-note">（窗口默认标题栏，模拟大小见上方选择）</span></div>
+        <div class="titlebar-btns"><span>—</span><span>□</span><span>✕</span></div>
+      </div>
+
+      <!-- 软件界面骨架 -->
+      <div class="app-layout" id="appLayout">
+        <!-- 左：文件侧栏 -->
+        <aside class="sidebar">
+          <div class="vault-bar">
+            <span>📚 我的笔记库</span>
+            <span class="mini-btn">切换仓库</span>
+          </div>
+          <div class="sidebar-actions">
+            <span>＋ 新建笔记</span>
+            <span>＋ 文件夹</span>
+          </div>
+          <div class="file-tree">
+            <div class="file-item folder">📁 读书摘录</div>
+            <div class="file-item indent">原则.md</div>
+            <div class="file-item indent">认知觉醒.md</div>
+            <div class="file-item selected">📄 项目想法.md</div>
+            <div class="file-item">📄 灵感草稿.md</div>
+            <div class="file-item">📄 欢迎来到 Cloudsidian.md</div>
+          </div>
+          <div class="sidebar-footer">
+            <span class="region-tag">F-02 仓库/文件列表</span>
+            <span class="region-tag">F-03 文件管理</span>
+          </div>
+        </aside>
+
+        <!-- 中：标签栏 + 编辑/预览 -->
+        <div class="main-col">
+          <div class="tabs-bar" id="tabsBar">
+            <div class="tab active">📄 项目想法</div>
+            <div class="tab">📄 灵感草稿</div>
+            <div class="tabs-hint">标签栏外观（多标签功能对应 F-15，暂缓）</div>
+          </div>
+
+          <div class="split-work">
+            <!-- 编辑区 -->
+            <section class="pane editor-pane">
+              <div class="pane-header">
+                <span>编辑区（写 Markdown 源码）</span>
+                <span class="region-tag">F-04 · CodeMirror 6</span>
+              </div>
+              <div class="editor-body"><span class="ln">1</span><span class="md-sym"># </span>项目想法
+
+<span class="ln">2</span>做一个属于自己的本地笔记软件，比如链接到<span class="link">[[灵感草稿]]</span>。
+
+<span class="ln">3</span><span class="md-sym">## </span>今天想记的事
+<span class="ln">4</span><span class="md-sym">- </span>笔记存在自己的文件夹里，不被软件绑架
+<span class="ln">5</span><span class="md-sym">- </span>支持双向链接和反向链接
+
+<span class="ln">6</span><span class="md-sym">&gt; </span>知道即能做到。</div>
+            </section>
+
+            <div class="divider-v" title="两栏之间的分隔条（后期可做成拖动调宽）"></div>
+
+            <!-- 预览区 -->
+            <section class="pane">
+              <div class="pane-header">
+                <span>预览区（渲染后的阅读效果）</span>
+                <span class="region-tag">F-05 · markdown-it</span>
+              </div>
+              <div class="preview-body">
+                <h1>项目想法</h1>
+                <p>做一个属于自己的本地笔记软件，比如链接到 <span class="wiki-link">灵感草稿</span>。</p>
+                <h2>今天想记的事</h2>
+                <ul>
+                  <li>笔记存在自己的文件夹里，不被软件绑架</li>
+                  <li>支持双向链接和反向链接</li>
+                </ul>
+                <blockquote>知道即能做到。</blockquote>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <!-- 右：反向链接栏（方案 B 显示） -->
+        <aside class="right-panel">
+          <h4>反向链接 <span class="region-tag">F-07</span></h4>
+          <div class="backlink-card">
+            <div class="bl-title">灵感草稿.md</div>
+            <div class="bl-text">……想法和 [[项目想法]] 可以合并到一起……</div>
+          </div>
+          <div class="backlink-card">
+            <div class="bl-title">欢迎来到 Cloudsidian.md</div>
+            <div class="bl-text">……先去写第一篇 [[项目想法]] 试试双链……</div>
+          </div>
+          <p style="font-size:11px; color:#777582; line-height:1.6; margin-top:14px;">
+            这个右侧面板用来显示「反向链接」（F-07，属于 MVP 的 P0）。不放它的话，反链也可以做成编辑区上方/下方的一个小抽屉。
+          </p>
+        </aside>
+      </div>
+
+      <!-- 底部状态栏 -->
+      <div class="status-bar">
+        <span>就绪 · 仓库路径示意：D:\笔记\示例仓库</span>
+        <span>当前窗口大小：1440 × 860（对应备忘录窗口默认尺寸设置）</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function setLayout(mode) {
+      const layout = document.getElementById('appLayout')
+      layout.classList.toggle('show-right', mode === 'B')
+      document.getElementById('btnA').classList.toggle('active', mode === 'A')
+      document.getElementById('btnB').classList.toggle('active', mode === 'B')
+    }
+
+    function setSize(w, h, btn) {
+      const frame = document.getElementById('winFrame')
+      frame.style.width = w + 'px'
+      frame.style.height = h + 'px'
+      document.querySelectorAll('.size-btn').forEach(b => b.classList.remove('active'))
+      if (btn) btn.classList.add('active')
+      document.querySelector('.status-bar span:last-child').textContent =
+        '当前窗口大小：' + w + ' × ' + h
+      fitStage()
+    }
+
+    function toggleFrame() {
+      const f = document.getElementById('winFrame')
+      f.classList.toggle('no-frame')
+      document.getElementById('titlebar').style.display =
+        f.classList.contains('no-frame') ? 'none' : 'flex'
+    }
+
+    function toggleTabs(checked) {
+      document.getElementById('tabsBar').style.display = checked ? 'flex' : 'none'
+    }
+
+    // 让模拟窗口按比例缩小塞进浏览器，避免你左右滚动才能看全
+    function fitStage() {
+      const frame = document.getElementById('winFrame')
+      const stage = document.getElementById('stage')
+      const availW = window.innerWidth - 40
+      const scale = Math.min(1, availW / frame.offsetWidth)
+      frame.style.transform = 'scale(' + scale + ')'
+      frame.style.transformOrigin = 'top left'
+      stage.style.width = (frame.offsetWidth * scale) + 'px'
+      stage.style.height = (frame.offsetHeight * scale) + 'px'
+    }
+    window.addEventListener('resize', fitStage)
+    fitStage()
+  </script>
+</body>
+</html>

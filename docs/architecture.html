@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Cloudsidian 架构分层图</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 32px 40px;
+      font-family: system-ui, -apple-system, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+      background: #f6f7f9;
+      color: #1f2328;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    header {
+      max-width: 1600px;
+      margin: 0 auto 20px;
+    }
+    h1 { margin: 0 0 6px; font-size: 22px; }
+    .principle {
+      margin: 0;
+      color: #444c56;
+      font-size: 13px;
+    }
+    .principle strong { color: #0969da; }
+
+    /* 主流程：横向分层方块 + 箭头 */
+    .flow {
+      max-width: 1600px;
+      margin: 0 auto;
+      display: flex;
+      align-items: stretch;
+      gap: 0;
+    }
+    .card {
+      flex: 1;
+      min-width: 0;
+      background: #ffffff;
+      border: 2px solid #8c959e;
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+    }
+    .card h2 {
+      margin: 0 0 4px;
+      font-size: 15px;
+      color: #111;
+    }
+    .card .layer-name {
+      font-size: 11px;
+      color: #57606a;
+      margin-bottom: 10px;
+      font-weight: normal;
+    }
+    .card .row { margin-bottom: 8px; }
+    .card .label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      color: #57606a;
+      margin-bottom: 2px;
+    }
+    .card code {
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      background: #f0f2f5;
+      padding: 1px 4px;
+      border-radius: 3px;
+      word-break: break-all;
+    }
+    .card .ban {
+      margin-top: auto;
+      padding-top: 8px;
+      border-top: 1px dashed #d0d7de;
+      color: #b42318;
+      font-size: 12px;
+    }
+    .card.process { border-color: #2563eb; }
+    .card.storage { border-color: #667085; background: #eef0f3; }
+
+    .arrow {
+      width: 58px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 0 2px;
+      color: #344054;
+      text-align: center;
+    }
+    .arrow .arrow-label {
+      font-size: 11px;
+      line-height: 1.35;
+      margin-bottom: 4px;
+      color: #1d4ed8;
+      word-break: break-all;
+    }
+    .arrow .arrow-line {
+      font-size: 22px;
+      line-height: 1;
+      font-weight: 700;
+      color: #475467;
+    }
+
+    /* 共享契约横条 */
+    .shared-wrap {
+      max-width: 1600px;
+      margin: 18px auto 0;
+      border: 2px dashed #7c3aed;
+      border-radius: 8px;
+      background: #faf7ff;
+      padding: 10px 14px;
+    }
+    .shared-wrap h3 {
+      margin: 0 0 4px;
+      font-size: 14px;
+      color: #5b21b6;
+    }
+    .shared-wrap p { margin: 0; color: #3f3f46; }
+
+    /* 底部说明两块 */
+    .bottom-grid {
+      max-width: 1600px;
+      margin: 24px auto 0;
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 20px;
+    }
+    .box {
+      background: #fff;
+      border: 1px solid #d0d7de;
+      border-radius: 8px;
+      padding: 14px 18px;
+    }
+    .box h3 { margin: 0 0 10px; font-size: 15px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    th, td {
+      border: 1px solid #e5e7eb;
+      padding: 6px 8px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: #f3f4f6; font-weight: 600; }
+    ul { margin: 0; padding-left: 18px; }
+    li { margin-bottom: 6px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Cloudsidian 架构分层图</h1>
+  <p class="principle">
+    核心原则：<strong>单向流动 —— 上层调用下层，下层不知道上层的存在。</strong>
+    本图配合《备忘录.md》第五章使用：图管全局结构，表管改代码时的具体落点。
+  </p>
+</header>
+
+<div class="flow">
+  <!-- 1. 界面层 -->
+  <div class="card">
+    <h2>界面层 <span class="layer-name">View / Renderer</span></h2>
+    <div class="row">
+      <span class="label">目录</span>
+      <code>src/renderer/</code>
+    </div>
+    <div class="row">
+      <span class="label">干什么</span>
+      画界面、收点击和输入、管界面状态（如当前选中哪篇），调用桥上的 API 拿结果。
+    </div>
+    <div class="row">
+      <span class="label">典型文件</span>
+      <code>App.vue</code><br />
+      <code>components/*.vue</code>
+    </div>
+    <div class="ban">红线：禁止 import fs 直接读写硬盘；禁止把索引/链接算法写进组件。</div>
+  </div>
+
+  <div class="arrow">
+    <div class="arrow-label">API 调用</div>
+    <div class="arrow-line">→</div>
+  </div>
+
+  <!-- 2. 桥 -->
+  <div class="card process">
+    <h2>桥（安全边界） <span class="layer-name">Preload</span></h2>
+    <div class="row">
+      <span class="label">目录</span>
+      <code>src/preload/</code>
+    </div>
+    <div class="row">
+      <span class="label">干什么</span>
+      用 <code>contextBridge</code> 给界面开"白名单窗口"，转发 IPC 请求和结果。
+    </div>
+    <div class="row">
+      <span class="label">典型文件</span>
+      <code>index.ts</code><br />
+      <code>index.d.ts</code>（类型声明）
+    </div>
+    <div class="ban">红线：不暴露原始 ipcRenderer 或 fs；不写业务逻辑，只做转发。</div>
+  </div>
+
+  <div class="arrow">
+    <div class="arrow-label">IPC 调用</div>
+    <div class="arrow-line">→</div>
+  </div>
+
+  <!-- 3. 控制层 -->
+  <div class="card process">
+    <h2>控制层 <span class="layer-name">Controller</span></h2>
+    <div class="row">
+      <span class="label">目录</span>
+      <code>src/main/</code>（启动）<br />
+      <code>src/main/ipc/</code>（接请求）
+    </div>
+    <div class="row">
+      <span class="label">干什么</span>
+      用 <code>ipcMain.handle</code> 接界面请求、检查参数、调用业务层、返回结果。<code>index.ts</code> 只管启动和建窗口。
+    </div>
+    <div class="ban">红线：不在 ipc handler 里堆复杂业务；index.ts 不放功能逻辑。</div>
+  </div>
+
+  <div class="arrow">
+    <div class="arrow-label">调用业务函数</div>
+    <div class="arrow-line">→</div>
+  </div>
+
+  <!-- 4. 业务层 -->
+  <div class="card process">
+    <h2>业务层 <span class="layer-name">Service</span></h2>
+    <div class="row">
+      <span class="label">目录</span>
+      <code>src/main/services/</code>
+    </div>
+    <div class="row">
+      <span class="label">干什么</span>
+      核心规则与流程编排：双链解析、正反排索引、重命名改链规则、保存流程。
+    </div>
+    <div class="row">
+      <span class="label">写法要求</span>
+      尽量写成纯 TypeScript 模块，方便日后用 Vitest 单独测试。
+    </div>
+    <div class="ban">红线：不知道 Vue 和窗口的存在；不直接散落 fs 调用（交给文件层）。</div>
+  </div>
+
+  <div class="arrow">
+    <div class="arrow-label">调用读写函数</div>
+    <div class="arrow-line">→</div>
+  </div>
+
+  <!-- 5. 文件数据层 -->
+  <div class="card process">
+    <h2>文件数据层 <span class="layer-name">Mapper / 存储适配</span></h2>
+    <div class="row">
+      <span class="label">目录</span>
+      <code>src/main/fs/</code>
+    </div>
+    <div class="row">
+      <span class="label">干什么</span>
+      唯一真正碰磁盘的一层：列目录、读写 .md、原子写入、移到回收目录。
+    </div>
+    <div class="row">
+      <span class="label">底层工具</span>
+      Node 自带 <code>fs/promises</code>（将来监听用 chokidar）
+    </div>
+    <div class="ban">红线：只读写文件，不做双链业务判断；只允许主进程侧调用。</div>
+  </div>
+
+  <div class="arrow">
+    <div class="arrow-label">读写磁盘</div>
+    <div class="arrow-line">→</div>
+  </div>
+
+  <!-- 6. 本地磁盘 -->
+  <div class="card storage" style="max-width: 150px; flex: 0.55;">
+    <h2>本地磁盘</h2>
+    <div class="layer-name">存储介质（非代码层）</div>
+    <div class="row">
+      用户选中的仓库文件夹里的纯 <code>.md</code> 文件（唯一事实源）。
+    </div>
+  </div>
+</div>
+
+<div class="shared-wrap">
+  <h3>共享契约层：<code>src/shared/</code>（供界面、Preload、主进程三方共同 import）</h3>
+  <p>
+    只放跨进程都要用到的<strong>类型定义（interface/type）、IPC 消息名称常量、纯工具常量</strong>。例如"一篇笔记摘要长什么样（路径、文件名）"。
+    这样 TS 能同时检查界面、桥、主进程三边的数据格式对不对；本目录禁止放 Vue 组件或 Node fs 代码，也不存放运行中的业务状态。
+  </p>
+</div>
+
+<div class="bottom-grid">
+  <div class="box">
+    <h3>改一个功能时，应该动哪几层？（以 F-02 打开本地文件夹为例）</h3>
+    <table>
+      <tr><th>步骤</th><th>动哪个位置</th><th>干什么</th></tr>
+      <tr><td>1. 先约定数据结构</td><td><code>src/shared/</code></td><td>定义返回给界面的文件项类型（路径、文件名等）和 IPC 通道名。</td></tr>
+      <tr><td>2. 文件层写磁盘操作</td><td><code>src/main/fs/</code></td><td>写一个读目录并筛出 .md 的函数（纯文件操作，不懂界面）。</td></tr>
+      <tr><td>3. 业务层编排规则</td><td><code>src/main/services/</code></td><td>如需要排序、过滤隐藏目录、更新索引，在这里组合文件层的结果。</td></tr>
+      <tr><td>4. 控制层挂接口</td><td><code>src/main/ipc/</code> + <code>src/main/index.ts</code></td><td>在 ipc 模块用 <code>ipcMain.handle</code> 注册接口并在启动时挂载。</td></tr>
+      <tr><td>5. 桥暴露白名单方法</td><td><code>src/preload/</code></td><td>在 <code>window.api</code> 上挂一个 <code>selectVault()</code>，转调 IPC，并配好类型。</td></tr>
+      <tr><td>6. 界面调用并展示</td><td><code>src/renderer/</code></td><td>按钮点击调用 <code>window.api.selectVault()</code>，把返回数组填进列表变量。</td></tr>
+    </table>
+  </div>
+
+  <div class="box">
+    <h3>两条补充说明 & 本图维护规则</h3>
+    <ul>
+      <li>
+        <strong>结果怎么回来？</strong>请求是「<code>invoke</code>（调用）→ 主进程处理 → 把结果 Promise 传回界面」的一来一回，上图箭头表示调用与依赖方向，返回数据沿原路自动回来。
+      </li>
+      <li>
+        <strong>例外情况（主动通知）</strong>：以后做「外部文件修改监听」（F-11）时，主进程发现文件被别的软件改了，会主动向界面发一条事件（如 <code>vault:changed</code>）。这也是走约定的 IPC 事件通道，不是主进程直接改 Vue 变量。
+      </li>
+      <li>
+        <strong>什么时候改这张图？</strong>平时新增功能、新建某个 service 文件，<strong>不用改这张图</strong>（它只画稳定的大层）。只有当分层划分、目录位置、跨层通信方式发生变化时，才同步修改本图和《备忘录.md》第五章。
+      </li>
+    </ul>
+  </div>
+</div>
+
+</body>
+</html>

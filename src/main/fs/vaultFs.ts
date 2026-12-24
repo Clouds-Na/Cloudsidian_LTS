@@ -1,0 +1,146 @@
+// 文件数据层：唯一在本模块内直接使用 fs/promises 的地方
+import { promises as fs } from 'fs'
+import { dirname, join } from 'path'
+import type { VaultNode } from '../../shared/vault'
+
+/**
+ * 递归读取目录树（只读）。
+ * 规则：跳过 . 开头的隐藏项；跳过符号链接防死循环；单个目录无权限时跳过不崩溃。
+ */
+export async function readVaultTree(rootDir: string): Promise<VaultNode[]> {
+  return walkDirectory(rootDir)
+}
+
+async function walkDirectory(dir: string): Promise<VaultNode[]> {
+  let entries
+  try {
+    entries = await fs.readdir(dir, { withFileTypes: true })
+  } catch (error) {
+    console.warn(`[vaultFs] 无法读取目录，已跳过: ${dir}`, error)
+    return []
+  }
+
+  const nodes: VaultNode[] = []
+  for (const entry of entries) {
+    if (entry.name.startsWith('.') || entry.isSymbolicLink()) continue
+
+    const fullPath = join(dir, entry.name)
+    if (entry.isDirectory()) {
+      const children = await walkDirectory(fullPath)
+      nodes.push({ name: entry.name, fullPath, isDirectory: true, children })
+    } else if (entry.isFile() && entry.name.toLowerCase().endsWith('.md')) {
+      nodes.push({ name: entry.name, fullPath, isDirectory: false })
+    }
+  }
+
+  return nodes.sort((a, b) => {
+    if (a.isDirectory !== b.isDirectory) return a.isDirectory ? -1 : 1
+    return a.name.localeCompare(b.name, 'zh-CN')
+  })
+}
+
+export async function isDirectory(targetPath: string): Promise<boolean> {
+  try {
+    return (await fs.stat(targetPath)).isDirectory()
+  } catch {
+    return false
+  }
+}
+
+export async function isFile(targetPath: string): Promise<boolean> {
+  try {
+    return (await fs.stat(targetPath)).isFile()
+  } catch {
+    return false
+  }
+}
+
+export async function pathExists(targetPath: string): Promise<boolean> {
+  try {
+    await fs.access(targetPath)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** 读取文本正文并剥掉 UTF-8 BOM（首字符编码 0xFEFF） */
+export async function readNoteText(fullPath: string): Promise<string> {
+  const raw = await fs.readFile(fullPath, 'utf-8')
+  return raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw
+}
+
+/**
+ * 原子写入笔记正文：先写同目录临时文件，再 rename 覆盖。
+ * 刻意【不自动创建父目录】：若父目录已被删除，写临时文件直接失败，防已删除笔记被"复活"。
+ */
+export async function writeNoteAtomic(fullPath: string, content: string): Promise<void> {
+  const tmpPath = `${fullPath}.${process.pid}.tmp`
+  try {
+    await fs.writeFile(tmpPath, content, 'utf-8')
+    // rename 前再确认一次目标文件仍存在，防删除过程中并发写把文件重建出来
+    if (!(await pathExists(fullPath))) {
+      await fs.unlink(tmpPath).catch(() => undefined)
+      throw new Error('目标笔记已不存在，已取消写入')
+    }
+    await fs.rename(tmpPath, fullPath)
+  } catch (error) {
+    await fs.unlink(tmpPath).catch(() => undefined)
+    throw error
+  }
+}
+
+/** 新建文件：flag 'wx' 表示若已存在则直接失败，绝不覆盖旧文件 */
+export async function createNewFile(dirPath: string, fileName: string): Promise<string> {
+  const target = join(dirPath, fileName)
+  await fs.writeFile(target, '', { encoding: 'utf-8', flag: 'wx' })
+  return target
+}
+
+/** 新建文件夹：不递归创建，已存在则报错 */
+export async function createNewFolder(dirPath: string, folderName: string): Promise<string> {
+  const target = join(dirPath, folderName)
+  await fs.mkdir(target)
+  return target
+}
+
+export async function renamePath(oldPath: string, newPath: string): Promise<void> {
+  await fs.rename(oldPath, newPath)
+}
+
+interface AppStateFile {
+  lastVaultPath?: string
+}
+
+export async function readLastVaultPath(stateFilePath: string): Promise<string | null> {
+  try {
+    const raw = await fs.readFile(stateFilePath, 'utf-8')
+    const cleanRaw = raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw
+    const parsed = JSON.parse(cleanRaw) as AppStateFile
+    return typeof parsed.lastVaultPath === 'string' && parsed.lastVaultPath.length > 0
+      ? parsed.lastVaultPath
+      : null
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+      console.warn('[vaultFs] 读取仓库状态配置失败，回退为默认状态:', error)
+    }
+    return null
+  }
+}
+
+/** 全局配置文件写入：原子写入，可在系统 userData 目录自动建目录 */
+export async function writeLastVaultPathAtomic(
+  stateFilePath: string,
+  vaultPath: string
+): Promise<void> {
+  await fs.mkdir(dirname(stateFilePath), { recursive: true })
+  const tmpPath = `${stateFilePath}.${process.pid}.tmp`
+  const content: AppStateFile = { lastVaultPath: vaultPath }
+  try {
+    await fs.writeFile(tmpPath, JSON.stringify(content, null, 2), 'utf-8')
+    await fs.rename(tmpPath, stateFilePath)
+  } catch (error) {
+    await fs.unlink(tmpPath).catch(() => undefined)
+    throw error
+  }
+}
