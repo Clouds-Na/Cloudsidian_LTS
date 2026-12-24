@@ -1,12 +1,17 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Compartment, EditorState } from '@codemirror/state'
+import type { Extension } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { saveActiveNote, workspace } from '../workspace'
 import { createEditorExtensions } from '../editor/baseExtensions'
+import { inlineLivePreview } from '../editor/inlineLivePreview'
+import { blockLivePreview } from '../editor/blockLivePreview'
 
 const hostRef = ref<HTMLDivElement | null>(null)
 const editableCompartment = new Compartment()
+const livePreviewCompartment = new Compartment()
+const livePreviewEnabled = ref<boolean>(true)
 let view: EditorView | null = null
 
 const isDirty = computed<boolean>(
@@ -26,11 +31,17 @@ const statusText = computed<string>(() => {
   return '已保存'
 })
 
+function buildLivePreviewExtensions(): Extension {
+  // S2 行内 Live Preview + S3 块级 Live Preview（共用同一开关一起开/关）
+  return [inlineLivePreview(), blockLivePreview()]
+}
+
 function createState(doc: string, editable: boolean): EditorState {
   return EditorState.create({
     doc,
     extensions: [
       editableCompartment.of(EditorView.editable.of(editable)),
+      livePreviewCompartment.of(livePreviewEnabled.value ? buildLivePreviewExtensions() : []),
       ...createEditorExtensions({
         onUserChange: (text) => {
           // 用户在 CM6 内输入 → 单向写入共享 draft，由 workspace 现有 watch 负责自动保存与预览联动
@@ -81,6 +92,19 @@ watch([() => workspace.activeFilePath, () => workspace.draft], ([path], [oldPath
     })
   }
 })
+
+function toggleLivePreview(): void {
+  livePreviewEnabled.value = !livePreviewEnabled.value
+  if (view) {
+    view.dispatch({
+      effects: livePreviewCompartment.reconfigure(
+        livePreviewEnabled.value ? buildLivePreviewExtensions() : []
+      )
+    })
+    // 切换后焦点还给编辑器，可直接接着敲字（光标由 preserveSelectionOnExternalFocus 保持原位）
+    view.focus()
+  }
+}
 </script>
 
 <template>
@@ -95,7 +119,19 @@ watch([() => workspace.activeFilePath, () => workspace.draft], ([path], [oldPath
 
     <div class="pane-header">
       <span>编辑区</span>
-      <span class="badge">CodeMirror 6 · 源码模式（S1）</span>
+      <button
+        class="mode-btn"
+        :class="{ active: livePreviewEnabled }"
+        type="button"
+        :title="
+          livePreviewEnabled
+            ? '当前为实时预览，点击切换为纯源码模式'
+            : '当前为纯源码模式，点击开启实时预览'
+        "
+        @click="toggleLivePreview"
+      >
+        <span class="mode-dot"></span>{{ livePreviewEnabled ? '实时预览' : '源码模式' }}
+      </button>
     </div>
 
     <div class="editor-host-wrap">
@@ -166,9 +202,39 @@ watch([() => workspace.activeFilePath, () => workspace.draft], ([path], [oldPath
   border-bottom: 1px solid #2a2a31;
 }
 
-.badge {
+.mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
   font-size: 11px;
-  color: #8d84c4;
+  color: #a3a2ae;
+  background-color: #26262e;
+  border: 1px solid #34343e;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.mode-btn:hover {
+  background-color: #2e2e38;
+  color: #e0dff0;
+}
+
+.mode-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: #6d6b78;
+}
+
+.mode-btn.active {
+  color: #d8d2fa;
+  border-color: #544894;
+  background-color: #2a263d;
+}
+
+.mode-btn.active .mode-dot {
+  background-color: #a88bfa;
 }
 
 .editor-host-wrap {

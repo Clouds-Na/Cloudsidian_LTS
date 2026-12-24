@@ -2,7 +2,6 @@
 import { onBeforeUnmount, onMounted } from 'vue'
 import Sidebar from './components/Sidebar.vue'
 import EditorPane from './components/EditorPane.vue'
-import PreviewPane from './components/PreviewPane.vue'
 import PromptDialog from './components/PromptDialog.vue'
 import { loadWorkspace, saveActiveNote, workspace } from './workspace'
 
@@ -28,7 +27,6 @@ onBeforeUnmount(() => {
     <div class="app-body">
       <Sidebar />
       <EditorPane />
-      <PreviewPane />
     </div>
 
     <footer class="status-bar">

@@ -16,6 +16,7 @@ import {
 import { history, defaultKeymap, historyKeymap } from '@codemirror/commands'
 import { bracketMatching } from '@codemirror/language'
 import { markdown } from '@codemirror/lang-markdown'
+import { GFM } from '@lezer/markdown'
 import { oneDark } from '@codemirror/theme-one-dark'
 
 export interface EditorExtensionHandlers {
@@ -128,7 +129,7 @@ export function createEditorExtensions(handlers: EditorExtensionHandlers): Exten
     bracketMatching(),
     highlightActiveLine(),
     keymap.of([...historyKeymap, ...defaultKeymap]),
-    markdown(),
+    markdown({ extensions: [GFM] }),
     oneDark,
     panelTheme,
     EditorView.updateListener.of((update) => {

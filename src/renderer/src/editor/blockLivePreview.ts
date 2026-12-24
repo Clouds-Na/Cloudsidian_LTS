@@ -1,0 +1,134 @@
+// 界面层 · 块级 Live Preview 的 CodeMirror 6 薄封装（标题 / 引用 / 圆点列表）
+import type { Extension, Range } from '@codemirror/state'
+import { Prec } from '@codemirror/state'
+import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view'
+import type { DecorationSet, ViewUpdate } from '@codemirror/view'
+import { syntaxTree } from '@codemirror/language'
+import { computeBlockDecorations } from './blockRules'
+
+const blockStyles = EditorView.baseTheme({
+  '& .lp-heading': {
+    fontWeight: '700',
+    color: '#f4f4fa'
+  },
+  '& .lp-h1': {
+    fontSize: '1.85em'
+  },
+  '& .lp-h2': {
+    fontSize: '1.5em'
+  },
+  '& .lp-h3': {
+    fontSize: '1.28em'
+  },
+  '& .lp-h4': {
+    fontSize: '1.14em'
+  },
+  '& .lp-h5': {
+    fontSize: '1.05em'
+  },
+  '& .lp-h6': {
+    fontSize: '1em',
+    color: '#b8b6c8'
+  },
+  '& .lp-quote-line': {
+    borderLeft: '3px solid #8b7cf6',
+    backgroundColor: '#262430',
+    color: '#d2d0de',
+    paddingLeft: '10px'
+  },
+  '& .lp-bullet': {
+    display: 'inline-block',
+    width: '1.2em',
+    textAlign: 'center',
+    color: '#a88bfa',
+    fontWeight: '700'
+  }
+})
+
+class BulletWidget extends WidgetType {
+  override eq(other: WidgetType): boolean {
+    return other instanceof BulletWidget
+  }
+
+  override toDOM(): HTMLElement {
+    const span = document.createElement('span')
+    span.className = 'lp-bullet'
+    span.textContent = '•'
+    return span
+  }
+
+  override ignoreEvent(): boolean {
+    return true
+  }
+}
+
+const sharedBullet = new BulletWidget()
+
+function buildPlanSets(view: EditorView): {
+  decorations: DecorationSet
+  hiddenOnly: DecorationSet
+} {
+  const docLength = view.state.doc.length
+  const selections = view.state.selection.ranges.map((r) => ({ from: r.from, to: r.to }))
+  const plan = computeBlockDecorations({
+    tree: syntaxTree(view.state),
+    docText: view.state.doc.toString(),
+    selections,
+    from: Math.max(0, view.viewport.from - 600),
+    to: Math.min(docLength, view.viewport.to + 600)
+  })
+
+  // 使用官方 Decoration.set(ranges, true) 自动按 from + startSide 正确排序，兼容行首零长 line 与非零 replace 共存
+  const ranges: Range<Decoration>[] = []
+  const atomicRangesList: Range<Decoration>[] = []
+
+  for (const r of plan.replaces) {
+    const deco =
+      r.kind === 'bullet' ? Decoration.replace({ widget: sharedBullet }) : Decoration.replace({})
+    ranges.push(deco.range(r.from, r.to))
+    // 原子区间只含非空替换区间（圆点本身也是 widget 原子；不含零长 line 装饰）
+    atomicRangesList.push(Decoration.replace({}).range(r.from, r.to))
+  }
+
+  for (const line of plan.lines) {
+    ranges.push(Decoration.line({ class: line.className }).range(line.lineFrom))
+  }
+
+  return {
+    decorations: Decoration.set(ranges, true),
+    hiddenOnly: Decoration.set(atomicRangesList, true)
+  }
+}
+
+class BlockLivePreviewPlugin {
+  decorations: DecorationSet
+  hiddenOnly: DecorationSet
+
+  constructor(view: EditorView) {
+    const built = buildPlanSets(view)
+    this.decorations = built.decorations
+    this.hiddenOnly = built.hiddenOnly
+  }
+
+  update(update: ViewUpdate): void {
+    if (update.docChanged || update.selectionSet || update.viewportChanged) {
+      const built = buildPlanSets(update.view)
+      this.decorations = built.decorations
+      this.hiddenOnly = built.hiddenOnly
+    }
+  }
+}
+
+const blockLivePreviewPlugin = ViewPlugin.fromClass(BlockLivePreviewPlugin, {
+  decorations: (plugin) => plugin.decorations
+})
+
+export function blockLivePreview(): Extension {
+  return Prec.high([
+    blockLivePreviewPlugin,
+    EditorView.atomicRanges.of(
+      (view) => view.plugin(blockLivePreviewPlugin)?.hiddenOnly ?? Decoration.none
+    ),
+    blockStyles
+  ])
+}
