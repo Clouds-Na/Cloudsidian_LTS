@@ -1,8 +1,10 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
-import { NOTE_IPC, VAULT_IPC } from '../shared/vault'
+import { NOTE_IPC, VAULT_IPC, VAULT_WATCH_CHANNEL } from '../shared/vault'
 import type {
+  ExternalVaultEvent,
   NoteContentResult,
+  PasteClipboardResult,
   SaveNoteResult,
   VaultApi,
   VaultMutationResult,
@@ -14,6 +16,17 @@ import type {
 const api: VaultApi = {
   selectVault: (): Promise<VaultSelectResult> => ipcRenderer.invoke(VAULT_IPC.select),
   getCurrentVault: (): Promise<VaultState> => ipcRenderer.invoke(VAULT_IPC.getCurrent),
+  rememberLastNote: (fullPath: string | null): Promise<void> =>
+    ipcRenderer.invoke(VAULT_IPC.rememberNote, fullPath),
+  onVaultExternalEvent: (callback: (event: ExternalVaultEvent) => void): (() => void) => {
+    const listener = (_event: unknown, data: ExternalVaultEvent): void => {
+      callback(data)
+    }
+    ipcRenderer.on(VAULT_WATCH_CHANNEL, listener)
+    return () => {
+      ipcRenderer.removeListener(VAULT_WATCH_CHANNEL, listener)
+    }
+  },
   readNote: (fullPath: string): Promise<NoteContentResult> =>
     ipcRenderer.invoke(NOTE_IPC.read, fullPath),
   saveNote: (fullPath: string, content: string): Promise<SaveNoteResult> =>
@@ -25,7 +38,14 @@ const api: VaultApi = {
   renameEntry: (targetPath: string, newName: string): Promise<VaultMutationResult> =>
     ipcRenderer.invoke(NOTE_IPC.rename, targetPath, newName),
   deleteEntry: (targetPath: string): Promise<VaultState> =>
-    ipcRenderer.invoke(NOTE_IPC.delete, targetPath)
+    ipcRenderer.invoke(NOTE_IPC.delete, targetPath),
+  copyNoteFile: (fullPath: string): Promise<string> =>
+    ipcRenderer.invoke(NOTE_IPC.copyFile, fullPath),
+  pasteClipboardFiles: (targetItemPath: string | null): Promise<PasteClipboardResult> =>
+    ipcRenderer.invoke(NOTE_IPC.pasteFiles, targetItemPath),
+  hasClipboardFiles: (): Promise<boolean> => ipcRenderer.invoke(NOTE_IPC.hasClipboardFiles),
+  revealInExplorer: (fullPath: string): Promise<void> =>
+    ipcRenderer.invoke(NOTE_IPC.revealInExplorer, fullPath)
 }
 
 if (process.contextIsolated) {

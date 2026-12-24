@@ -3,7 +3,10 @@ import { BrowserWindow, dialog, ipcMain } from 'electron'
 import type { OpenDialogOptions } from 'electron'
 import { VAULT_IPC } from '../../shared/vault'
 import type { VaultSelectResult, VaultState } from '../../shared/vault'
-import { getCurrentVaultState, openVault } from '../services/vaultService'
+import { getCurrentVaultState, openVault, rememberLastNote } from '../services/vaultService'
+import { startWatchService } from '../services/watchService'
+import { VAULT_WATCH_CHANNEL } from '../../shared/vault'
+import type { ExternalVaultEvent } from '../../shared/vault'
 
 export function registerVaultIpc(userDataDir: string): void {
   ipcMain.handle(VAULT_IPC.getCurrent, async (): Promise<VaultState> => {
@@ -27,6 +30,20 @@ export function registerVaultIpc(userDataDir: string): void {
     }
 
     const state = await openVault(result.filePaths[0], userDataDir)
+    // 切换仓库后切换监听目录到新仓库（复用该窗口 webContents 推送事件）
+    const senderContents = event.sender
+    await startWatchService(state.rootPath, (ev: ExternalVaultEvent) => {
+      if (!senderContents.isDestroyed()) {
+        senderContents.send(VAULT_WATCH_CHANNEL, ev)
+      }
+    })
     return { canceled: false, state }
+  })
+
+  ipcMain.handle(VAULT_IPC.rememberNote, async (_event, fullPath: unknown): Promise<void> => {
+    if (fullPath !== null && typeof fullPath !== 'string') {
+      throw new Error('fullPath 参数必须是字符串或 null')
+    }
+    await rememberLastNote(fullPath, userDataDir)
   })
 }

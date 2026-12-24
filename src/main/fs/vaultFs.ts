@@ -1,5 +1,5 @@
 // 文件数据层：唯一在本模块内直接使用 fs/promises 的地方
-import { promises as fs } from 'fs'
+import { promises as fs, constants as fsConstants } from 'fs'
 import { dirname, join } from 'path'
 import type { VaultNode } from '../../shared/vault'
 
@@ -136,36 +136,45 @@ export async function renamePath(oldPath: string, newPath: string): Promise<void
   await fs.rename(oldPath, newPath)
 }
 
-interface AppStateFile {
-  lastVaultPath?: string
+/** 字节级独占复制文件：COPYFILE_EXCL 保证绝不覆盖已存在目标，原编码与二进制字节原封不动 */
+export async function copyFileExclusive(srcPath: string, destPath: string): Promise<void> {
+  await fs.copyFile(srcPath, destPath, fsConstants.COPYFILE_EXCL)
 }
 
-export async function readLastVaultPath(stateFilePath: string): Promise<string | null> {
+export interface AppStateFile {
+  lastVaultPath?: string | null
+  lastNotePath?: string | null
+}
+
+/** 读取全局状态 JSON（自动剥 BOM；文件不存在或损坏时安全回退空对象） */
+export async function readAppState(stateFilePath: string): Promise<AppStateFile> {
   try {
     const raw = await fs.readFile(stateFilePath, 'utf-8')
     const cleanRaw = raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw
-    const parsed = JSON.parse(cleanRaw) as AppStateFile
-    return typeof parsed.lastVaultPath === 'string' && parsed.lastVaultPath.length > 0
-      ? parsed.lastVaultPath
-      : null
+    const parsed = JSON.parse(cleanRaw) as unknown
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed as AppStateFile
+    }
+    return {}
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-      console.warn('[vaultFs] 读取仓库状态配置失败，回退为默认状态:', error)
+      console.warn('[vaultFs] 读取全局状态配置失败，回退为默认空状态:', error)
     }
-    return null
+    return {}
   }
 }
 
-/** 全局配置文件写入：原子写入，可在系统 userData 目录自动建目录 */
-export async function writeLastVaultPathAtomic(
+/** 合并式更新全局配置字段：先读旧对象合并 patch 再原子写入，避免不同字段互相覆盖 */
+export async function updateAppState(
   stateFilePath: string,
-  vaultPath: string
+  patch: Partial<AppStateFile>
 ): Promise<void> {
+  const current = await readAppState(stateFilePath)
+  const next: AppStateFile = { ...current, ...patch }
   await fs.mkdir(dirname(stateFilePath), { recursive: true })
   const tmpPath = createTmpPath(stateFilePath)
-  const content: AppStateFile = { lastVaultPath: vaultPath }
   try {
-    await fs.writeFile(tmpPath, JSON.stringify(content, null, 2), 'utf-8')
+    await fs.writeFile(tmpPath, JSON.stringify(next, null, 2), 'utf-8')
     await renameWithRetry(tmpPath, stateFilePath)
   } catch (error) {
     await fs.unlink(tmpPath).catch(() => undefined)

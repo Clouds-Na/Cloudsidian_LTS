@@ -3,6 +3,7 @@ import { nextTick, ref, watch } from 'vue'
 import { dialogState, resolveDialog } from '../workspace'
 
 const inputRef = ref<HTMLInputElement | null>(null)
+const confirmBtnRef = ref<HTMLButtonElement | null>(null)
 const inputValue = ref('')
 
 watch(
@@ -11,8 +12,13 @@ watch(
     if (visible) {
       inputValue.value = dialogState.defaultValue
       await nextTick()
-      inputRef.value?.focus()
-      inputRef.value?.select()
+      if (dialogState.mode === 'input') {
+        inputRef.value?.focus()
+        inputRef.value?.select()
+      } else {
+        // 确认模式无输入框：聚焦确认按钮，使 Enter / Esc 键盘操作能正常冒泡到弹窗容器
+        confirmBtnRef.value?.focus()
+      }
     }
   }
 )
@@ -27,15 +33,24 @@ function onConfirm(): void {
 }
 
 function onCancel(): void {
-  resolveDialog(null)
+  // Esc 或点击遮罩：传 dismissValue（普通弹窗默认为 null，冲突弹窗为 dismiss）
+  resolveDialog(dialogState.dismissValue)
+}
+
+function onCancelButtonClick(): void {
+  // 取消按钮：传 cancelButtonValue（普通弹窗默认为 null，冲突弹窗为 keep-mine）
+  resolveDialog(dialogState.cancelButtonValue)
 }
 
 function onKeydown(e: KeyboardEvent): void {
   if (e.key === 'Enter') {
+    // 焦点在按钮上时让按钮原生 click 处理 Enter，避免重复触发 onConfirm
+    if ((e.target as HTMLElement | null)?.tagName === 'BUTTON') return
     e.preventDefault()
     onConfirm()
   } else if (e.key === 'Escape') {
     e.preventDefault()
+    e.stopPropagation()
     onCancel()
   }
 }
@@ -61,8 +76,11 @@ function onKeydown(e: KeyboardEvent): void {
       />
 
       <div class="modal-actions">
-        <button class="btn cancel" type="button" @click="onCancel">取消</button>
+        <button class="btn cancel" type="button" @click="onCancelButtonClick">
+          {{ dialogState.cancelText }}
+        </button>
         <button
+          ref="confirmBtnRef"
           class="btn primary"
           type="button"
           :disabled="dialogState.mode === 'input' && !inputValue.trim()"

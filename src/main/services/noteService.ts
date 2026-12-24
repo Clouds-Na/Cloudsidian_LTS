@@ -1,7 +1,13 @@
 // 业务层（纯 TS，不 import Electron、不直接调 fs）：文件名规则、路径边界、读写与增删改流程编排
-import { dirname, join, resolve, sep } from 'path'
-import type { NoteContentResult, SaveNoteResult } from '../../shared/vault'
+import { basename, dirname, join, resolve, sep } from 'path'
+import type {
+  NoteContentResult,
+  PasteClipboardResult,
+  SaveNoteResult,
+  VaultState
+} from '../../shared/vault'
 import {
+  copyFileExclusive,
   createNewFile,
   createNewFolder,
   isDirectory,
@@ -11,7 +17,9 @@ import {
   renamePath,
   writeNoteAtomic
 } from '../fs/vaultFs'
+import { readClipboardFilePaths, writeClipboardFilePaths } from '../fs/clipboardFs'
 import { getCurrentRootPath, getCurrentVaultState } from './vaultService'
+import { markSelfContentInWatcher, markSelfWrittenInWatcher } from './watchService'
 
 // Windows 保留设备名（不区分大小写，不带扩展名匹配）
 const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i
@@ -86,6 +94,7 @@ export async function saveNoteInVault(fullPath: string, content: string): Promis
     throw new Error('笔记文件已不存在（可能已被删除或移动），已停止写入以防误恢复')
   }
   await writeNoteAtomic(target, content)
+  markSelfContentInWatcher(target, content) // 写后立即登记正文快照，监听器靠精确比对内容过滤回声
   return { fullPath: target, savedAt: Date.now() }
 }
 
@@ -94,7 +103,9 @@ export async function createNoteInVault(dirPath: string, rawName: string): Promi
   if (!(await isDirectory(dir))) throw new Error('目标文件夹不存在')
   const fileName = normalizeEntryName(rawName, false)
   try {
-    return await createNewFile(dir, fileName)
+    const created = await createNewFile(dir, fileName)
+    markSelfContentInWatcher(created, '') // 新建文件正文快照为空串；若外部立即写入非空内容不会被误吞
+    return created
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
       throw new Error(`同名笔记「${fileName}」已存在，请换一个名字`, { cause: error })
@@ -108,7 +119,9 @@ export async function createFolderInVault(dirPath: string, rawName: string): Pro
   if (!(await isDirectory(dir))) throw new Error('目标文件夹不存在')
   const folderName = normalizeEntryName(rawName, true)
   try {
-    return await createNewFolder(dir, folderName)
+    const createdDir = await createNewFolder(dir, folderName)
+    markSelfWrittenInWatcher(createdDir)
+    return createdDir
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
       throw new Error(`同名文件夹「${folderName}」已存在`, { cause: error })
@@ -133,7 +146,10 @@ export async function renameEntryInVault(targetPath: string, rawNewName: string)
     throw new Error(`已存在同名项目「${newName}」，无法重命名`)
   }
 
+  markSelfWrittenInWatcher(target)
+  markSelfWrittenInWatcher(newFullPath)
   await renamePath(target, newFullPath)
+  markSelfWrittenInWatcher(newFullPath)
   return newFullPath
 }
 
@@ -145,3 +161,121 @@ export async function validateDeleteTarget(targetPath: string): Promise<string> 
 }
 
 export { getCurrentVaultState }
+
+// ---------- 右键扩展：系统剪贴板复制文件 / 粘贴文件 / 在资源管理器显示 ----------
+
+/** 生成不冲突副本名纯函数：index=0 原名，index=1 「原名 - 副本.md」，index>=2 「原名 - 副本 N.md」 */
+export function buildCopyCandidateName(fileName: string, index: number): string {
+  if (index <= 0) return fileName
+  const stem = fileName.replace(/\.md$/i, '')
+  return index === 1 ? `${stem} - 副本.md` : `${stem} - 副本 ${index}.md`
+}
+
+/** 把笔记文件本体写入 Windows 系统剪贴板（仅当前仓库内已存在的 .md 文件） */
+export async function copyFileToSystemClipboardInVault(fullPath: string): Promise<string> {
+  const target = assertPathInVault(getCurrentRootPath(), fullPath, false)
+  assertMarkdownFileName(target)
+  if (!(await isFile(target))) throw new Error('要复制的文件已不存在')
+  await writeClipboardFilePaths([target])
+  return basename(target)
+}
+
+/** 剪贴板里是否有文件路径列表（用于右键「粘贴」置灰/启用） */
+export async function hasFilesInSystemClipboard(): Promise<boolean> {
+  const paths = await readClipboardFilePaths()
+  return paths.length > 0
+}
+
+/**
+ * 从系统剪贴板把文件复制粘贴到目标目录（复制非剪切，源文件保留不动）。
+ * 目标为文件夹则贴进该文件夹，目标为文件则贴到该文件同级目录；targetItemPath 为 null 贴到根目录。
+ * 安全规则：只粘贴 .md 文件（跳过目录与非 md 文件计数）；同名自动生成 - 副本 序号绝不覆盖；字节级复制保留原编码。
+ */
+export async function pasteFilesFromSystemClipboard(
+  targetItemPath: string | null
+): Promise<PasteClipboardResult> {
+  const root = getCurrentRootPath()
+  if (!root) throw new Error('请先打开一个本地仓库')
+
+  let targetDir: string
+  if (targetItemPath === null) {
+    targetDir = root
+  } else {
+    const safeItem = assertPathInVault(root, targetItemPath, true)
+    if (await isDirectory(safeItem)) {
+      targetDir = safeItem
+    } else if (await isFile(safeItem)) {
+      targetDir = dirname(safeItem)
+    } else {
+      throw new Error('粘贴的目标位置已不存在')
+    }
+  }
+  targetDir = assertPathInVault(root, targetDir, true)
+
+  const clipPaths = await readClipboardFilePaths()
+  if (clipPaths.length === 0) {
+    throw new Error('剪贴板里没有可粘贴的文件')
+  }
+
+  const uniquePaths = Array.from(new Set(clipPaths))
+  let pastedCount = 0
+  let renamedCount = 0
+  let skippedCount = 0
+
+  for (const rawSrc of uniquePaths) {
+    const src = resolve(rawSrc)
+    if ((await isDirectory(src)) || !(await isFile(src))) {
+      skippedCount++
+      continue
+    }
+    if (!src.toLowerCase().endsWith('.md')) {
+      skippedCount++
+      continue
+    }
+
+    let copiedDest: string | null = null
+    for (let i = 0; i < 500; i++) {
+      const candidateName = buildCopyCandidateName(basename(src), i)
+      const candidatePath = join(targetDir, candidateName)
+      // 源与目标路径相同则跳过原名强制用副本名（保证绝不覆盖源文件）
+      if (resolve(candidatePath).toLowerCase() === src.toLowerCase()) continue
+      if (await pathExists(candidatePath)) continue
+
+      try {
+        await copyFileExclusive(src, candidatePath)
+        copiedDest = candidatePath
+        if (candidateName.toLowerCase() !== basename(src).toLowerCase()) renamedCount++
+        break
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'EEXIST') continue
+        throw error
+      }
+    }
+    if (copiedDest) pastedCount++
+    else skippedCount++
+  }
+
+  let message: string
+  if (pastedCount === 0) {
+    message = `未粘贴任何笔记（剪贴板中没有可粘贴的 .md 文件，已跳过 ${skippedCount} 项）`
+  } else {
+    message = `已粘贴 ${pastedCount} 篇笔记`
+    if (renamedCount > 0) message += `（${renamedCount} 篇因同名已存为副本）`
+    if (skippedCount > 0) message += `（已跳过 ${skippedCount} 个非 .md 或目录项）`
+  }
+
+  const state: VaultState = await getCurrentVaultState()
+  return { state, pastedCount, renamedCount, skippedCount, message }
+}
+
+/** 校验「在文件资源管理器中显示」的目标合法性（必须存在且在仓库内），返回给控制层调 shell */
+export async function validateRevealTargetInVault(
+  fullPath: string
+): Promise<{ fullPath: string; isDirectory: boolean }> {
+  const target = assertPathInVault(getCurrentRootPath(), fullPath, true)
+  const targetIsDir = await isDirectory(target)
+  if (!targetIsDir && !(await isFile(target))) {
+    throw new Error('目标文件或文件夹已不存在')
+  }
+  return { fullPath: target, isDirectory: targetIsDir }
+}

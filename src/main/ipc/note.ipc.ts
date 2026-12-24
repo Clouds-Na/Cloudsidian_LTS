@@ -3,13 +3,18 @@ import { ipcMain, shell } from 'electron'
 import { NOTE_IPC } from '../../shared/vault'
 import type { VaultMutationResult, VaultState } from '../../shared/vault'
 import { getCurrentVaultState } from '../services/vaultService'
+import { markSelfWrittenInWatcher } from '../services/watchService'
 import {
+  copyFileToSystemClipboardInVault,
   createFolderInVault,
   createNoteInVault,
+  hasFilesInSystemClipboard,
+  pasteFilesFromSystemClipboard,
   readNoteInVault,
   renameEntryInVault,
   saveNoteInVault,
-  validateDeleteTarget
+  validateDeleteTarget,
+  validateRevealTargetInVault
 } from '../services/noteService'
 
 function assertString(value: unknown, label: string): asserts value is string {
@@ -58,8 +63,39 @@ export function registerNoteIpc(): void {
   ipcMain.handle(NOTE_IPC.delete, async (_event, targetPath: unknown): Promise<VaultState> => {
     assertString(targetPath, 'targetPath')
     const validPath = await validateDeleteTarget(targetPath)
+    // 登记本软件主动删除，防监听器把回收站操作当成外部删除重复处理
+    markSelfWrittenInWatcher(validPath)
     // 移入 Windows 系统回收站（可还原），绝不使用 fs.unlink 永久删除
     await shell.trashItem(validPath)
     return getCurrentVaultState()
+  })
+
+  ipcMain.handle(NOTE_IPC.copyFile, async (_event, fullPath: unknown): Promise<string> => {
+    assertString(fullPath, 'fullPath')
+    return copyFileToSystemClipboardInVault(fullPath)
+  })
+
+  ipcMain.handle(NOTE_IPC.pasteFiles, async (_event, targetPath: unknown) => {
+    if (targetPath !== null && typeof targetPath !== 'string') {
+      throw new Error('targetPath 参数必须是字符串或 null')
+    }
+    return pasteFilesFromSystemClipboard(targetPath)
+  })
+
+  ipcMain.handle(NOTE_IPC.hasClipboardFiles, async (): Promise<boolean> => {
+    return hasFilesInSystemClipboard()
+  })
+
+  // 系统 shell 能力统一放控制层调用：先由业务层校验路径在仓库内且存在
+  ipcMain.handle(NOTE_IPC.revealInExplorer, async (_event, fullPath: unknown): Promise<void> => {
+    assertString(fullPath, 'fullPath')
+    const { fullPath: target, isDirectory: targetIsDir } =
+      await validateRevealTargetInVault(fullPath)
+    if (targetIsDir) {
+      const errText = await shell.openPath(target)
+      if (errText) throw new Error('打开文件夹失败：' + errText)
+    } else {
+      shell.showItemInFolder(target)
+    }
   })
 }

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Compartment, EditorState } from '@codemirror/state'
+import { Compartment, EditorState, Transaction } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
-import { saveActiveNote, workspace } from '../workspace'
+import { registerEditorFocusHandler, saveActiveNote, workspace } from '../workspace'
 import { createEditorExtensions } from '../editor/baseExtensions'
 import { inlineLivePreview } from '../editor/inlineLivePreview'
 import { blockLivePreview } from '../editor/blockLivePreview'
@@ -62,9 +62,13 @@ onMounted(() => {
     state: createState(workspace.draft, Boolean(workspace.activeFilePath)),
     parent: hostRef.value
   })
+  registerEditorFocusHandler(() => {
+    view?.focus()
+  })
 })
 
 onBeforeUnmount(() => {
+  registerEditorFocusHandler(null)
   view?.destroy()
   view = null
 })
@@ -85,11 +89,14 @@ watch([() => workspace.activeFilePath, () => workspace.draft], ([path], [oldPath
     // 真正切换/清空笔记：重建 EditorState 隔离撤销栈，防止 Ctrl+Z 把 A 内容撤销进 B 并自动保存
     view.setState(createState(workspace.draft, canEdit))
   } else {
-    // 同一笔记的外部内容变更（预留以后外部文件监听重载用）：普通替换并夹紧光标
-    const head = Math.min(view.state.selection.main.head, workspace.draft.length)
+    // 同一笔记的外部内容同步（F-11）：替换文本但不进用户撤销栈（addToHistory: false），保留选区位置且不强制滚动
+    const sel = view.state.selection.main
+    const anchor = Math.min(sel.anchor, workspace.draft.length)
+    const head = Math.min(sel.head, workspace.draft.length)
     view.dispatch({
       changes: { from: 0, to: view.state.doc.length, insert: workspace.draft },
-      selection: { anchor: head }
+      selection: { anchor, head },
+      annotations: Transaction.addToHistory.of(false)
     })
   }
 })

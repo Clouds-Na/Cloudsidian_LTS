@@ -4,6 +4,7 @@ import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { registerVaultIpc } from './ipc/vault.ipc'
 import { registerNoteIpc } from './ipc/note.ipc'
+import { startVaultWatchForWindow, stopVaultWatchForApp } from './ipc/watch.ipc'
 import { restoreLastVault } from './services/vaultService'
 
 function createWindow(): void {
@@ -28,6 +29,11 @@ function createWindow(): void {
   mainWindow.webContents.setWindowOpenHandler((details) => {
     shell.openExternal(details.url)
     return { action: 'deny' }
+  })
+
+  // 页面加载完成后启动外部文件监听（重复加载时内部会先关闭旧监听再启动，幂等安全）
+  mainWindow.webContents.on('did-finish-load', () => {
+    void startVaultWatchForWindow(mainWindow)
   })
 
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
@@ -56,6 +62,10 @@ app.whenReady().then(async () => {
   app.on('activate', function () {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
+})
+
+app.on('before-quit', () => {
+  void stopVaultWatchForApp()
 })
 
 app.on('window-all-closed', () => {

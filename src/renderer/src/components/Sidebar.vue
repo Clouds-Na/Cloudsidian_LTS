@@ -1,13 +1,17 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import type { VaultNode } from '../../../shared/vault'
 import {
   chooseVaultAction,
   createFolderAction,
   createNoteAction,
+  copyFileAction,
   deleteSelectedAction,
   openNoteAction,
+  openTodayNoteAction,
+  pasteClipboardAction,
   renameSelectedAction,
+  revealInExplorerAction,
   toggleExpandAction,
   workspace
 } from '../workspace'
@@ -16,6 +20,16 @@ interface FlatRow {
   node: VaultNode
   depth: number
 }
+
+// 当前激活文件变化时（含快速打开深层文件自动展开后），确保左侧高亮项在可视区域内
+watch(
+  () => workspace.activeFilePath,
+  () => {
+    nextTick(() => {
+      document.querySelector('.sidebar .file-item.active')?.scrollIntoView({ block: 'nearest' })
+    })
+  }
+)
 
 // 树按展开状态压扁成带深度的列表，避免写递归组件
 const visibleRows = computed<FlatRow[]>(() => {
@@ -50,6 +64,118 @@ function handleRowClick(node: VaultNode): void {
     void openNoteAction(node.fullPath)
   }
 }
+
+// ---------- 右键上下文菜单 ----------
+const contextMenu = reactive({
+  visible: false,
+  x: 0,
+  y: 0,
+  targetPath: null as string | null, // null 表示列表空白处右键（仅在根目录新建/粘贴）
+  targetIsDir: false,
+  canPaste: false
+})
+const menuRef = ref<HTMLUListElement | null>(null)
+
+function openContextMenu(node: VaultNode | null, event: MouseEvent): void {
+  event.preventDefault()
+  contextMenu.targetPath = node ? node.fullPath : null
+  contextMenu.targetIsDir = node ? node.isDirectory : false
+  contextMenu.canPaste = false
+  // 行右键先选中目标行以复用现有动作；空白处设为 null 让 resolveCreateDir 返回根目录
+  workspace.selectedItemPath = node ? node.fullPath : null
+  contextMenu.x = event.clientX
+  contextMenu.y = event.clientY
+  contextMenu.visible = true
+
+  // 异步查询系统剪贴板里是否有文件，动态控制「粘贴」是否可点
+  void window.api
+    .hasClipboardFiles()
+    .then((has) => {
+      if (contextMenu.visible) contextMenu.canPaste = has
+    })
+    .catch(() => {
+      if (contextMenu.visible) contextMenu.canPaste = false
+    })
+
+  nextTick(() => {
+    const el = menuRef.value
+    if (!el) return
+    const rect = el.getBoundingClientRect()
+    const maxX = Math.max(8, window.innerWidth - rect.width - 8)
+    const maxY = Math.max(8, window.innerHeight - rect.height - 8)
+    contextMenu.x = Math.min(Math.max(8, contextMenu.x), maxX)
+    contextMenu.y = Math.min(Math.max(8, contextMenu.y), maxY)
+  })
+}
+
+function closeContextMenu(): void {
+  contextMenu.visible = false
+}
+
+type MenuActionKind = 'createNote' | 'createFolder' | 'rename' | 'delete'
+
+async function runContextMenuAction(kind: MenuActionKind): Promise<void> {
+  const target = contextMenu.targetPath
+  closeContextMenu()
+  // 执行前恢复菜单目标为当前选中项（防止打开菜单期间选中态变化）
+  workspace.selectedItemPath = target
+  if (kind === 'createNote') await createNoteAction()
+  else if (kind === 'createFolder') await createFolderAction()
+  else if (kind === 'rename') await renameSelectedAction()
+  else if (kind === 'delete') await deleteSelectedAction()
+}
+
+function onMenuCopy(): void {
+  const target = contextMenu.targetPath
+  const isDir = contextMenu.targetIsDir
+  closeContextMenu()
+  if (target && !isDir) void copyFileAction(target)
+}
+
+function onMenuPaste(): void {
+  if (!contextMenu.canPaste) return
+  const target = contextMenu.targetPath // 空白处为 null -> 根目录；文件夹 -> 文件夹内；文件 -> 同级目录
+  closeContextMenu()
+  void pasteClipboardAction(target)
+}
+
+function onMenuReveal(): void {
+  const target = contextMenu.targetPath
+  closeContextMenu()
+  if (target) void revealInExplorerAction(target)
+}
+
+function onWindowMouseDownForMenu(e: MouseEvent): void {
+  if (!contextMenu.visible) return
+  const menuEl = menuRef.value
+  if (menuEl && e.target instanceof Node && menuEl.contains(e.target)) return
+  closeContextMenu()
+}
+
+function onWindowKeydownForMenu(e: KeyboardEvent): void {
+  if (contextMenu.visible && e.key === 'Escape') {
+    e.preventDefault()
+    e.stopPropagation()
+    closeContextMenu()
+  }
+}
+
+watch(
+  () => workspace.rootPath,
+  () => closeContextMenu()
+)
+
+onMounted(() => {
+  window.addEventListener('mousedown', onWindowMouseDownForMenu, true)
+  window.addEventListener('keydown', onWindowKeydownForMenu, true)
+  window.addEventListener('blur', closeContextMenu)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('mousedown', onWindowMouseDownForMenu, true)
+  window.removeEventListener('keydown', onWindowKeydownForMenu, true)
+  window.removeEventListener('blur', closeContextMenu)
+})
 </script>
 
 <template>
@@ -103,9 +229,18 @@ function handleRowClick(node: VaultNode): void {
       >
         删除
       </button>
+      <button
+        class="tool-btn today-btn"
+        type="button"
+        :disabled="!workspace.rootPath"
+        title="打开或新建今日日记（YYYY-MM-DD.md，保存在仓库根目录）"
+        @click="openTodayNoteAction"
+      >
+        今日
+      </button>
     </div>
 
-    <ul class="file-list">
+    <ul class="file-list" @contextmenu="openContextMenu(null, $event)">
       <li v-if="!workspace.rootPath" class="empty-tip">
         尚未打开仓库。点击上方「切换仓库」选择一个本地文件夹。
       </li>
@@ -124,6 +259,7 @@ function handleRowClick(node: VaultNode): void {
           :style="{ paddingLeft: 10 + row.depth * 16 + 'px' }"
           :title="row.node.fullPath"
           @click="handleRowClick(row.node)"
+          @contextmenu.stop="openContextMenu(row.node, $event)"
         >
           <span v-if="row.node.isDirectory" class="arrow-icon">
             {{ workspace.expandedPaths.includes(row.node.fullPath) ? '▾' : '▸' }}
@@ -142,6 +278,36 @@ function handleRowClick(node: VaultNode): void {
     <div class="sidebar-footer" :title="workspace.rootPath ?? ''">
       {{ workspace.rootPath ? workspace.rootPath : '只读模式 · 已连接本地磁盘' }}
     </div>
+    <Teleport to="body">
+      <ul
+        v-if="contextMenu.visible"
+        ref="menuRef"
+        class="context-menu"
+        :style="{ left: contextMenu.x + 'px', top: contextMenu.y + 'px' }"
+        role="menu"
+      >
+        <li class="menu-item" @click="runContextMenuAction('createNote')">新建笔记</li>
+        <li class="menu-item" @click="runContextMenuAction('createFolder')">新建文件夹</li>
+        <li class="menu-divider"></li>
+        <li
+          v-if="contextMenu.targetPath !== null && !contextMenu.targetIsDir"
+          class="menu-item"
+          @click="onMenuCopy"
+        >
+          复制
+        </li>
+        <li class="menu-item" :class="{ disabled: !contextMenu.canPaste }" @click="onMenuPaste">
+          粘贴
+        </li>
+        <template v-if="contextMenu.targetPath !== null">
+          <li class="menu-divider"></li>
+          <li class="menu-item" @click="onMenuReveal">在文件资源管理器中显示</li>
+          <li class="menu-divider"></li>
+          <li class="menu-item" @click="runContextMenuAction('rename')">重命名</li>
+          <li class="menu-item danger" @click="runContextMenuAction('delete')">移入回收站</li>
+        </template>
+      </ul>
+    </Teleport>
   </aside>
 </template>
 
@@ -193,6 +359,61 @@ function handleRowClick(node: VaultNode): void {
   flex-wrap: wrap;
   gap: 6px;
   padding: 10px 12px 6px;
+}
+
+.context-menu {
+  position: fixed;
+  z-index: 300;
+  min-width: 148px;
+  margin: 0;
+  padding: 5px;
+  list-style: none;
+  background-color: #27262f;
+  border: 1px solid #3f3d52;
+  border-radius: 8px;
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.5);
+}
+
+.menu-item {
+  padding: 6px 12px;
+  font-size: 12px;
+  color: #e2e0ec;
+  border-radius: 5px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.menu-item:hover {
+  background-color: #3a3458;
+}
+
+.menu-item.disabled {
+  color: #666472;
+  cursor: default;
+}
+
+.menu-item.disabled:hover {
+  background-color: transparent;
+}
+
+.menu-item.danger {
+  color: #f18f8f;
+}
+
+.menu-item.danger:hover {
+  background-color: #4a292f;
+  color: #ffb3b3;
+}
+
+.menu-divider {
+  height: 1px;
+  margin: 4px 6px;
+  background-color: #3a3947;
+}
+
+.today-btn {
+  color: #cfc4ff;
+  border-color: #4a4170;
 }
 
 .tool-btn {

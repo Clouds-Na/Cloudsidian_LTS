@@ -2,8 +2,17 @@
 
 export const VAULT_IPC = {
   select: 'vault:select',
-  getCurrent: 'vault:getCurrent'
+  getCurrent: 'vault:getCurrent',
+  rememberNote: 'vault:rememberNote'
 } as const
+
+export const VAULT_WATCH_CHANNEL = 'vault:external-event'
+
+/** 主进程主动推送给界面的外部文件事件 */
+export type ExternalVaultEvent =
+  | { type: 'tree-changed' }
+  | { type: 'note-changed'; fullPath: string }
+  | { type: 'note-removed'; fullPath: string }
 
 export const NOTE_IPC = {
   read: 'note:read',
@@ -11,7 +20,11 @@ export const NOTE_IPC = {
   createNote: 'note:createNote',
   createFolder: 'note:createFolder',
   rename: 'note:rename',
-  delete: 'note:delete'
+  delete: 'note:delete',
+  copyFile: 'note:copyFile',
+  pasteFiles: 'note:pasteFiles',
+  hasClipboardFiles: 'note:hasClipboardFiles',
+  revealInExplorer: 'note:revealInExplorer'
 } as const
 
 /** 左侧文件树节点（文件或目录） */
@@ -26,6 +39,8 @@ export interface VaultNode {
 export interface VaultState {
   rootPath: string | null
   nodes: VaultNode[]
+  /** 上次打开的笔记路径（仅供启动恢复读取；已校验存在且在仓库内，否则为 null） */
+  lastNotePath?: string | null
 }
 
 export interface VaultSelectResult {
@@ -48,14 +63,28 @@ export interface VaultMutationResult {
   targetPath?: string
 }
 
+export interface PasteClipboardResult {
+  state: VaultState
+  pastedCount: number
+  renamedCount: number
+  skippedCount: number
+  message: string
+}
+
 /** window.api 的类型契约：preload 实现和渲染端 Window 声明共用这一份 */
 export interface VaultApi {
   selectVault: () => Promise<VaultSelectResult>
   getCurrentVault: () => Promise<VaultState>
+  rememberLastNote: (fullPath: string | null) => Promise<void>
+  onVaultExternalEvent: (callback: (event: ExternalVaultEvent) => void) => () => void
   readNote: (fullPath: string) => Promise<NoteContentResult>
   saveNote: (fullPath: string, content: string) => Promise<SaveNoteResult>
   createNote: (dirPath: string, name: string) => Promise<VaultMutationResult>
   createFolder: (dirPath: string, name: string) => Promise<VaultMutationResult>
   renameEntry: (targetPath: string, newName: string) => Promise<VaultMutationResult>
   deleteEntry: (targetPath: string) => Promise<VaultState>
+  copyNoteFile: (fullPath: string) => Promise<string>
+  pasteClipboardFiles: (targetItemPath: string | null) => Promise<PasteClipboardResult>
+  hasClipboardFiles: () => Promise<boolean>
+  revealInExplorer: (fullPath: string) => Promise<void>
 }

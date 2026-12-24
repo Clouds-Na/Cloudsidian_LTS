@@ -1,51 +1,104 @@
 // 业务层：管「当前打开哪个仓库、怎么保存与恢复」，不 import Electron / Vue，也不直接用 fs
-import { join } from 'path'
+import { join, relative, resolve, isAbsolute } from 'path'
 import type { VaultState } from '../../shared/vault'
-import {
-  isDirectory,
-  readLastVaultPath,
-  readVaultTree,
-  writeLastVaultPathAtomic
-} from '../fs/vaultFs'
+import { isDirectory, isFile, readAppState, readVaultTree, updateAppState } from '../fs/vaultFs'
 
 const STATE_FILE_NAME = 'vault-state.json'
 
 // 业务层自己维护的运行时状态（只记路径，不在这里缓存文件列表，保证每次读的是磁盘最新内容）
 let currentRootPath: string | null = null
+let currentStateFilePath: string | null = null
+
+/** 判断 child 是否位于 parent 目录内部或等于 parent（跨平台防 ../ 越界） */
+function isPathInside(parent: string, child: string): boolean {
+  const rel = relative(resolve(parent), resolve(child))
+  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))
+}
 
 /** 软件启动时调用一次：从全局 userData 恢复上次打开的仓库（若文件夹已失效则安全置空） */
 export async function restoreLastVault(userDataDir: string): Promise<void> {
   const stateFile = join(userDataDir, STATE_FILE_NAME)
-  const lastPath = await readLastVaultPath(stateFile)
-  if (lastPath && (await isDirectory(lastPath))) {
-    currentRootPath = lastPath
+  currentStateFilePath = stateFile
+  const state = await readAppState(stateFile)
+  const lastVaultPath = state.lastVaultPath
+  if (
+    typeof lastVaultPath === 'string' &&
+    lastVaultPath.length > 0 &&
+    (await isDirectory(lastVaultPath))
+  ) {
+    currentRootPath = lastVaultPath
   } else {
     currentRootPath = null
   }
 }
 
-/** 打开指定路径的仓库并持久化记忆（供选目录成功后或测试恢复调用） */
+/** 打开指定路径的仓库并持久化记忆（手动切仓库时清空上次笔记记忆，不自动弹开新仓库笔记） */
 export async function openVault(vaultPath: string, userDataDir: string): Promise<VaultState> {
   if (!vaultPath || !(await isDirectory(vaultPath))) {
     throw new Error('所选路径不是一个有效的文件夹')
   }
 
-  await writeLastVaultPathAtomic(join(userDataDir, STATE_FILE_NAME), vaultPath)
+  const stateFile = join(userDataDir, STATE_FILE_NAME)
+  currentStateFilePath = stateFile
+  await updateAppState(stateFile, { lastVaultPath: vaultPath, lastNotePath: null })
   currentRootPath = vaultPath
   return getCurrentVaultState()
 }
 
-/** 获取当前仓库最新文件树；若磁盘上的仓库已被移走/改名，优雅退回未打开状态 */
+/** 记录/清除上次打开的笔记路径（校验必须属于当前仓库内的 .md 文件） */
+export async function rememberLastNote(
+  fullPath: string | null,
+  userDataDir: string
+): Promise<void> {
+  const stateFile = join(userDataDir, STATE_FILE_NAME)
+  currentStateFilePath = stateFile
+  if (fullPath === null) {
+    await updateAppState(stateFile, { lastNotePath: null })
+    return
+  }
+  if (
+    !currentRootPath ||
+    !isPathInside(currentRootPath, fullPath) ||
+    !fullPath.toLowerCase().endsWith('.md')
+  ) {
+    throw new Error('只能记忆当前仓库内的 Markdown 笔记路径')
+  }
+  await updateAppState(stateFile, { lastNotePath: fullPath })
+}
+
+/**
+ * 获取当前仓库最新文件树；若磁盘上的仓库已被移走/改名，优雅退回未打开状态。
+ * 顺带返回校验过的 lastNotePath（仅供启动恢复读取；不存在或越界则清配置返回 null，绝不产生报错）。
+ */
 export async function getCurrentVaultState(): Promise<VaultState> {
   if (!currentRootPath) {
-    return { rootPath: null, nodes: [] }
+    return { rootPath: null, nodes: [], lastNotePath: null }
   }
   if (!(await isDirectory(currentRootPath))) {
     currentRootPath = null
-    return { rootPath: null, nodes: [] }
+    return { rootPath: null, nodes: [], lastNotePath: null }
   }
   const nodes = await readVaultTree(currentRootPath)
-  return { rootPath: currentRootPath, nodes }
+
+  let validLastNote: string | null = null
+  if (currentStateFilePath) {
+    const saved = await readAppState(currentStateFilePath)
+    const candidate = saved.lastNotePath
+    if (
+      typeof candidate === 'string' &&
+      candidate.length > 0 &&
+      isPathInside(currentRootPath, candidate) &&
+      candidate.toLowerCase().endsWith('.md') &&
+      (await isFile(candidate))
+    ) {
+      validLastNote = candidate
+    } else if (typeof candidate === 'string' && candidate.length > 0) {
+      // 上次笔记已被删除/移动：静默清除失效记忆，不打扰用户
+      await updateAppState(currentStateFilePath, { lastNotePath: null }).catch(() => undefined)
+    }
+  }
+
+  return { rootPath: currentRootPath, nodes, lastNotePath: validLastNote }
 }
 
 /** 只读获取当前仓库根路径（供其他业务模块校验边界） */
