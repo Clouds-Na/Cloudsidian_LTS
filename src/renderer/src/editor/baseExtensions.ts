@@ -15,9 +15,11 @@ import {
 } from '@codemirror/view'
 import { history, defaultKeymap, historyKeymap } from '@codemirror/commands'
 import { bracketMatching } from '@codemirror/language'
-import { markdown } from '@codemirror/lang-markdown'
+import { markdown, markdownKeymap } from '@codemirror/lang-markdown'
 import { GFM } from '@lezer/markdown'
 import { oneDark } from '@codemirror/theme-one-dark'
+import { searchSetup } from './searchSetup'
+import { smartEnterContinue } from './enterContinue'
 
 export interface EditorExtensionHandlers {
   /** 用户在编辑器内产生真实文档变更时回调（切换文件 setState 不触发 updateListener 的 docChanged） */
@@ -56,7 +58,29 @@ const panelTheme = EditorView.theme(
     },
     '.cm-scroller': {
       overflow: 'auto',
-      lineHeight: '1.75'
+      lineHeight: '1.75',
+      scrollbarWidth: 'thin',
+      scrollbarColor: '#3d3b4e transparent'
+    },
+    '& .cm-scroller::-webkit-scrollbar': {
+      width: '8px',
+      height: '8px'
+    },
+    '& .cm-scroller::-webkit-scrollbar-track': {
+      backgroundColor: 'transparent'
+    },
+    '& .cm-scroller::-webkit-scrollbar-thumb': {
+      backgroundColor: '#3d3b4e',
+      borderRadius: '999px',
+      border: '2px solid transparent',
+      backgroundClip: 'padding-box'
+    },
+    '& .cm-scroller::-webkit-scrollbar-thumb:hover': {
+      backgroundColor: '#5b5680',
+      backgroundClip: 'padding-box'
+    },
+    '& .cm-scroller::-webkit-scrollbar-corner': {
+      backgroundColor: 'transparent'
     },
     '&.cm-focused': {
       outline: 'none'
@@ -128,8 +152,20 @@ export function createEditorExtensions(handlers: EditorExtensionHandlers): Exten
     dropCursor(),
     bracketMatching(),
     highlightActiveLine(),
+    // 软换行（显示层折行，不在磁盘 Markdown 里插入换行符）
+    EditorView.lineWrapping,
+    // Ctrl+F 查找替换面板、中文短语与深色主题（自带 searchKeymap）
+    searchSetup(),
+    // 智能回车：markdown() 默认会用 Prec.high 挂载官方 markdownKeymap（会盖过普通 keymap），
+    // 因此在下方 markdown({ addKeymap: false }) 关闭自动挂载，改为在这里显式合并：
+    // Enter 用我们的包装命令（含空引用退出补丁 + 委托官方续行），Backspace 原封不动沿用官方 deleteMarkupBackward。
+    // 放在 defaultKeymap 之前保证普通优先级内先匹配先赢；未命中时返回 false 自动回退 defaultKeymap。
+    keymap.of([
+      { key: 'Enter', run: smartEnterContinue, preventDefault: true },
+      ...markdownKeymap.filter((b) => b.key !== 'Enter')
+    ]),
     keymap.of([...historyKeymap, ...defaultKeymap]),
-    markdown({ extensions: [GFM] }),
+    markdown({ extensions: [GFM], addKeymap: false }),
     oneDark,
     panelTheme,
     EditorView.updateListener.of((update) => {
