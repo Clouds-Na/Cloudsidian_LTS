@@ -1,0 +1,140 @@
+// 界面层 · CodeMirror 6 扩展组合工厂（纯 TS，不 import Vue、不碰 window.api）
+// S1 阶段：只做源码模式（行号、语法高亮、撤销历史、快捷键），不做任何符号隐藏装饰。
+import type { Extension } from '@codemirror/state'
+import { Prec } from '@codemirror/state'
+import {
+  EditorView,
+  ViewPlugin,
+  keymap,
+  lineNumbers,
+  highlightActiveLineGutter,
+  highlightSpecialChars,
+  drawSelection,
+  dropCursor,
+  highlightActiveLine
+} from '@codemirror/view'
+import { history, defaultKeymap, historyKeymap } from '@codemirror/commands'
+import { bracketMatching } from '@codemirror/language'
+import { markdown } from '@codemirror/lang-markdown'
+import { oneDark } from '@codemirror/theme-one-dark'
+
+export interface EditorExtensionHandlers {
+  /** 用户在编辑器内产生真实文档变更时回调（切换文件 setState 不触发 updateListener 的 docChanged） */
+  onUserChange: (docText: string) => void
+  /** 按下 Ctrl+S / Cmd+S 时触发保存 */
+  onSave: () => void
+}
+
+// 与应用深色面板融合的编辑器外观覆盖（叠加在 oneDark 之上，保留其语法高亮色）
+const panelTheme = EditorView.theme(
+  {
+    '&': {
+      height: '100%',
+      backgroundColor: '#1e1e22',
+      fontSize: '14px'
+    },
+    '.cm-content, .cm-gutter': {
+      fontFamily: "Consolas, 'JetBrains Mono', 'Microsoft YaHei', monospace"
+    },
+    '.cm-content': {
+      padding: '16px 0',
+      caretColor: '#a88bfa'
+    },
+    '.cm-gutters': {
+      backgroundColor: '#1b1b1f',
+      color: '#6d6b78',
+      border: 'none',
+      paddingLeft: '4px'
+    },
+    '.cm-activeLineGutter': {
+      backgroundColor: '#25252d',
+      color: '#c8c6d4'
+    },
+    '.cm-activeLine': {
+      backgroundColor: '#26262e66'
+    },
+    '.cm-scroller': {
+      overflow: 'auto',
+      lineHeight: '1.75'
+    },
+    '&.cm-focused': {
+      outline: 'none'
+    }
+  },
+  { dark: true }
+)
+
+/**
+ * 非鼠标点击引起的编辑器重新聚焦（如关闭重命名弹窗、Alt+Tab 切回、程序恢复焦点）时，
+ * 在 CM6 处理 focus 之前把 DOM 光标恢复为内部 selection，避免浏览器随机落点把光标带到别处。
+ * 若刚发生鼠标点击（300ms 内），不干预，让光标跟随用户点击位置。
+ */
+function preserveSelectionOnExternalFocus(): Extension {
+  return ViewPlugin.fromClass(
+    class {
+      private lastPointerDownAt = 0
+      private readonly handlePointerDown = (): void => {
+        this.lastPointerDownAt = Date.now()
+      }
+      private readonly handleFocusCapture = (): void => {
+        if (Date.now() - this.lastPointerDownAt < 300) return
+        const sel = window.getSelection()
+        if (!sel) return
+        const main = this.view.state.selection.main
+        const anchor = this.view.domAtPos(main.anchor)
+        const head = this.view.domAtPos(main.head)
+        try {
+          sel.setBaseAndExtent(anchor.node, anchor.offset, head.node, head.offset)
+        } catch {
+          // 节点在重排间隙被替换时忽略，CM6 下次测量会自行校正
+        }
+      }
+
+      constructor(private readonly view: EditorView) {
+        view.dom.addEventListener('pointerdown', this.handlePointerDown, true)
+        view.dom.addEventListener('focus', this.handleFocusCapture, true)
+      }
+
+      destroy(): void {
+        this.view.dom.removeEventListener('pointerdown', this.handlePointerDown, true)
+        this.view.dom.removeEventListener('focus', this.handleFocusCapture, true)
+      }
+    }
+  )
+}
+
+export function createEditorExtensions(handlers: EditorExtensionHandlers): Extension[] {
+  return [
+    preserveSelectionOnExternalFocus(),
+    // 最高优先级绑定保存：保证 100% 拦截，不触发浏览器/系统「另存为」
+    Prec.highest(
+      keymap.of([
+        {
+          key: 'Mod-s',
+          preventDefault: true,
+          run: () => {
+            handlers.onSave()
+            return true
+          }
+        }
+      ])
+    ),
+    lineNumbers(),
+    highlightActiveLineGutter(),
+    highlightSpecialChars(),
+    history(),
+    drawSelection(),
+    dropCursor(),
+    bracketMatching(),
+    highlightActiveLine(),
+    keymap.of([...historyKeymap, ...defaultKeymap]),
+    markdown(),
+    oneDark,
+    panelTheme,
+    EditorView.updateListener.of((update) => {
+      if (update.docChanged) {
+        handlers.onUserChange(update.state.doc.toString())
+      }
+    })
+  ]
+}

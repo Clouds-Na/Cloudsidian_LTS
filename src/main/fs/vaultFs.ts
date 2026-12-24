@@ -70,20 +70,48 @@ export async function readNoteText(fullPath: string): Promise<string> {
   return raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw
 }
 
+let tmpSeq = 0
+
+function createTmpPath(fullPath: string): string {
+  tmpSeq += 1
+  return `${fullPath}.${process.pid}.${Date.now()}.${tmpSeq}.tmp`
+}
+
+const RENAME_RETRY_CODES = new Set(['EPERM', 'EBUSY', 'EACCES'])
+
 /**
- * 原子写入笔记正文：先写同目录临时文件，再 rename 覆盖。
+ * Windows 下杀毒实时扫描/索引器会短暂锁住目标文件，导致 rename 偶发 EPERM/EBUSY/EACCES。
+ * 做短退避重试（最多约 310ms）；重试期间若目标已被删除则立即中止，防"复活"。
+ */
+async function renameWithRetry(tmpPath: string, fullPath: string, maxAttempts = 6): Promise<void> {
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      await fs.rename(tmpPath, fullPath)
+      return
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code ?? ''
+      if (!RENAME_RETRY_CODES.has(code) || attempt === maxAttempts) throw error
+      await new Promise((resolve) => setTimeout(resolve, 10 * 2 ** (attempt - 1)))
+      if (!(await pathExists(fullPath))) {
+        throw new Error('目标笔记已不存在，已取消写入', { cause: error })
+      }
+    }
+  }
+}
+
+/**
+ * 原子写入笔记正文：先写同目录唯一临时文件，再带重试 rename 覆盖。
  * 刻意【不自动创建父目录】：若父目录已被删除，写临时文件直接失败，防已删除笔记被"复活"。
  */
 export async function writeNoteAtomic(fullPath: string, content: string): Promise<void> {
-  const tmpPath = `${fullPath}.${process.pid}.tmp`
+  const tmpPath = createTmpPath(fullPath)
   try {
     await fs.writeFile(tmpPath, content, 'utf-8')
     // rename 前再确认一次目标文件仍存在，防删除过程中并发写把文件重建出来
     if (!(await pathExists(fullPath))) {
-      await fs.unlink(tmpPath).catch(() => undefined)
       throw new Error('目标笔记已不存在，已取消写入')
     }
-    await fs.rename(tmpPath, fullPath)
+    await renameWithRetry(tmpPath, fullPath)
   } catch (error) {
     await fs.unlink(tmpPath).catch(() => undefined)
     throw error
@@ -134,11 +162,11 @@ export async function writeLastVaultPathAtomic(
   vaultPath: string
 ): Promise<void> {
   await fs.mkdir(dirname(stateFilePath), { recursive: true })
-  const tmpPath = `${stateFilePath}.${process.pid}.tmp`
+  const tmpPath = createTmpPath(stateFilePath)
   const content: AppStateFile = { lastVaultPath: vaultPath }
   try {
     await fs.writeFile(tmpPath, JSON.stringify(content, null, 2), 'utf-8')
-    await fs.rename(tmpPath, stateFilePath)
+    await renameWithRetry(tmpPath, stateFilePath)
   } catch (error) {
     await fs.unlink(tmpPath).catch(() => undefined)
     throw error

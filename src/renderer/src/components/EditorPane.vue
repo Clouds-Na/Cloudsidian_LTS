@@ -1,6 +1,13 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { Compartment, EditorState } from '@codemirror/state'
+import { EditorView } from '@codemirror/view'
 import { saveActiveNote, workspace } from '../workspace'
+import { createEditorExtensions } from '../editor/baseExtensions'
+
+const hostRef = ref<HTMLDivElement | null>(null)
+const editableCompartment = new Compartment()
+let view: EditorView | null = null
 
 const isDirty = computed<boolean>(
   () => Boolean(workspace.activeFilePath) && workspace.draft !== workspace.savedContent
@@ -19,16 +26,61 @@ const statusText = computed<string>(() => {
   return '已保存'
 })
 
-function onInput(e: Event): void {
-  workspace.draft = (e.target as HTMLTextAreaElement).value
+function createState(doc: string, editable: boolean): EditorState {
+  return EditorState.create({
+    doc,
+    extensions: [
+      editableCompartment.of(EditorView.editable.of(editable)),
+      ...createEditorExtensions({
+        onUserChange: (text) => {
+          // 用户在 CM6 内输入 → 单向写入共享 draft，由 workspace 现有 watch 负责自动保存与预览联动
+          workspace.draft = text
+        },
+        onSave: () => {
+          void saveActiveNote()
+        }
+      })
+    ]
+  })
 }
 
-function onKeydown(e: KeyboardEvent): void {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-    e.preventDefault()
-    void saveActiveNote()
+onMounted(() => {
+  if (!hostRef.value) return
+  view = new EditorView({
+    state: createState(workspace.draft, Boolean(workspace.activeFilePath)),
+    parent: hostRef.value
+  })
+})
+
+onBeforeUnmount(() => {
+  view?.destroy()
+  view = null
+})
+
+watch([() => workspace.activeFilePath, () => workspace.draft], ([path], [oldPath]) => {
+  if (!view) return
+  const canEdit = Boolean(path)
+  if (view.state.facet(EditorView.editable) !== canEdit) {
+    view.dispatch({
+      effects: editableCompartment.reconfigure(EditorView.editable.of(canEdit))
+    })
   }
-}
+
+  // 文档内容一致：例如只是重命名改了路径，或刚才是用户在 CM6 里敲的字 → 不动光标和撤销栈
+  if (view.state.doc.toString() === workspace.draft) return
+
+  if (path !== oldPath) {
+    // 真正切换/清空笔记：重建 EditorState 隔离撤销栈，防止 Ctrl+Z 把 A 内容撤销进 B 并自动保存
+    view.setState(createState(workspace.draft, canEdit))
+  } else {
+    // 同一笔记的外部内容变更（预留以后外部文件监听重载用）：普通替换并夹紧光标
+    const head = Math.min(view.state.selection.main.head, workspace.draft.length)
+    view.dispatch({
+      changes: { from: 0, to: view.state.doc.length, insert: workspace.draft },
+      selection: { anchor: head }
+    })
+  }
+})
 </script>
 
 <template>
@@ -43,19 +95,15 @@ function onKeydown(e: KeyboardEvent): void {
 
     <div class="pane-header">
       <span>编辑区</span>
-      <span class="badge">V1.0.0 纯文本编辑（支持 Ctrl+S / 自动保存）</span>
+      <span class="badge">CodeMirror 6 · 源码模式（S1）</span>
     </div>
 
-    <textarea
-      class="editor-textarea"
-      :value="workspace.draft"
-      :disabled="!workspace.activeFilePath"
-      :placeholder="workspace.activeFilePath ? '' : '在左侧点击一篇 .md 笔记开始编辑…'"
-      spellcheck="false"
-      aria-label="笔记编辑区"
-      @input="onInput"
-      @keydown="onKeydown"
-    ></textarea>
+    <div class="editor-host-wrap">
+      <div ref="hostRef" class="editor-host" aria-label="笔记编辑区"></div>
+      <div v-if="!workspace.activeFilePath" class="editor-placeholder">
+        在左侧点击一篇 .md 笔记开始编辑…
+      </div>
+    </div>
 
     <div class="pane-footer">
       <span>{{ statusText }}</span>
@@ -123,24 +171,39 @@ function onKeydown(e: KeyboardEvent): void {
   color: #8d84c4;
 }
 
-.editor-textarea {
+.editor-host-wrap {
+  position: relative;
   flex: 1;
-  width: 100%;
   min-height: 0;
-  padding: 20px 24px;
-  box-sizing: border-box;
-  resize: none;
-  border: none;
-  outline: none;
-  background-color: transparent;
-  color: #d8d8e0;
-  font-family: Consolas, 'Courier New', monospace;
-  font-size: 14px;
-  line-height: 1.8;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
-.editor-textarea:disabled {
-  color: #777582;
+.editor-host {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+
+.editor-host :deep(.cm-editor) {
+  height: 100%;
+  background-color: #1e1e22;
+}
+
+.editor-host :deep(.cm-gutters) {
+  background-color: #1b1b1f;
+}
+
+.editor-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #6d6b78;
+  font-size: 14px;
+  pointer-events: none;
 }
 
 .pane-footer {
