@@ -2,12 +2,16 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import type { VaultNode } from '../../../shared/vault'
 import { computeRowGuideOffsets } from '../treeGuideRules'
+import SidebarSearchPanel from './SidebarSearchPanel.vue'
 import {
   chooseVaultAction,
+  copyPathAction,
   createFolderAction,
   createNoteAction,
   copyFileAction,
   deleteSelectedAction,
+  globalSearchState,
+  openGlobalSearchAction,
   openNoteAction,
   openTodayNoteAction,
   pasteClipboardAction,
@@ -157,6 +161,16 @@ function onMenuReveal(): void {
   if (target) void revealInExplorerAction(target)
 }
 
+function onMenuCopyPath(): void {
+  const target = contextMenu.targetPath
+  closeContextMenu()
+  if (target) void copyPathAction(target)
+}
+
+function switchToFilesView(): void {
+  globalSearchState.view = 'files'
+}
+
 function onWindowMouseDownForMenu(e: MouseEvent): void {
   if (!contextMenu.visible) return
   const menuEl = menuRef.value
@@ -303,6 +317,29 @@ onBeforeUnmount(() => {
         </svg>
       </button>
       <button
+        class="icon-tool-btn search-tool-btn"
+        :class="{ active: globalSearchState.view === 'search' }"
+        type="button"
+        :disabled="!workspace.rootPath"
+        title="搜索笔记正文（Ctrl+Shift+F）"
+        aria-label="搜索笔记正文"
+        data-action="open-global-search"
+        @click="openGlobalSearchAction"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="#c4b5fd"
+          stroke-width="2"
+          stroke-linecap="round"
+        >
+          <circle cx="11" cy="11" r="7" />
+          <line x1="16.5" y1="16.5" x2="21" y2="21" />
+        </svg>
+      </button>
+      <button
         class="tool-btn today-btn"
         type="button"
         :disabled="!workspace.rootPath"
@@ -313,7 +350,36 @@ onBeforeUnmount(() => {
       </button>
     </div>
 
-    <ul class="file-list" @contextmenu="openContextMenu(null, $event)">
+    <div class="sidebar-view-tabs" role="tablist" aria-label="侧栏视图切换">
+      <button
+        type="button"
+        class="sv-tab"
+        :class="{ active: globalSearchState.view === 'files' }"
+        role="tab"
+        :aria-selected="globalSearchState.view === 'files'"
+        data-view-tab="files"
+        @click="switchToFilesView"
+      >
+        文件
+      </button>
+      <button
+        type="button"
+        class="sv-tab"
+        :class="{ active: globalSearchState.view === 'search' }"
+        role="tab"
+        :aria-selected="globalSearchState.view === 'search'"
+        data-view-tab="search"
+        @click="openGlobalSearchAction"
+      >
+        搜索
+      </button>
+    </div>
+
+    <ul
+      v-show="globalSearchState.view === 'files'"
+      class="file-list"
+      @contextmenu="openContextMenu(null, $event)"
+    >
       <li v-if="!workspace.rootPath" class="empty-tip">
         尚未打开仓库。点击上方「切换仓库」选择一个本地文件夹。
       </li>
@@ -402,6 +468,7 @@ onBeforeUnmount(() => {
         </li>
       </template>
     </ul>
+    <SidebarSearchPanel v-show="globalSearchState.view === 'search'" />
 
     <div v-if="workspace.errorText" class="error-bar" :title="workspace.errorText">
       {{ workspace.errorText }}
@@ -433,6 +500,7 @@ onBeforeUnmount(() => {
         <template v-if="contextMenu.targetPath !== null">
           <li class="menu-divider"></li>
           <li class="menu-item" @click="onMenuReveal">在文件资源管理器中显示</li>
+          <li class="menu-item" data-menu="copy-path" @click="onMenuCopyPath">复制路径</li>
           <li class="menu-divider"></li>
           <li class="menu-item" @click="runContextMenuAction('rename')">重命名</li>
           <li class="menu-item danger" @click="runContextMenuAction('delete')">移入回收站</li>
@@ -487,8 +555,47 @@ onBeforeUnmount(() => {
 .toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  padding: 10px 12px 6px;
+  align-items: center;
+  gap: 5px;
+  padding: 10px 10px 6px;
+}
+
+.sidebar-view-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 2px 10px 7px;
+  border-bottom: 1px solid #2b2a35;
+  margin-bottom: 2px;
+}
+
+.sv-tab {
+  flex: 1;
+  text-align: center;
+  font-size: 12px;
+  padding: 4px 0;
+  border-radius: 5px;
+  color: #a8a3be;
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  user-select: none;
+}
+
+.sv-tab:hover {
+  background: #2a2836;
+  color: #dcd8ec;
+}
+
+.sv-tab.active {
+  background: #302b44;
+  color: #ece5ff;
+  border-color: #4c416e;
+  font-weight: 600;
+}
+
+.icon-tool-btn.active {
+  background-color: rgba(124, 58, 237, 0.2);
+  border-color: rgba(139, 92, 246, 0.42);
 }
 
 .context-menu {
@@ -547,8 +654,8 @@ onBeforeUnmount(() => {
 }
 
 .icon-tool-btn {
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;

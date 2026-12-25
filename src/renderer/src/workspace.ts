@@ -4,7 +4,9 @@ import { reactive } from 'vue'
 import type { EditorState } from '@codemirror/state'
 import type { ExternalVaultEvent, VaultNode, VaultState } from '../../shared/vault'
 import { DEFAULT_SETTINGS } from '../../shared/settings'
-import type { AppSettings, DefaultExpandMode } from '../../shared/settings'
+import type { AppSettings, DefaultExpandMode, QuoteRevealMode } from '../../shared/settings'
+import type { ContentMatchItem, SearchInVaultResult } from '../../shared/search'
+import { createEmptySearchResult, mergeDraftOverridesIntoResult } from '../../shared/search'
 import { dailyNoteFileName } from './dailyNote'
 import { collectDefaultExpandedPaths } from './treeExpandRules'
 import {
@@ -99,6 +101,10 @@ export const workspace = reactive({
   defaultExpandMode: DEFAULT_SETTINGS.defaultExpandMode as DefaultExpandMode,
   restoreLastNote: DEFAULT_SETTINGS.restoreLastNote,
   quickOpenRecent: DEFAULT_SETTINGS.quickOpenRecent,
+  /** 引用块 > 显示范围（F-52，用户定稿默认 'line' 仅当前光标所在行显示） */
+  quoteRevealMode: DEFAULT_SETTINGS.quoteRevealMode as QuoteRevealMode,
+  /** 全局正文搜索跳转请求（F-09）：由 EditorPane 在目标标签文档就绪后消费选中并滚到屏幕中央 */
+  pendingEditorJump: null as PendingEditorJump | null,
   /** 设置面板弹窗是否打开（供全局快捷键隔离守卫使用） */
   settingsOpen: false,
 
@@ -251,6 +257,7 @@ function scheduleTabAutosave(tab: NoteTab, delayMs: number = workspace.autosaveD
 export function notifyTabEdited(tab: NoteTab): void {
   if (!workspace.tabs.includes(tab)) return
   scheduleTabAutosave(tab)
+  notifyGlobalSearchDraftEdited()
 }
 
 /** 保存指定标签（快照固定目标路径与内容）：返回是否已确保磁盘包含当前草稿 */
@@ -413,7 +420,8 @@ function snapshotSettings(): AppSettings {
     treeArrowAnim: workspace.treeArrowAnim,
     defaultExpandMode: workspace.defaultExpandMode,
     restoreLastNote: workspace.restoreLastNote,
-    quickOpenRecent: workspace.quickOpenRecent
+    quickOpenRecent: workspace.quickOpenRecent,
+    quoteRevealMode: workspace.quoteRevealMode
   }
 }
 
@@ -427,6 +435,7 @@ function applySettingsToWorkspace(s: AppSettings): void {
   workspace.defaultExpandMode = s.defaultExpandMode
   workspace.restoreLastNote = s.restoreLastNote
   workspace.quickOpenRecent = s.quickOpenRecent
+  workspace.quoteRevealMode = s.quoteRevealMode
 }
 
 /** 延迟变更时立即按新延迟重排所有脏标签的自动保存定时器（conflictPaused 仍会被 schedule 自动跳过） */
@@ -541,6 +550,7 @@ export async function chooseVaultAction(): Promise<void> {
     workspace.tabs.splice(0, workspace.tabs.length)
     setActiveTabInternal(null)
     applyVaultState(nextState, true)
+    resetGlobalSearchForVaultSwitch()
   } catch (e) {
     workspace.errorText = '切换仓库失败：' + errMsg(e)
   } finally {
@@ -886,6 +896,7 @@ export function initExternalFileSync(): void {
   if (externalUnsubscribe) return
   externalUnsubscribe = window.api.onVaultExternalEvent((ev) => {
     void handleExternalVaultEvent(ev)
+    notifyExternalChangeForGlobalSearch()
   })
 }
 
@@ -987,6 +998,17 @@ export async function copyFileAction(fullPath: string): Promise<void> {
     showToast(`已复制文件「${name}」到系统剪贴板（可在本软件其他目录粘贴，或在资源管理器 Ctrl+V）`)
   } catch (e) {
     workspace.errorText = '复制文件失败：' + errMsg(e)
+  }
+}
+
+/** F-31：复制文件或文件夹完整绝对路径到系统剪贴板纯文本并 toast 提示 */
+export async function copyPathAction(fullPath: string): Promise<void> {
+  workspace.errorText = ''
+  try {
+    const copiedPath = await window.api.copyPath(fullPath)
+    showToast('已复制路径：' + copiedPath)
+  } catch (e) {
+    workspace.errorText = '复制路径失败：' + errMsg(e)
   }
 }
 
@@ -1101,4 +1123,195 @@ export async function deleteSelectedAction(): Promise<void> {
       if (isSameOrInside(target, t.fullPath)) scheduleTabAutosave(t)
     }
   }
+}
+
+// ---------- F-09 全局正文搜索（形态甲：左栏常驻搜索面板 + 跨组件精确跳转） ----------
+
+export interface PendingEditorJump {
+  seq: number
+  fullPath: string
+  from: number
+  to: number
+  query: string
+  caseSensitive: boolean
+}
+
+export const globalSearchState = reactive({
+  /** 左栏当前视图：files 文件树 / search 全局搜索面板 */
+  view: 'files' as 'files' | 'search',
+  query: '',
+  caseSensitive: false,
+  result: createEmptySearchResult(),
+  loading: false,
+  /** 递增计数器：通知 SidebarSearchPanel 聚焦并全选输入框 */
+  focusTick: 0,
+  /** 最近一次点击跳转的匹配 key（列表中高亮标记） */
+  lastJumpedKey: null as string | null
+})
+
+let lastDiskSearchResult: SearchInVaultResult = createEmptySearchResult()
+let globalSearchTimer: ReturnType<typeof setTimeout> | null = null
+let draftMergeTimer: ReturnType<typeof setTimeout> | null = null
+let globalSearchSeq = 0
+let pendingJumpSeq = 0
+
+/** 收集全部已打开标签的内存 draft 作为覆盖项（而非只收脏草稿）：
+ * 防止刚搜到的草稿词在 1 秒后自动保存落盘、标签变干净时，又被「旧的磁盘搜索结果快照」覆盖回去导致结果消失。 */
+function collectOpenTabOverrides(): Array<{ fullPath: string; content: string; name: string }> {
+  return workspace.tabs.map((t) => ({
+    fullPath: t.fullPath,
+    content: t.draft,
+    name: t.fullPath.split(/[\\/]/).pop() ?? t.fullPath
+  }))
+}
+
+function applyMergedSearchResult(): void {
+  const q = globalSearchState.query.trim()
+  if (!q) {
+    globalSearchState.result = createEmptySearchResult('', globalSearchState.caseSensitive)
+    return
+  }
+  globalSearchState.result = mergeDraftOverridesIntoResult(
+    lastDiskSearchResult,
+    collectOpenTabOverrides(),
+    q,
+    globalSearchState.caseSensitive
+  )
+}
+
+/** 输入防抖触发磁盘搜索；immediate=true 立即执行；seq 与 rootPath 双重校验防慢响应覆盖或切仓库串台 */
+export function scheduleGlobalSearchAction(immediate = false, delayMs = 250): void {
+  if (globalSearchTimer) {
+    clearTimeout(globalSearchTimer)
+    globalSearchTimer = null
+  }
+  const seq = ++globalSearchSeq
+  const q = globalSearchState.query.trim()
+
+  if (!q) {
+    globalSearchState.loading = false
+    lastDiskSearchResult = createEmptySearchResult('', globalSearchState.caseSensitive)
+    globalSearchState.result = createEmptySearchResult('', globalSearchState.caseSensitive)
+    globalSearchState.lastJumpedKey = null
+    return
+  }
+
+  const cs = globalSearchState.caseSensitive
+  const rootAtStart = workspace.rootPath
+
+  const run = async (): Promise<void> => {
+    globalSearchTimer = null
+    if (seq !== globalSearchSeq) return
+    if (!rootAtStart || rootAtStart !== workspace.rootPath) {
+      lastDiskSearchResult = createEmptySearchResult(q, cs)
+      applyMergedSearchResult()
+      globalSearchState.loading = false
+      return
+    }
+    globalSearchState.loading = true
+    try {
+      const diskRes = await window.api.searchInVault(q, cs)
+      if (seq !== globalSearchSeq || rootAtStart !== workspace.rootPath) return
+      lastDiskSearchResult = diskRes
+      applyMergedSearchResult()
+    } catch (e) {
+      if (seq === globalSearchSeq) workspace.errorText = '全局搜索失败：' + errMsg(e)
+    } finally {
+      if (seq === globalSearchSeq) globalSearchState.loading = false
+    }
+  }
+
+  if (immediate) {
+    void run()
+  } else {
+    globalSearchTimer = setTimeout(() => {
+      void run()
+    }, delayMs)
+  }
+}
+
+export function setGlobalSearchCaseSensitiveAction(value: boolean): void {
+  if (globalSearchState.caseSensitive === value) return
+  globalSearchState.caseSensitive = value
+  scheduleGlobalSearchAction(true)
+}
+
+/** 打开左栏搜索视图并聚焦全选输入框（点放大镜、点「搜索」分段标签、Ctrl+Shift+F 共用） */
+export function openGlobalSearchAction(): void {
+  globalSearchState.view = 'search'
+  globalSearchState.focusTick++
+  if (globalSearchState.query.trim()) scheduleGlobalSearchAction(true)
+}
+
+/** 切回文件树视图并把键盘焦点还给编辑器 */
+export function closeGlobalSearchViewAction(): void {
+  globalSearchState.view = 'files'
+  focusEditor()
+}
+
+/** Ctrl+Shift+F 快捷键入口：弹窗或快速找浮层打开时不叠层触发 */
+export function openGlobalSearchShortcutAction(): void {
+  if (workspace.settingsOpen || dialogState.visible || quickOpenState.visible) return
+  openGlobalSearchAction()
+}
+
+/** 编辑器打字时（150ms 防抖）纯前端重算已打开标签覆盖项，不重新读盘，实时反映未保存草稿 */
+function notifyGlobalSearchDraftEdited(): void {
+  if (globalSearchState.view !== 'search' || !globalSearchState.query.trim()) return
+  if (draftMergeTimer) clearTimeout(draftMergeTimer)
+  draftMergeTimer = setTimeout(() => {
+    draftMergeTimer = null
+    applyMergedSearchResult()
+  }, 150)
+}
+
+/** 外部文件树/笔记变动时（450ms 防抖）重搜磁盘并合并内存草稿，保持结果列表新鲜 */
+function notifyExternalChangeForGlobalSearch(): void {
+  if (globalSearchState.view !== 'search' || !globalSearchState.query.trim()) return
+  scheduleGlobalSearchAction(false, 450)
+}
+
+/** 点击搜索结果打开笔记并精确跳转选中关键词（Ctrl/ Cmd + 点击新标签打开） */
+export async function openSearchMatchAction(
+  fullPath: string,
+  match: ContentMatchItem | null,
+  options?: { newTab?: boolean }
+): Promise<void> {
+  await openNoteAction(fullPath, { newTab: Boolean(options?.newTab) })
+  const active = getActiveTab()
+  if (!active || !isSamePath(active.fullPath, fullPath)) return // 打开失败或被取消则不动光标
+
+  if (!match) {
+    globalSearchState.lastJumpedKey = null
+    focusEditor()
+    return
+  }
+  globalSearchState.lastJumpedKey = match.key
+  workspace.pendingEditorJump = {
+    seq: ++pendingJumpSeq,
+    fullPath: active.fullPath,
+    from: match.absFrom,
+    to: match.absTo,
+    query: globalSearchState.query.trim(),
+    caseSensitive: globalSearchState.caseSensitive
+  }
+}
+
+function resetGlobalSearchForVaultSwitch(): void {
+  globalSearchSeq++
+  if (globalSearchTimer) {
+    clearTimeout(globalSearchTimer)
+    globalSearchTimer = null
+  }
+  if (draftMergeTimer) {
+    clearTimeout(draftMergeTimer)
+    draftMergeTimer = null
+  }
+  lastDiskSearchResult = createEmptySearchResult()
+  globalSearchState.query = ''
+  globalSearchState.result = createEmptySearchResult()
+  globalSearchState.loading = false
+  globalSearchState.lastJumpedKey = null
+  globalSearchState.view = 'files'
+  workspace.pendingEditorJump = null
 }

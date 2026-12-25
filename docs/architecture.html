@@ -178,7 +178,7 @@
     <div class="row">
       <span class="label">典型文件</span>
       <code>App.vue</code>、<code>workspace.ts</code>（多标签与界面共享状态）<br />
-      <code>components/*.vue</code>（Sidebar / EditorPane / QuickOpen / SettingsModal 等）<br />
+      <code>components/*.vue</code>（Sidebar / SidebarSearchPanel / EditorPane / QuickOpen / SettingsModal 等）<br />
       <code>editor/</code>（CM6 扩展：纯规则 + 薄封装）<br />
       <code>tabRules.ts</code>、<code>fileSearch.ts</code>、<code>dailyNote.ts</code>、<code>treeGuideRules.ts</code>、<code>treeExpandRules.ts</code>（纯规则模块）
     </div>
@@ -247,11 +247,11 @@
     </div>
     <div class="row">
       <span class="label">干什么</span>
-      核心规则与流程编排：路径防越界与文件名合法性校验、原子保存防覆盖/防复活、仓库状态与上次笔记记忆、文件粘贴去重命名、外部监听防抖与自写回声内容快照比对。
+      核心规则与流程编排：路径防越界与文件名合法性校验、原子保存防覆盖/防复活、仓库状态与上次笔记/设置记忆、文件粘贴去重命名、外部监听防抖与自写回声内容快照比对、全局正文分批并发搜索与设置校验合并（settingsRules）。
     </div>
     <div class="row">
       <span class="label">典型文件 / 要求</span>
-      <code>vaultService.ts</code>、<code>noteService.ts</code>、<code>watchService.ts</code><br />
+      <code>vaultService.ts</code>、<code>noteService.ts</code>、<code>watchService.ts</code>、<code>searchService.ts</code>、<code>settingsRules.ts</code><br />
       纯 TypeScript，不 import Electron/Vue，编译后可直接在 Node 跑断言单测。
     </div>
     <div class="ban">红线：不知道 Vue 和窗口的存在；不直接散落 fs 调用（交给文件层）。</div>
@@ -271,7 +271,7 @@
     </div>
     <div class="row">
       <span class="label">干什么</span>
-      碰磁盘与系统数据的一层：列目录（跳过隐藏项/符号链接）、读正文剥 BOM、原子写入（唯一 tmp + 重试）、独占新建、重命名、字节级复制、合并式全局配置读写；以及底层目录监听和系统剪贴板读写封装。
+      碰磁盘与系统数据的一层：列目录（跳过隐藏项/符号链接）、读正文剥 BOM、原子写入（唯一 tmp + 重试）、独占新建、重命名、字节级复制、合并式全局配置读写、文件大小查询（<code>getFileSizeBytes</code> 供搜索跳过超大文件）；以及底层目录监听和系统文件剪贴板读写封装。
     </div>
     <div class="row">
       <span class="label">典型文件与工具</span>
@@ -301,7 +301,7 @@
 <div class="shared-wrap">
   <h3>共享契约层：<code>src/shared/</code>（供界面、Preload、主进程三方共同 import）</h3>
   <p>
-    只放跨进程都要用到的<strong>类型定义（interface/type）、IPC 消息名称常量、纯工具常量</strong>。例如"一篇笔记摘要长什么样（路径、文件名）"。
+    只放跨进程都要用到的<strong>类型定义（interface/type）、IPC 消息名称常量、纯工具常量</strong>。现有 <code>vault.ts</code>（仓库/笔记契约）、<code>settings.ts</code>（设置字段与默认值）、<code>search.ts</code>（搜索类型与前后端共用的纯匹配/草稿合并规则，保证偏移一致）。
     这样 TS 能同时检查界面、桥、主进程三边的数据格式对不对；本目录禁止放 Vue 组件或 Node fs 代码，也不存放运行中的业务状态。
   </p>
 </div>

@@ -1,8 +1,9 @@
-// 业务层 · 设置项规范化与合并纯规则（F-40，纯 TS，不 import Electron / fs，可在 Node 直接单测）
+// 业务层 · 设置项规范化与合并纯规则（F-40 / F-52，纯 TS，不 import Electron / fs，可在 Node 直接单测）
 import {
   AUTOSAVE_DELAY_CHOICES_MS,
   DEFAULT_EXPAND_MODES,
-  DEFAULT_SETTINGS
+  DEFAULT_SETTINGS,
+  QUOTE_REVEAL_MODES
 } from '../../shared/settings'
 import type { AppSettings } from '../../shared/settings'
 
@@ -20,15 +21,20 @@ function isValidExpandMode(v: unknown): boolean {
   return typeof v === 'string' && (DEFAULT_EXPAND_MODES as readonly string[]).includes(v)
 }
 
+function isValidQuoteRevealMode(v: unknown): boolean {
+  return typeof v === 'string' && (QUOTE_REVEAL_MODES as readonly string[]).includes(v)
+}
+
 function isFieldValueValid(key: string, value: unknown): boolean {
   if (key === 'autosaveDelayMs') return isValidDelay(value)
   if (key === 'defaultExpandMode') return isValidExpandMode(value)
+  if (key === 'quoteRevealMode') return isValidQuoteRevealMode(value)
   return typeof value === 'boolean'
 }
 
 /**
  * 读盘/外部输入宽容规范化：先填默认值，只接受类型与取值都合法的已知字段；
- * 单个字段损坏只回退该字段默认值，不牵连其他合法字段。
+ * 单个字段损坏只回退该字段默认值（quoteRevealMode 默认 'line'），不牵连其他合法字段。
  */
 export function normalizeSettings(raw: unknown): AppSettings {
   const out: AppSettings = { ...DEFAULT_SETTINGS }
@@ -45,6 +51,9 @@ export function normalizeSettings(raw: unknown): AppSettings {
   }
   if (typeof raw.restoreLastNote === 'boolean') out.restoreLastNote = raw.restoreLastNote
   if (typeof raw.quickOpenRecent === 'boolean') out.quickOpenRecent = raw.quickOpenRecent
+  if (isValidQuoteRevealMode(raw.quoteRevealMode)) {
+    out.quoteRevealMode = raw.quoteRevealMode as AppSettings['quoteRevealMode']
+  }
   return out
 }
 

@@ -5,6 +5,7 @@ import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view
 import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 import { syntaxTree } from '@codemirror/language'
 import { computeBlockDecorations } from './blockRules'
+import type { QuoteRevealMode } from '../../../shared/settings'
 
 const blockStyles = EditorView.baseTheme({
   '& .lp-heading': {
@@ -64,7 +65,10 @@ class BulletWidget extends WidgetType {
 
 const sharedBullet = new BulletWidget()
 
-function buildPlanSets(view: EditorView): {
+function buildPlanSets(
+  view: EditorView,
+  quoteRevealMode: QuoteRevealMode
+): {
   decorations: DecorationSet
   hiddenOnly: DecorationSet
 } {
@@ -74,6 +78,7 @@ function buildPlanSets(view: EditorView): {
     tree: syntaxTree(view.state),
     docText: view.state.doc.toString(),
     selections,
+    quoteRevealMode,
     from: Math.max(0, view.viewport.from - 600),
     to: Math.min(docLength, view.viewport.to + 600)
   })
@@ -100,35 +105,37 @@ function buildPlanSets(view: EditorView): {
   }
 }
 
-class BlockLivePreviewPlugin {
-  decorations: DecorationSet
-  hiddenOnly: DecorationSet
+/**
+ * 每次调用都新建独立 ViewPlugin 实例（闭包捕获 quoteRevealMode）：
+ * 避免模块级单例在 livePreviewCompartment.reconfigure 时因扩展引用相等被 CM 复用，导致改设置后装饰不刷新。
+ */
+export function blockLivePreview(quoteRevealMode: QuoteRevealMode = 'block'): Extension {
+  class BlockLivePreviewPlugin {
+    decorations: DecorationSet
+    hiddenOnly: DecorationSet
 
-  constructor(view: EditorView) {
-    const built = buildPlanSets(view)
-    this.decorations = built.decorations
-    this.hiddenOnly = built.hiddenOnly
-  }
-
-  update(update: ViewUpdate): void {
-    if (update.docChanged || update.selectionSet || update.viewportChanged) {
-      const built = buildPlanSets(update.view)
+    constructor(view: EditorView) {
+      const built = buildPlanSets(view, quoteRevealMode)
       this.decorations = built.decorations
       this.hiddenOnly = built.hiddenOnly
     }
+
+    update(update: ViewUpdate): void {
+      if (update.docChanged || update.selectionSet || update.viewportChanged) {
+        const built = buildPlanSets(update.view, quoteRevealMode)
+        this.decorations = built.decorations
+        this.hiddenOnly = built.hiddenOnly
+      }
+    }
   }
-}
 
-const blockLivePreviewPlugin = ViewPlugin.fromClass(BlockLivePreviewPlugin, {
-  decorations: (plugin) => plugin.decorations
-})
+  const pluginSpec = ViewPlugin.fromClass(BlockLivePreviewPlugin, {
+    decorations: (plugin) => plugin.decorations
+  })
 
-export function blockLivePreview(): Extension {
   return Prec.high([
-    blockLivePreviewPlugin,
-    EditorView.atomicRanges.of(
-      (view) => view.plugin(blockLivePreviewPlugin)?.hiddenOnly ?? Decoration.none
-    ),
+    pluginSpec,
+    EditorView.atomicRanges.of((view) => view.plugin(pluginSpec)?.hiddenOnly ?? Decoration.none),
     blockStyles
   ])
 }

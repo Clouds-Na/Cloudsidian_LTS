@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 import { NOTE_IPC, VAULT_IPC, VAULT_WATCH_CHANNEL } from '../shared/vault'
 import type { AppSettings } from '../shared/settings'
+import type { SearchInVaultResult } from '../shared/search'
 import type {
   ExternalVaultEvent,
   NoteContentResult,
@@ -51,7 +52,10 @@ const api: VaultApi = {
     ipcRenderer.invoke(NOTE_IPC.pasteFiles, targetItemPath),
   hasClipboardFiles: (): Promise<boolean> => ipcRenderer.invoke(NOTE_IPC.hasClipboardFiles),
   revealInExplorer: (fullPath: string): Promise<void> =>
-    ipcRenderer.invoke(NOTE_IPC.revealInExplorer, fullPath)
+    ipcRenderer.invoke(NOTE_IPC.revealInExplorer, fullPath),
+  copyPath: (fullPath: string): Promise<string> => ipcRenderer.invoke(NOTE_IPC.copyPath, fullPath),
+  searchInVault: (query: string, caseSensitive = false): Promise<SearchInVaultResult> =>
+    ipcRenderer.invoke(NOTE_IPC.searchInVault, query, caseSensitive)
 }
 
 if (process.contextIsolated) {

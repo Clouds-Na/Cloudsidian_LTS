@@ -279,3 +279,9 @@ export async function validateRevealTargetInVault(
   }
   return { fullPath: target, isDirectory: targetIsDir }
 }
+
+/** 校验并返回可复制到剪贴板的完整绝对路径（F-31，文件或文件夹均可；纯业务层不写剪贴板） */
+export async function getCopyablePathInVault(fullPath: string): Promise<string> {
+  const { fullPath: target } = await validateRevealTargetInVault(fullPath)
+  return target
+}

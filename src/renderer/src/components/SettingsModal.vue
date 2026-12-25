@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { closeSettings, resetSettingsAction, updateSettingAction, workspace } from '../workspace'
-import type { AppSettings, DefaultExpandMode } from '../../../shared/settings'
+import type { AppSettings, DefaultExpandMode, QuoteRevealMode } from '../../../shared/settings'
 
 type CategoryId = 'editor' | 'appear' | 'vault'
 
@@ -51,6 +51,17 @@ const items: SettingItem[] = [
       { value: '1000', label: '1 秒' },
       { value: '2000', label: '2 秒' },
       { value: '3000', label: '3 秒' }
+    ]
+  },
+  {
+    key: 'quoteRevealMode',
+    group: 'editor',
+    kind: 'select',
+    name: '引用块 > 显示范围',
+    desc: '光标进入引用块时符号的露出方式（行左侧紫色竖线与背景始终保留；默认为仅当前光标所在行显示）。',
+    choices: [
+      { value: 'line', label: '仅当前光标所在行显示' },
+      { value: 'block', label: '整块引用一起显示' }
     ]
   },
   {
@@ -131,7 +142,9 @@ function onSelectChange(item: SettingItem, e: Event): void {
   const patch: Partial<AppSettings> =
     item.key === 'autosaveDelayMs'
       ? { autosaveDelayMs: Number(raw) }
-      : { defaultExpandMode: raw as DefaultExpandMode }
+      : item.key === 'quoteRevealMode'
+        ? { quoteRevealMode: raw as QuoteRevealMode }
+        : { defaultExpandMode: raw as DefaultExpandMode }
   void updateSettingAction(patch)
 }
 

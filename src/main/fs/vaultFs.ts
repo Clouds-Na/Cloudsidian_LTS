@@ -56,6 +56,17 @@ export async function isFile(targetPath: string): Promise<boolean> {
   }
 }
 
+/** 获取文件字节大小（供全局正文搜索跳过超大文件；文件不存在或不可读时返回 null） */
+export async function getFileSizeBytes(targetPath: string): Promise<number | null> {
+  try {
+    const st = await fs.stat(targetPath)
+    if (!st.isFile()) return null
+    return st.size
+  } catch {
+    return null
+  }
+}
+
 export async function pathExists(targetPath: string): Promise<boolean> {
   try {
     await fs.access(targetPath)

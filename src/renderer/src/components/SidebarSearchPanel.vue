@@ -1,0 +1,508 @@
+<script setup lang="ts">
+// 界面层 · 全局正文搜索面板（F-09 形态甲：左栏「文件 | 搜索」双视图的搜索半区）
+// 纯文本 segments 插值渲染高亮（不用 v-html 防 XSS）；搜索视图常驻保活，切回文件树再切回关键词不丢
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import type { ContentMatchItem, SearchFileGroup } from '../../../shared/search'
+import {
+  closeGlobalSearchViewAction,
+  globalSearchState,
+  openSearchMatchAction,
+  scheduleGlobalSearchAction,
+  setGlobalSearchCaseSensitiveAction,
+  workspace
+} from '../workspace'
+
+interface FlatSearchRow {
+  key: string
+  group: SearchFileGroup
+  match: ContentMatchItem | null
+}
+
+const inputRef = ref<HTMLInputElement | null>(null)
+const rootRef = ref<HTMLDivElement | null>(null)
+const kbKey = ref<string | null>(null)
+
+interface GroupBlock {
+  group: SearchFileGroup
+  rows: FlatSearchRow[]
+}
+
+const blocks = computed<GroupBlock[]>(() =>
+  globalSearchState.result.groups.map((g) => ({
+    group: g,
+    rows:
+      g.matches.length > 0
+        ? g.matches.map((m) => ({ key: m.key, group: g, match: m }))
+        : [{ key: 'name:' + g.fullPath, group: g, match: null }]
+  }))
+)
+
+const flatRows = computed<FlatSearchRow[]>(() => blocks.value.flatMap((b) => b.rows))
+
+watch(flatRows, (rows) => {
+  if (kbKey.value && !rows.some((r) => r.key === kbKey.value)) kbKey.value = null
+})
+
+watch(
+  () => globalSearchState.focusTick,
+  () => {
+    void nextTick(() => {
+      inputRef.value?.focus()
+      inputRef.value?.select()
+    })
+  }
+)
+
+onMounted(() => {
+  if (globalSearchState.view === 'search') {
+    inputRef.value?.focus()
+    inputRef.value?.select()
+  }
+})
+
+function onInput(e: Event): void {
+  globalSearchState.query = (e.target as HTMLInputElement).value
+  kbKey.value = null
+  scheduleGlobalSearchAction(false)
+}
+
+function onCaseSensitiveClick(): void {
+  setGlobalSearchCaseSensitiveAction(!globalSearchState.caseSensitive)
+}
+
+function clearQuery(): void {
+  globalSearchState.query = ''
+  kbKey.value = null
+  scheduleGlobalSearchAction(true)
+}
+
+function switchToFiles(): void {
+  closeGlobalSearchViewAction()
+}
+
+function onGroupHeadClick(fullPath: string, e: MouseEvent): void {
+  void openSearchMatchAction(fullPath, null, { newTab: e.ctrlKey || e.metaKey })
+}
+
+async function openRow(row: FlatSearchRow, newTab: boolean): Promise<void> {
+  kbKey.value = row.key
+  await openSearchMatchAction(row.group.fullPath, row.match, { newTab })
+}
+
+function scrollKeyIntoView(key: string): void {
+  void nextTick(() => {
+    const el = rootRef.value?.querySelector<HTMLElement>(`[data-sel-key="${CSS.escape(key)}"]`)
+    el?.scrollIntoView({ block: 'nearest' })
+  })
+}
+
+function onInputKeydown(e: KeyboardEvent): void {
+  if (e.key === 'Escape') {
+    e.preventDefault()
+    e.stopPropagation()
+    switchToFiles()
+    return
+  }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault()
+    const rows = flatRows.value
+    if (rows.length === 0) return
+    const curIdx = rows.findIndex((r) => r.key === kbKey.value)
+    const delta = e.key === 'ArrowDown' ? 1 : -1
+    const nextIdx =
+      curIdx === -1
+        ? delta > 0
+          ? 0
+          : rows.length - 1
+        : (curIdx + delta + rows.length) % rows.length
+    kbKey.value = rows[nextIdx].key
+    scrollKeyIntoView(kbKey.value)
+    return
+  }
+  if (e.key === 'Enter') {
+    const rows = flatRows.value
+    if (rows.length === 0) return
+    e.preventDefault()
+    const target = rows.find((r) => r.key === kbKey.value) ?? rows[0]
+    void openRow(target, e.ctrlKey || e.metaKey)
+  }
+}
+</script>
+
+<template>
+  <div ref="rootRef" class="search-panel">
+    <div class="sp-head">
+      <div class="sp-input-row">
+        <input
+          ref="inputRef"
+          class="sp-input"
+          type="text"
+          :value="globalSearchState.query"
+          :disabled="!workspace.rootPath"
+          placeholder="搜索所有笔记的正文…"
+          aria-label="全局正文搜索关键词"
+          data-search-input="global"
+          @input="onInput"
+          @keydown="onInputKeydown"
+        />
+        <button
+          class="sp-aa"
+          type="button"
+          :class="{ on: globalSearchState.caseSensitive }"
+          :aria-pressed="globalSearchState.caseSensitive"
+          title="区分大小写（Aa）"
+          @click="onCaseSensitiveClick"
+        >
+          Aa
+        </button>
+      </div>
+      <div class="sp-meta" data-search-meta="status">
+        <template v-if="!workspace.rootPath">请先打开一个本地仓库再搜索</template>
+        <template v-else-if="!globalSearchState.query.trim()">
+          搜正文与文件名 · 输入即搜（也可按 Enter 打开首个结果）
+        </template>
+        <template v-else>
+          在 <b>{{ globalSearchState.result.totalFiles }}</b> 篇笔记中找到
+          <b>{{ globalSearchState.result.totalMatches }}</b> 处正文匹配
+          <span v-if="globalSearchState.loading" class="sp-loading">（搜索中…）</span>
+        </template>
+      </div>
+      <div v-if="workspace.rootPath" class="sp-subactions">
+        <button type="button" class="sp-back-link" @click="switchToFiles">
+          ← 返回文件树 (Esc)
+        </button>
+        <button
+          v-if="globalSearchState.query"
+          type="button"
+          class="sp-back-link"
+          @click="clearQuery"
+        >
+          清空
+        </button>
+      </div>
+    </div>
+
+    <div class="sp-results">
+      <div v-if="globalSearchState.result.truncated" class="sp-banner">
+        匹配结果较多，仅显示前
+        {{ globalSearchState.result.totalMatches }} 条，建议输入更完整的关键词
+      </div>
+      <div
+        v-if="
+          workspace.rootPath &&
+          globalSearchState.query.trim() &&
+          globalSearchState.result.skippedLargeFiles > 0
+        "
+        class="sp-skip-note"
+      >
+        已跳过 {{ globalSearchState.result.skippedLargeFiles }} 个超过 2MB 的超大文件
+      </div>
+
+      <div v-if="!workspace.rootPath" class="sp-empty">
+        尚未打开仓库。<br />点击左上方「切换仓库」选择本地文件夹后即可全局搜索。
+      </div>
+      <div v-else-if="!globalSearchState.query.trim()" class="sp-empty">
+        输入关键词立即搜索全部 .md 笔记正文<br />
+        <span class="sp-empty-sub">Ctrl+Shift+F 打开搜索 · Ctrl+P 按文件名快速找</span>
+      </div>
+      <div
+        v-else-if="blocks.length === 0 && !globalSearchState.loading"
+        class="sp-empty"
+        data-search-empty="1"
+      >
+        未找到包含「{{ globalSearchState.query.trim() }}」的笔记
+      </div>
+
+      <div v-for="block in blocks" :key="block.group.fullPath" class="sp-group">
+        <div
+          class="sp-group-head"
+          :title="block.group.fullPath"
+          @click="onGroupHeadClick(block.group.fullPath, $event)"
+        >
+          <svg
+            class="sp-doc-ico"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="#93c5fd"
+            stroke-width="2"
+            stroke-linejoin="round"
+          >
+            <path d="M14 2.5H6.5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V8z" />
+            <path d="M14 2.5V8h5.5" />
+          </svg>
+          <span class="sp-name">{{ block.group.name }}</span>
+          <span v-if="block.group.nameMatched" class="sp-name-badge">文件名</span>
+          <span class="sp-count">{{
+            block.group.matches.length > 0
+              ? block.group.matches.length + (block.group.truncatedInFile ? '+' : '')
+              : '仅文件名'
+          }}</span>
+          <div v-if="block.group.relativeDir" class="sp-dir">{{ block.group.relativeDir }}</div>
+        </div>
+
+        <template v-if="block.group.matches.length > 0">
+          <div
+            v-for="(row, i) in block.rows"
+            :key="row.key"
+            class="sp-match"
+            :class="{
+              picked: globalSearchState.lastJumpedKey === row.key,
+              kb: kbKey === row.key
+            }"
+            :data-sel-key="row.key"
+            :data-line-no="row.match ? row.match.lineNumber : 0"
+            :data-idx="i"
+            @click="openRow(row, $event.ctrlKey || $event.metaKey)"
+          >
+            <span class="sp-ln">L{{ row.match?.lineNumber }}</span>
+            <span class="sp-snip"
+              ><span v-if="row.match?.ellipsisBefore" class="sp-ellipsis">…</span
+              ><template v-for="(seg, si) in row.match?.segments || []" :key="si"
+                ><mark v-if="seg.hit" class="sp-hit">{{ seg.text }}</mark
+                ><span v-else>{{ seg.text }}</span></template
+              ><span v-if="row.match?.ellipsisAfter" class="sp-ellipsis">…</span></span
+            >
+          </div>
+        </template>
+        <div
+          v-else
+          class="sp-match sp-name-only"
+          :class="{ kb: kbKey === block.rows[0].key }"
+          :data-sel-key="block.rows[0].key"
+          @click="openRow(block.rows[0], $event.ctrlKey || $event.metaKey)"
+        >
+          <span>文件名包含关键词（正文未出现），点击打开 ›</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.search-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: #1f1e26;
+}
+.sp-head {
+  flex-shrink: 0;
+  padding: 8px 10px 7px;
+  border-bottom: 1px solid #2c2b36;
+  background: #202028;
+}
+.sp-input-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.sp-input {
+  flex: 1;
+  min-width: 0;
+  background: #16151c;
+  border: 1px solid #413d57;
+  color: #f0eef8;
+  border-radius: 6px;
+  padding: 6px 9px;
+  font-size: 12px;
+  outline: none;
+}
+.sp-input:focus {
+  border-color: #8b5cf6;
+  box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.16);
+}
+.sp-input:disabled {
+  opacity: 0.5;
+}
+.sp-aa {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 5px;
+  border: 1px solid #3d3950;
+  background: #262432;
+  color: #a9a3c2;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sp-aa.on {
+  background: rgba(139, 92, 246, 0.28);
+  border-color: #8b5cf6;
+  color: #ede4ff;
+}
+.sp-meta {
+  font-size: 10.5px;
+  color: #9b95b5;
+  margin-top: 6px;
+  line-height: 1.4;
+}
+.sp-meta b {
+  color: #ded5ff;
+}
+.sp-loading {
+  color: #c4b5fd;
+}
+.sp-subactions {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+}
+.sp-back-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 10px;
+  color: #8d85ad;
+  cursor: pointer;
+}
+.sp-back-link:hover {
+  color: #d2c6ff;
+}
+.sp-results {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px 6px 12px;
+}
+.sp-results::-webkit-scrollbar {
+  width: 6px;
+}
+.sp-results::-webkit-scrollbar-thumb {
+  background: #383445;
+  border-radius: 3px;
+}
+.sp-banner {
+  font-size: 10.5px;
+  color: #fcd34d;
+  background: rgba(251, 191, 36, 0.09);
+  border: 1px solid rgba(251, 191, 36, 0.2);
+  border-radius: 5px;
+  padding: 5px 8px;
+  margin-bottom: 7px;
+  line-height: 1.45;
+}
+.sp-skip-note {
+  font-size: 10px;
+  color: #8f8aa5;
+  padding: 0 4px 6px;
+}
+.sp-empty {
+  font-size: 12px;
+  color: #8e89a5;
+  text-align: center;
+  padding: 26px 10px;
+  line-height: 1.8;
+}
+.sp-empty-sub {
+  font-size: 10.5px;
+  color: #76718c;
+}
+.sp-group {
+  margin-bottom: 5px;
+}
+.sp-group-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 5px 6px 4px;
+  border-radius: 5px;
+  cursor: pointer;
+  font-size: 12px;
+  color: #ebe6fa;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.025);
+}
+.sp-group-head:hover {
+  background: rgba(139, 92, 246, 0.12);
+}
+.sp-doc-ico {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+.sp-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  flex-shrink: 1;
+}
+.sp-name-badge {
+  font-size: 9.5px;
+  font-weight: 400;
+  color: #93c5fd;
+  background: rgba(59, 130, 246, 0.14);
+  border-radius: 4px;
+  padding: 1px 4px;
+  flex-shrink: 0;
+}
+.sp-count {
+  margin-left: auto;
+  font-size: 10px;
+  background: #353047;
+  color: #cfc4f6;
+  border-radius: 9px;
+  padding: 0 6px;
+  line-height: 1.6;
+  flex-shrink: 0;
+}
+.sp-dir {
+  flex-basis: 100%;
+  font-size: 10px;
+  font-weight: 400;
+  color: #87819e;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sp-match {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 6px 4px 18px;
+  margin-left: 3px;
+  border-left: 2px solid transparent;
+  font-size: 11.5px;
+  color: #bab5cc;
+  line-height: 1.55;
+  cursor: pointer;
+  border-radius: 0 4px 4px 0;
+}
+.sp-match:hover {
+  background: #2b2839;
+}
+.sp-match.kb {
+  background: #2d2940;
+  outline: 1px solid rgba(139, 92, 246, 0.35);
+}
+.sp-match.picked {
+  background: rgba(124, 58, 237, 0.2);
+  border-left-color: #a78bfa;
+  color: #f0ebff;
+}
+.sp-ln {
+  font-family: Consolas, monospace;
+  font-size: 10px;
+  color: #7f7999;
+  flex-shrink: 0;
+}
+.sp-snip {
+  min-width: 0;
+  word-break: break-all;
+}
+.sp-hit {
+  background: rgba(250, 204, 21, 0.24);
+  color: #fde68a;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+.sp-ellipsis {
+  color: #6e6887;
+}
+.sp-name-only {
+  font-size: 11px;
+  color: #93c5fd;
+}
+</style>

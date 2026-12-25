@@ -1,8 +1,9 @@
-// 共享契约层 · 设置项类型与纯常量（F-40）：禁止 import Node / Electron / Vue 运行时模块
+// 共享契约层 · 设置项类型与纯常量（F-40 起）：禁止 import Node / Electron / Vue 运行时模块
 
 export type DefaultExpandMode = 'level1' | 'level2' | 'all' | 'none'
+export type QuoteRevealMode = 'block' | 'line'
 
-/** 设置面板基础版首批 9 项（扁平结构，默认值与软件此前固定行为完全一致） */
+/** 设置面板当前共 10 项（F-40 首批 9 项 + F-52 引用块 > 显示范围；扁平结构） */
 export interface AppSettings {
   /** 实时预览（Live Preview）开关；false 为源码模式，与副栏模式按钮同步 */
   livePreviewEnabled: boolean
@@ -22,6 +23,8 @@ export interface AppSettings {
   restoreLastNote: boolean
   /** Ctrl+P 空输入时是否优先显示最近打开列表 */
   quickOpenRecent: boolean
+  /** 引用块 > 符号显示范围（F-52，用户定稿默认 'line' 仅当前光标所在行显示） */
+  quoteRevealMode: QuoteRevealMode
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -33,9 +36,12 @@ export const DEFAULT_SETTINGS: AppSettings = {
   treeArrowAnim: true,
   defaultExpandMode: 'level1',
   restoreLastNote: true,
-  quickOpenRecent: true
+  quickOpenRecent: true,
+  quoteRevealMode: 'line'
 }
 
 export const AUTOSAVE_DELAY_CHOICES_MS = [500, 1000, 2000, 3000] as const
 
 export const DEFAULT_EXPAND_MODES = ['level1', 'level2', 'all', 'none'] as const
+
+export const QUOTE_REVEAL_MODES = ['line', 'block'] as const

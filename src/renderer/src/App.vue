@@ -12,6 +12,7 @@ import {
   disposeExternalFileSync,
   initExternalFileSync,
   loadWorkspace,
+  openGlobalSearchShortcutAction,
   quickOpenState,
   saveActiveNote,
   toastState,
@@ -38,6 +39,14 @@ function onCaptureKeydown(e: KeyboardEvent): void {
     e.preventDefault()
     e.stopPropagation()
     toggleSettings()
+    return
+  }
+
+  // Ctrl+Shift+F：打开左栏全局正文搜索并聚焦输入框（设置/确认弹窗/快速找浮层开着时不叠层触发）
+  if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f') {
+    e.preventDefault()
+    e.stopPropagation()
+    openGlobalSearchShortcutAction()
     return
   }
 
@@ -205,7 +214,7 @@ const saveStatusText = computed<string>(() => {
         <span v-if="workspace.activeFilePath" class="status-chars"
           >{{ workspace.draft.length }} 字</span
         >
-        <span class="status-version">Cloudsidian v2.3.0</span>
+        <span class="status-version">Cloudsidian v2.4.0</span>
         <button
           class="settings-gear-btn"
           type="button"

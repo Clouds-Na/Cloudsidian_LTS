@@ -72,8 +72,8 @@ const breadcrumbItems = computed<string[]>(() => {
 })
 
 function buildLivePreviewExtensions(): Extension {
-  // S2 行内 + S3 块级 + 格式防漏补充包（复选框/分割线/代码块），共用同一开关一起开/关
-  return [inlineLivePreview(), blockLivePreview(), extraLivePreview()]
+  // S2 行内 + S3 块级（传当前引用块 > 显形范围 F-52）+ 格式防漏补充包，共用同一实时预览开关
+  return [inlineLivePreview(), blockLivePreview(workspace.quoteRevealMode), extraLivePreview()]
 }
 
 /** 一次性对齐实时预览与软换行两个 Compartment（切标签恢复缓存与设置热切换共用，不污染脏标记与撤销栈） */
@@ -207,12 +207,68 @@ watch(
   }
 )
 
-// 设置面板或副栏按钮改动实时预览/软换行时，统一热切对齐（不强抢设置弹窗焦点）
+// 设置面板或副栏按钮改动实时预览/软换行/引用块 > 显示范围时，统一热切对齐（不强抢设置弹窗焦点）
 watch(
-  () => [workspace.livePreviewEnabled, workspace.lineWrapEnabled],
+  () => [workspace.livePreviewEnabled, workspace.lineWrapEnabled, workspace.quoteRevealMode],
   () => {
     reconfigureModeAndWrap()
   }
+)
+
+// 全局正文搜索跳转（F-09）：监听跳转序号与激活标签变化，flush: 'post' 确保 getActiveTab watch 的 setState 已先完成
+let lastAppliedJumpSeq = 0
+function applyPendingJump(): void {
+  const jump = workspace.pendingEditorJump
+  if (!view || !jump) return
+  if (lastAppliedJumpSeq === jump.seq) return
+  const active = getActiveTab()
+  if (!active || active.fullPath.toLowerCase() !== jump.fullPath.toLowerCase()) return
+  lastAppliedJumpSeq = jump.seq
+
+  const doc = view.state.doc
+  const len = doc.length
+  let from = Math.max(0, Math.min(len, jump.from))
+  let to = Math.max(from, Math.min(len, jump.to))
+
+  // 若文件在搜索后又发生了改动导致原偏移处不再是目标词，回退找全文首个匹配；仍找不到则只定位到该行行首
+  const needle = jump.query.trim()
+  const equalsQuery = (s: string): boolean =>
+    jump.caseSensitive ? s === needle : s.toLowerCase() === needle.toLowerCase()
+  if (needle && !equalsQuery(doc.sliceString(from, to))) {
+    const full = doc.toString()
+    const idx = jump.caseSensitive
+      ? full.indexOf(needle)
+      : full.toLowerCase().indexOf(needle.toLowerCase())
+    if (idx >= 0) {
+      from = idx
+      to = idx + needle.length
+    } else {
+      const line = doc.lineAt(from)
+      from = line.from
+      to = line.from
+    }
+  }
+
+  isProgrammatic = true
+  try {
+    view.dispatch({
+      selection: { anchor: from, head: to },
+      effects: EditorView.scrollIntoView(from, { y: 'center' }),
+      annotations: Transaction.addToHistory.of(false)
+    })
+  } finally {
+    isProgrammatic = false
+  }
+  view.focus()
+  setCachedEditorState(active.id, view.state)
+}
+
+watch(
+  () => [workspace.pendingEditorJump?.seq ?? 0, workspace.activeTabId],
+  () => {
+    applyPendingJump()
+  },
+  { flush: 'post' }
 )
 
 function toggleLivePreview(): void {

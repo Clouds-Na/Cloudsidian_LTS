@@ -1,5 +1,6 @@
 // 共享契约层：只放纯类型与字符串常量，禁止 import Node / Electron 运行时模块
 import type { AppSettings } from './settings'
+import type { SearchInVaultResult } from './search'
 
 export const VAULT_IPC = {
   pickDirectory: 'vault:pickDirectory',
@@ -28,7 +29,9 @@ export const NOTE_IPC = {
   copyFile: 'note:copyFile',
   pasteFiles: 'note:pasteFiles',
   hasClipboardFiles: 'note:hasClipboardFiles',
-  revealInExplorer: 'note:revealInExplorer'
+  revealInExplorer: 'note:revealInExplorer',
+  copyPath: 'note:copyPath',
+  searchInVault: 'note:searchInVault'
 } as const
 
 /** 左侧文件树节点（文件或目录） */
@@ -47,7 +50,7 @@ export interface VaultState {
   lastNotePath?: string | null
   /** 已持久化的左侧栏宽度（合法像素值） */
   sidebarWidth?: number
-  /** 已校验规范化的应用设置（9 项） */
+  /** 已校验规范化的应用设置（当前共 10 项，见 shared/settings.ts） */
   settings: AppSettings
 }
 
@@ -96,4 +99,8 @@ export interface VaultApi {
   pasteClipboardFiles: (targetItemPath: string | null) => Promise<PasteClipboardResult>
   hasClipboardFiles: () => Promise<boolean>
   revealInExplorer: (fullPath: string) => Promise<void>
+  /** F-31：把仓库内文件/文件夹完整绝对路径写入系统剪贴板纯文本，返回写入的路径 */
+  copyPath: (fullPath: string) => Promise<string>
+  /** F-09：在当前仓库内全局搜索 .md 正文与文件名 */
+  searchInVault: (query: string, caseSensitive?: boolean) => Promise<SearchInVaultResult>
 }

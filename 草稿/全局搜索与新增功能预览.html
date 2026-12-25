@@ -1,0 +1,1263 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Cloudsidian · 全局搜索与新增功能候选预览（F-09 / F-31 / F-51 / F-52）</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #151419;
+    color: #d6d4e0;
+    font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+    padding-bottom: 108px;
+  }
+  .page { max-width: 1460px; margin: 0 auto; padding: 28px 26px 20px; }
+  h1 { font-size: 23px; margin: 0 0 8px; color: #f4f3fa; font-weight: 700; }
+  .subtitle { color: #a8a3c2; font-size: 13.5px; line-height: 1.7; margin-bottom: 8px; }
+  .rule-banner {
+    margin-top: 12px; padding: 10px 14px; border-radius: 8px;
+    background: rgba(124, 58, 237, 0.12); border: 1px solid rgba(167, 139, 250, 0.32);
+    color: #cfc4fb; font-size: 12.5px; line-height: 1.65;
+  }
+  h2.sec-title { font-size: 17px; color: #edeaf8; margin: 30px 0 6px; display: flex; align-items: center; gap: 10px; }
+  h2.sec-title .num { background: #7c3aed; color: #fff; font-size: 12px; border-radius: 6px; padding: 2px 8px; }
+  .sec-desc { color: #9f9ab8; font-size: 12.5px; margin-bottom: 16px; }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+  @media (max-width: 1240px) { .two-col { grid-template-columns: 1fr; } }
+  .three-col { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; align-items: start; }
+  @media (max-width: 1150px) { .three-col { grid-template-columns: 1fr; } }
+
+  .card {
+    background: #1d1c24; border: 1.5px solid #2f2d3b; border-radius: 12px;
+    padding: 16px 16px 14px; cursor: default; transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .card.selectable { cursor: pointer; }
+  .card.selected { border-color: #8b5cf6; box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.16); }
+  .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+  .card-title { font-size: 15.5px; font-weight: 700; color: #f3f1fb; margin: 0; }
+  .tag { font-size: 11px; padding: 3px 8px; border-radius: 99px; background: rgba(139, 92, 246, 0.18); color: #c4b5fd; white-space: nowrap; }
+  .tag.rec { background: rgba(52, 211, 153, 0.16); color: #6ee7b7; }
+  .tag.new { background: rgba(167, 139, 250, 0.2); color: #d6c8ff; padding: 1px 6px; font-size: 10px; }
+  .pros { font-size: 12px; color: #b3aec8; line-height: 1.65; margin: 6px 0 12px; }
+  .pros b { color: #d8d2f0; font-weight: 600; }
+
+  .demo-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-bottom: 10px; }
+  .chip {
+    border: 1px solid #3d3952; background: #262433; color: #d3ccf2; font-size: 11.5px;
+    padding: 4px 10px; border-radius: 6px; cursor: pointer;
+  }
+  .chip:hover { background: #332f49; border-color: #7c63d6; }
+  .chip.primary { background: #6d28d9; border-color: #8b5cf6; color: #fff; }
+  .chip.primary:hover { background: #7c3aed; }
+  .target-hint { font-size: 11px; color: #8f8aa6; margin-left: auto; }
+
+  /* 仿真软件窗口 */
+  .fake-app {
+    border: 1px solid #343142; border-radius: 9px; overflow: hidden;
+    background: #1b1a21; height: 470px; display: flex; flex-direction: column;
+    position: relative; box-shadow: 0 10px 30px rgba(0,0,0,0.28);
+  }
+  .app-main { flex: 1; display: flex; min-height: 0; position: relative; }
+  .sidebar {
+    width: 268px; flex-shrink: 0; background: #212028; border-right: 1px solid #302e3c;
+    display: flex; flex-direction: column; min-height: 0; position: relative;
+  }
+  .sb-vault-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding: 9px 11px 7px; font-size: 11.5px; color: #d5d0ea; font-weight: 600;
+  }
+  .sb-vault-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sb-switch-vault { font-size: 10.5px; color: #b7a8f5; background: #2b2839; border: 1px solid #3d3756; border-radius: 4px; padding: 2px 6px; cursor: pointer; }
+  .sb-toolbar { display: flex; align-items: center; gap: 6px; padding: 3px 10px 8px; border-bottom: 1px solid #2d2b38; }
+  .tool-ico {
+    width: 26px; height: 24px; border-radius: 5px; display: inline-flex; align-items: center; justify-content: center;
+    color: #bdb5d8; cursor: default;
+  }
+  .tool-ico svg { width: 15px; height: 15px; }
+  .tool-ico.search-ico { background: rgba(139, 92, 246, 0.15); color: #c4b5fd; cursor: pointer; border: 1px solid rgba(167,139,250,0.35); }
+  .tool-ico.search-ico:hover { background: rgba(139, 92, 246, 0.28); }
+
+  /* 形态甲：文件 / 搜索 分段切换条 */
+  .sb-seg { display: flex; gap: 4px; padding: 8px 10px 6px; }
+  .sb-seg-btn {
+    flex: 1; text-align: center; font-size: 11.5px; padding: 4px 0; border-radius: 5px;
+    color: #a8a3be; background: transparent; cursor: pointer; border: 1px solid transparent; user-select: none;
+  }
+  .sb-seg-btn:hover { background: #2a2836; color: #dcd8ec; }
+  .sb-seg-btn.active { background: #302b44; color: #e9e2ff; border-color: #4c416e; font-weight: 600; }
+
+  .sb-pane { flex: 1; overflow-y: auto; min-height: 0; padding: 2px 6px 10px; }
+  .sb-pane::-webkit-scrollbar { width: 6px; }
+  .sb-pane::-webkit-scrollbar-thumb { background: #3a3748; border-radius: 3px; }
+  .f-row {
+    display: flex; align-items: center; gap: 5px; min-height: 25px; padding: 3px 8px 3px 0;
+    border-radius: 5px; font-size: 11.5px; color: #c6c4d0; cursor: pointer; white-space: nowrap; position: relative;
+  }
+  .f-row:hover { background: #2b2937; }
+  .f-row.active { background: rgba(124, 58, 237, 0.24); color: #efe9ff; }
+  .f-arrow { width: 12px; flex-shrink: 0; display: inline-flex; justify-content: center; color: #c3aef5; font-size: 11px; font-weight: 700; }
+  .f-ico { width: 14px; flex-shrink: 0; display: inline-flex; }
+  .f-label { overflow: hidden; text-overflow: ellipsis; }
+  .guide-v { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(167,139,250,0.22); pointer-events: none; }
+
+  /* 搜索面板内部 */
+  .search-box-wrap { padding: 2px 5px 8px; position: sticky; top: 0; background: #212028; z-index: 2; }
+  .search-input-row { display: flex; align-items: center; gap: 5px; }
+  .search-input {
+    flex: 1; min-width: 0; background: #17161d; border: 1px solid #413d57; color: #f0eef8;
+    border-radius: 6px; padding: 6px 9px; font-size: 12px; outline: none;
+  }
+  .search-input:focus { border-color: #8b5cf6; box-shadow: 0 0 0 2px rgba(139,92,246,0.16); }
+  .aa-btn {
+    width: 29px; height: 29px; flex-shrink: 0; border-radius: 5px; border: 1px solid #3d3950;
+    background: #262432; color: #a9a3c2; font-size: 10.5px; font-weight: 700; cursor: pointer;
+  }
+  .aa-btn.on { background: rgba(139,92,246,0.28); border-color: #8b5cf6; color: #ede4ff; }
+  .search-meta { font-size: 10.5px; color: #928dab; margin-top: 6px; line-height: 1.45; }
+  .sg-group { margin-bottom: 5px; border-radius: 6px; overflow: hidden; }
+  .sg-head {
+    display: flex; align-items: center; gap: 5px; padding: 5px 7px; font-size: 11.5px;
+    color: #e6e1fa; font-weight: 600; background: rgba(255,255,255,0.025); cursor: pointer;
+  }
+  .sg-head:hover { background: rgba(139,92,246,0.1); }
+  .sg-dir { font-weight: 400; color: #8b86a3; font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; }
+  .sg-count { margin-left: auto; font-size: 10px; background: #353047; color: #cfc4f6; border-radius: 9px; padding: 1px 6px; flex-shrink: 0; }
+  .name-only-badge { font-size: 10px; color: #93c5fd; background: rgba(59,130,246,0.15); border-radius: 4px; padding: 1px 5px; font-weight: 400; }
+  .sg-item {
+    display: flex; gap: 6px; padding: 4px 7px 4px 20px; font-size: 11px; color: #b9b4cb;
+    cursor: pointer; border-left: 2px solid transparent; line-height: 1.5;
+  }
+  .sg-item:hover { background: #2c293b; }
+  .sg-item.picked { background: rgba(124,58,237,0.22); border-left-color: #a78bfa; color: #efeaff; }
+  .sg-ln { color: #7e7897; font-family: Consolas, monospace; font-size: 10px; flex-shrink: 0; padding-top: 1px; }
+  .sg-text { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-all; }
+  mark { background: rgba(250, 204, 21, 0.26); color: #fde68a; border-radius: 2px; padding: 0 1px; }
+  .empty-tip { font-size: 11.5px; color: #85809b; text-align: center; padding: 22px 10px; line-height: 1.7; }
+
+  /* 右侧编辑区 */
+  .editor { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: #1b1a21; }
+  .tabs-bar { display: flex; align-items: stretch; background: #211f2a; border-bottom: 1px solid #2f2d3b; min-height: 33px; overflow: hidden; flex-shrink: 0; }
+  .tab {
+    display: flex; align-items: center; gap: 6px; padding: 0 10px; font-size: 11px; color: #a6a1ba;
+    border-right: 1px solid #2c2a37; max-width: 135px; min-width: 0; cursor: pointer; white-space: nowrap; position: relative;
+  }
+  .tab span.t-name { overflow: hidden; text-overflow: ellipsis; }
+  .tab.active { background: #1b1a21; color: #f2efff; }
+  .tab.active::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: #8b5cf6; }
+  .tab .x { color: #7d7794; font-size: 12px; padding: 0 1px; }
+  .tab .x:hover { color: #fff; }
+  .crumb-bar { display: flex; align-items: center; justify-content: space-between; padding: 5px 12px; font-size: 10.5px; color: #9b96b0; border-bottom: 1px solid #272532; flex-shrink: 0; }
+  .mode-pill { font-size: 10px; color: #c8b8ff; background: rgba(124,58,237,0.16); border: 1px solid rgba(139,92,246,0.35); border-radius: 99px; padding: 1px 8px; }
+  .editor-body { flex: 1; overflow-y: auto; padding: 14px 20px 40px; position: relative; font-size: 12.5px; line-height: 1.8; color: #d5d3de; }
+  .editor-body::-webkit-scrollbar { width: 6px; }
+  .editor-body::-webkit-scrollbar-thumb { background: #363343; border-radius: 3px; }
+  .cm-line { min-height: 1.8em; white-space: pre-wrap; word-break: break-word; border-radius: 3px; }
+  .cm-h1 { font-size: 1.65em; font-weight: 700; color: #f4f4fa; line-height: 1.45; margin-bottom: 4px; }
+  .cm-h2 { font-size: 1.35em; font-weight: 700; color: #f4f4fa; }
+  .cm-quote { border-left: 3px solid #8b7cf6; background: #262430; color: #d2d0de; padding-left: 10px; }
+  .mark-active { background: rgba(139, 92, 246, 0.62) !important; color: #ffffff !important; box-shadow: 0 0 0 2px #d8b4fe; }
+  .status-bar {
+    height: 26px; background: #211f29; border-top: 1px solid #2f2d3b; display: flex; align-items: center;
+    justify-content: space-between; padding: 0 12px; font-size: 10.5px; color: #9e99b3; flex-shrink: 0;
+  }
+  .dot-g { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #34d399; margin-right: 5px; }
+
+  /* 形态乙：浮层 */
+  .modal-mask { position: absolute; inset: 0; background: rgba(10, 9, 14, 0.48); z-index: 10; display: flex; justify-content: center; align-items: flex-start; padding-top: 34px; }
+  .qs-modal {
+    width: 88%; max-width: 540px; max-height: calc(100% - 56px); background: #24222d;
+    border: 1px solid #494265; border-radius: 11px; box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .qs-input-row { display: flex; align-items: center; gap: 7px; padding: 11px 12px 9px; border-bottom: 1px solid #333042; }
+  .qs-input { flex: 1; background: #191820; border: 1px solid #46405f; color: #f4f2fb; border-radius: 6px; padding: 7px 10px; font-size: 13px; outline: none; }
+  .qs-input:focus { border-color: #8b5cf6; }
+  .qs-esc { font-size: 10px; color: #a39dbd; border: 1px solid #3d3950; border-radius: 4px; padding: 2px 5px; }
+  .qs-meta { padding: 6px 13px 4px; font-size: 10.5px; color: #9690ad; }
+  .qs-list { overflow-y: auto; padding: 0 7px 8px; }
+  .qs-list::-webkit-scrollbar { width: 6px; }
+  .qs-list::-webkit-scrollbar-thumb { background: #3c384d; border-radius: 3px; }
+  .qs-item { padding: 6px 9px; border-radius: 6px; cursor: pointer; }
+  .qs-item:hover { background: #2f2b3f; }
+  .qs-item.hl { background: rgba(124, 58, 237, 0.26); }
+  .qs-item-top { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #eae5fb; }
+  .qs-item-dir { font-weight: 400; font-size: 10.5px; color: #8d87a6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .qs-ln { margin-left: auto; font-size: 10px; color: #9d93c9; font-family: Consolas, monospace; flex-shrink: 0; }
+  .qs-item-snip { margin-top: 3px; font-size: 11.5px; color: #c4bfd6; line-height: 1.5; word-break: break-all; }
+  .qs-foot { display: flex; gap: 12px; padding: 7px 13px; border-top: 1px solid #332f42; font-size: 10px; color: #9d97b5; background: #201e29; flex-wrap: wrap; }
+
+  .ctx-menu {
+    position: fixed; z-index: 999; width: 208px; background: #282633; border: 1px solid #46425a;
+    border-radius: 8px; padding: 5px; box-shadow: 0 12px 32px rgba(0,0,0,0.5); font-size: 12px;
+  }
+  .ctx-item { padding: 6px 11px; border-radius: 5px; color: #dcd8ea; cursor: pointer; display: flex; align-items: center; justify-content: space-between; }
+  .ctx-item:hover { background: rgba(124, 58, 237, 0.26); }
+  .ctx-item.hl-new { background: rgba(124, 58, 237, 0.12); color: #e9e2ff; }
+  .ctx-sep { height: 1px; background: #3a374b; margin: 4px 6px; }
+
+  /* 加餐小卡演示区 */
+  .mini-setting {
+    background: #262430; border: 1px solid #353147; border-radius: 8px; padding: 10px 12px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px;
+  }
+  .mini-setting-name { font-size: 12.5px; font-weight: 600; color: #eeeaf9; }
+  .mini-setting-desc { font-size: 10.5px; color: #9b95b5; margin-top: 3px; line-height: 1.45; }
+  .mini-select {
+    background: #191820; color: #ede8ff; border: 1px solid #484266; border-radius: 6px;
+    padding: 5px 8px; font-size: 11.5px; outline: none; flex-shrink: 0; cursor: pointer;
+  }
+  .preview-box { background: #1b1a21; border: 1px solid #2f2d3b; border-radius: 8px; padding: 12px 14px; font-size: 12.5px; line-height: 1.85; }
+  .pv-h { font-weight: 700; line-height: 1.5; }
+  .pv-quote-line { border-left: 3px solid #8b7cf6; background: #262430; padding-left: 10px; color: #d2d0de; cursor: pointer; min-height: 1.85em; position: relative; }
+  .pv-quote-line.cursor-here { outline: 1px dashed rgba(167,139,250,0.35); outline-offset: -1px; }
+  .fake-caret { display: inline-block; width: 1.5px; height: 1.1em; background: #c4b5fd; vertical-align: -2px; margin-right: 2px; animation: blink 1.1s infinite; }
+  @keyframes blink { 50% { opacity: 0.2; } }
+  .small-note { font-size: 11px; color: #9792ae; margin-top: 9px; line-height: 1.6; }
+  .copy-demo-out {
+    margin-top: 10px; background: #16151c; border: 1px dashed #4b4566; color: #c4b5fd; font-family: Consolas, monospace;
+    font-size: 11px; padding: 8px 10px; border-radius: 6px; word-break: break-all; min-height: 50px;
+  }
+
+  .extra-row {
+    margin-top: 18px; background: #1d1c24; border: 1px solid #2f2d3b; border-radius: 10px;
+    padding: 12px 16px; display: flex; align-items: flex-start; gap: 10px; cursor: pointer; font-size: 13px; color: #dcd7f2;
+  }
+  .extra-row input { margin-top: 3px; accent-color: #8b5cf6; width: 15px; height: 15px; }
+  .extra-sub { font-size: 11.5px; color: #9c97b3; margin-top: 3px; }
+
+  .bottom-bar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 500;
+    background: rgba(20, 18, 28, 0.94); backdrop-filter: blur(10px); border-top: 1px solid #4a3f73;
+    padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; gap: 18px;
+  }
+  .bb-text { font-size: 12.5px; color: #dcd4fa; line-height: 1.6; }
+  .bb-text b { color: #fff; }
+  .bb-copy-btn {
+    background: #7c3aed; color: #fff; border: none; border-radius: 8px; padding: 10px 18px;
+    font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap;
+  }
+  .bb-copy-btn:hover { background: #8b5cf6; }
+  .toast {
+    position: fixed; right: 22px; bottom: 86px; background: #2d2842; color: #ede7ff;
+    border: 1px solid #7c5cf0; border-radius: 8px; padding: 10px 15px; font-size: 12.5px;
+    box-shadow: 0 8px 28px rgba(0,0,0,0.45); z-index: 1000; opacity: 0; transform: translateY(8px);
+    transition: all 0.2s; pointer-events: none; max-width: 460px;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>全局搜索（F-09）界面选型 + 同批小功能实物预览</h1>
+  <div class="subtitle">两台仿真软件窗口都能<strong>真打字搜索、真点击结果跳转高亮、真 Ctrl+点击 新开标签</strong>（内置 7 篇模拟笔记）。下面第②块展示另外三个不用选方向的小功能真实长相。</div>
+  <div class="rule-banner">当前阶段只做预览选型，<strong>未改动任何软件代码</strong>。看完后在页面最底部点击「复制定稿组合发给我」粘贴回对话即可定稿开工。</div>
+
+  <h2 class="sec-title"><span class="num">①</span>全局正文搜索（F-09）· 界面形态二选一（点击卡片选中）</h2>
+  <div class="sec-desc">两台窗口共用同一套快捷键 <b>Ctrl + Shift + F</b>（会作用于你最近点过或鼠标悬停的那台仿真窗口，顶部会标注当前快捷键控制哪台）。示例快捷词：「云」「引用」「项目」「源码」「不存在词」。</div>
+
+  <div class="two-col">
+    <!-- 形态甲 -->
+    <div class="card selectable selected" id="cardA" data-pick="A">
+      <div class="card-head">
+        <h3 class="card-title">形态甲：左栏「文件 | 搜索」双视图</h3>
+        <span class="tag rec">推荐 · Obsidian 式</span>
+      </div>
+      <div class="pros">
+        <b>特点</b>：搜索结果常驻左栏，你可以点第 1 条看看、再点第 5 条比比，边看正文边挑；点「文件」标签或按 Esc 切回文件树。<br/>
+        <b>变化</b>：左栏工具栏下方多一条「文件 / 搜索」小切换栏。
+      </div>
+      <div class="demo-toolbar">
+        <button class="chip primary" id="btnDemoSearchA">切到搜索视图</button>
+        <span style="color:#8e89a5;font-size:11px;">试搜：</span>
+        <button class="chip" data-q="云" data-win="A">云</button>
+        <button class="chip" data-q="引用" data-win="A">引用</button>
+        <button class="chip" data-q="项目" data-win="A">项目</button>
+        <button class="chip" data-q="CM6" data-win="A">CM6</button>
+        <span class="target-hint" id="hintA">★ 当前 Ctrl+Shift+F 控制这台</span>
+      </div>
+      <div class="fake-app" id="appA">
+        <div class="app-main" id="mainA">
+          <div class="sidebar">
+            <div class="sb-vault-row"><span class="sb-vault-name">dev-test-vault</span><span class="sb-switch-vault">切换仓库</span></div>
+            <div class="sb-toolbar" id="toolbarA"></div>
+            <div class="sb-seg" id="segA">
+              <div class="sb-seg-btn active" data-tab="files">文件</div>
+              <div class="sb-seg-btn" data-tab="search">搜索</div>
+            </div>
+            <div class="sb-pane" id="paneA"></div>
+          </div>
+          <div class="editor">
+            <div class="tabs-bar" id="tabsA"></div>
+            <div class="crumb-bar"><span id="crumbA">仓库 › 笔记</span><span class="mode-pill">实时预览</span></div>
+            <div class="editor-body" id="bodyA"></div>
+          </div>
+        </div>
+        <div class="status-bar"><span>dev-test-vault</span><span><i class="dot-g"></i>已保存 · 试试 Ctrl+点击 搜索结果</span></div>
+      </div>
+    </div>
+
+    <!-- 形态乙 -->
+    <div class="card selectable" id="cardB" data-pick="B">
+      <div class="card-head">
+        <h3 class="card-title">形态乙：居中弹出搜索浮层</h3>
+        <span class="tag">左栏原样不动</span>
+      </div>
+      <div class="pros">
+        <b>特点</b>：像放大版的 Ctrl+P，屏幕中央弹浮层，点结果（或回车）跳转过去并关闭浮层，与 Ctrl+P 风格统一。<br/>
+        <b>代价</b>：想连续看好几处不同匹配时，看完一条要重新按 Ctrl+Shift+F（或配合 ↑↓ 键）。
+      </div>
+      <div class="demo-toolbar">
+        <button class="chip primary" id="btnDemoSearchB">按 Ctrl+Shift+F 打开浮层</button>
+        <span style="color:#8e89a5;font-size:11px;">试搜：</span>
+        <button class="chip" data-q="云" data-win="B">云</button>
+        <button class="chip" data-q="引用" data-win="B">引用</button>
+        <button class="chip" data-q="项目" data-win="B">项目</button>
+        <button class="chip" data-q="CM6" data-win="B">CM6</button>
+        <span class="target-hint" id="hintB">鼠标移到这里可按 Ctrl+Shift+F</span>
+      </div>
+      <div class="fake-app" id="appB">
+        <div class="app-main" id="mainB">
+          <div class="sidebar">
+            <div class="sb-vault-row"><span class="sb-vault-name">dev-test-vault</span><span class="sb-switch-vault">切换仓库</span></div>
+            <div class="sb-toolbar" id="toolbarB"></div>
+            <div class="sb-pane" id="filesB" style="padding-top:7px;"></div>
+          </div>
+          <div class="editor">
+            <div class="tabs-bar" id="tabsB"></div>
+            <div class="crumb-bar"><span id="crumbB">仓库 › 笔记</span><span class="mode-pill">实时预览</span></div>
+            <div class="editor-body" id="bodyB"></div>
+          </div>
+          <div class="modal-mask" id="maskB" style="display:none;">
+            <div class="qs-modal" id="modalB"></div>
+          </div>
+        </div>
+        <div class="status-bar"><span>dev-test-vault</span><span><i class="dot-g"></i>已保存</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 附加可选项：放大镜图标 -->
+  <div class="extra-row" id="extraMagRow">
+    <input type="checkbox" id="chkMag" />
+    <div>
+      <label for="chkMag" style="cursor:pointer;font-weight:600;">额外在左栏顶部工具栏加一个「放大镜」小图标按钮（鼠标入口）</label>
+      <div class="extra-sub">默认<strong>不加</strong>（保持你之前定稿的工具栏方案 2 四个图标原样不动，搜索只用 Ctrl+Shift+F）。勾选后可在上面两台仿真窗口里实时看到加了之后的样子，点它也能打开搜索。</div>
+    </div>
+  </div>
+
+  <h2 class="sec-title"><span class="num">②</span>同批另外三项 · 真实效果预览（无需选型，看长相确认）</h2>
+  <div class="sec-desc">这三项已经在你拍板的路线二里定了规则，这里把它们做出来提前给你看真实交互和排版，确认没有你不喜欢的细节。</div>
+
+  <div class="three-col">
+    <!-- F-31 -->
+    <div class="card">
+      <div class="card-head"><h3 class="card-title">F-31 · 右键「复制路径」</h3><span class="tag new">新增菜单项</span></div>
+      <div class="pros">在任意文件或文件夹上<strong>点鼠标右键</strong>试试（带紫色「新」标记的那一项就是新增位置，放在「在文件资源管理器中显示」下面）。</div>
+      <div class="preview-box" style="padding:8px; background:#212028;" id="ctxTreeBox"></div>
+      <div class="small-note">复制格式：Windows 完整绝对路径（反斜杠、不带引号），复制后右下角弹 toast 提示，并显示在下方小框里方便核对：</div>
+      <div class="copy-demo-out" id="copyPathOut">（还没复制：请在上方树里右键文件或文件夹 → 点「复制路径」）</div>
+    </div>
+
+    <!-- F-51 加餐 A -->
+    <div class="card">
+      <div class="card-head"><h3 class="card-title">加餐 A · 标题颜色预设</h3><span class="tag new">F-51</span></div>
+      <div class="pros">位置：设置 →「编辑器」分类。改下拉框看下方标题实时变色（只改屏幕颜色，不改 .md 文件内容）。</div>
+      <div class="mini-setting">
+        <div>
+          <div class="mini-setting-name">标题颜色预设</div>
+          <div class="mini-setting-desc">实时预览模式下各级标题的文字颜色（不影响源码模式）</div>
+        </div>
+        <select class="mini-select" id="selHeadingColor">
+          <option value="default">浅白（默认）</option>
+          <option value="warm">暖黄</option>
+          <option value="purple">淡紫</option>
+          <option value="coral">珊瑚红</option>
+        </select>
+      </div>
+      <div class="preview-box">
+        <div class="pv-h" data-lv="h1" style="font-size:21px;"># 本周开发复盘</div>
+        <div class="pv-h" data-lv="h2" style="font-size:17px; margin-top:8px;">## 实时预览与多标签</div>
+        <div style="color:#d0cddc;">这一周把单栏实时预览和多标签多开都做通了，写笔记不用再来回切窗口。</div>
+        <div class="pv-h" data-lv="h3" style="font-size:14.5px; margin-top:8px;">### 细节打磨</div>
+        <div style="color:#d0cddc;">文件夹箭头换了矢量图标，文件树也加上了缩进竖线。</div>
+      </div>
+    </div>
+
+    <!-- F-52 加餐 B -->
+    <div class="card">
+      <div class="card-head"><h3 class="card-title">加餐 B · 引用块符号 &gt; 显示范围</h3><span class="tag new">F-52</span></div>
+      <div class="pros">先<strong>点击下面引用块的任意一行</strong>移动模拟光标（闪紫色竖条处），再切换下拉对比「整块露出」与「仅当前行露出」。</div>
+      <div class="mini-setting">
+        <div>
+          <div class="mini-setting-name">引用块 &gt; 显示范围</div>
+          <div class="mini-setting-desc">光标进入引用块时 &gt; 符号的露出方式</div>
+        </div>
+        <select class="mini-select" id="selQuoteMode">
+          <option value="block">整块引用一起显示（默认）</option>
+          <option value="line">仅当前光标所在行显示</option>
+        </select>
+      </div>
+      <div class="preview-box" id="quotePreviewBox" style="padding:10px 12px;"></div>
+      <div class="small-note" id="quoteModeHint">当前模拟光标在引用第 2 行 · 紫色竖线与背景在任何模式下都保留</div>
+    </div>
+  </div>
+</div>
+
+<div class="bottom-bar">
+  <div class="bb-text" id="bbSummary"></div>
+  <button class="bb-copy-btn" id="btnCopySummary">复制定稿组合发给我</button>
+</div>
+
+<div class="ctx-menu" id="ctxMenu" style="display:none;"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  // ================= 模拟笔记数据（7 篇，含多级目录与丰富内容） =================
+  const NOTES = [
+    {
+      path: 'D:\\Thrid_D\\dev-test-vault\\项目周记.md',
+      name: '项目周记.md', dir: '', isDir: false,
+      content: '# 项目周记\n\n## 云端笔记的想法\n\nCloudsidian 的云霄命名来自我喜欢的云朵。这周最大的进展是单栏实时预览和多标签多开都跑通了。\n\n## 引用一句喜欢的话\n\n> 云端不是把文件交给别人，而是让灵感自由流动。\n> 写笔记最重要的是顺手和自然。\n> 好的工具应该让人忘记工具本身。\n\n- 继续做文件树图标优化\n- 研究全局正文搜索怎么跳转定位'
+    },
+    {
+      path: 'D:\\Thrid_D\\dev-test-vault\\子目录\\项目计划.md',
+      name: '项目计划.md', dir: '子目录', isDir: false,
+      content: '# 项目计划\n\n第一阶段先完成本地 Markdown 编辑与文件管理；第二阶段做 CM6 实时预览。\n\n## 搜索相关的计划\n\n后面要加全局关键词搜索：按 Ctrl+Shift+F 搜索所有笔记正文，点击结果打开笔记并定位到对应行。\n\n## 版本规划\n\n双链和反向链接锁在 V3.0.0 再做，现在不碰。'
+    },
+    {
+      path: 'D:\\Thrid_D\\dev-test-vault\\子目录\\设计灵感.md',
+      name: '设计灵感.md', dir: '子目录', isDir: false,
+      content: '# 设计灵感\n\n天空中的云层总有柔和的紫色边缘，所以主题色选了淡紫。\n\n> 引用块里也可以写很多行内容。\n> 光标放到哪一行，就能看出不同显形规则的区别。\n> 紫色竖线一直都在，让人知道这属于引用。\n\n源码模式下能看到所有原始符号，比如 `## 标题` 和 `> 引用`。'
+    },
+    {
+      path: 'D:\\Thrid_D\\dev-test-vault\\深度目录\\第三层\\架构笔记.md',
+      name: '架构笔记.md', dir: '深度目录/第三层', isDir: false,
+      content: '# 架构笔记\n\n## 五层单向架构\n\n界面层（Vue 组件） -> 桥（preload） -> 控制层（ipc） -> 业务层（services） -> 文件层（fs）。\n\n项目里所有跨层通信都走白名单 IPC，渲染进程绝不直接 import fs。\n\n## 纯函数与单测\n\n把规则抽成纯函数模块，不碰 DOM，直接在 Node 里写单测验证边界，这个工程习惯特别省心。'
+    },
+    {
+      path: 'D:\\Thrid_D\\dev-test-vault\\深度目录\\快捷键备忘.md',
+      name: '快捷键备忘.md', dir: '深度目录', isDir: false,
+      content: '# 快捷键备忘\n\n- Ctrl + P：快速找文件（按文件名搜）\n- Ctrl + Shift + F：全局正文搜索（按内容搜）\n- Ctrl + F：在当前笔记里查找\n- Ctrl + , ：打开设置面板\n- Ctrl + W：关闭当前标签页（不退出软件）'
+    },
+    {
+      path: 'D:\\Thrid_D\\dev-test-vault\\源码模式说明.md',
+      name: '源码模式说明.md', dir: '', isDir: false,
+      content: '# 源码模式说明\n\n在源码模式下不会隐藏任何 Markdown 标记，适合排查格式问题。\n\n如果关掉自动软换行，特别长的那一行就会横向滚动，比如这一段话我故意写得超级超级长用来测试横向滚动条和软换行之间的切换效果是不是真的生效了，看起来确实一行拉不到头。'
+    },
+    {
+      path: 'D:\\Thrid_D\\dev-test-vault\\.隐藏目录\\隐藏笔记.md',
+      name: '隐藏笔记.md', dir: '.隐藏目录', isDir: false, hidden: true,
+      content: '# 隐藏笔记\n\n这里的「云」字不应该被搜索到，因为 . 开头的隐藏目录会被跳过。'
+    }
+  ];
+  const VISIBLE_NOTES = NOTES.filter(n => !n.hidden);
+  const SEARCH_MAX = 300;
+
+  const TREE = [
+    { name: '深度目录', isDir: true, depth: 0, path: 'D:\\Thrid_D\\dev-test-vault\\深度目录', children: [
+      { name: '第三层', isDir: true, depth: 1, path: 'D:\\Thrid_D\\dev-test-vault\\深度目录\\第三层', children: [
+        { name: '架构笔记.md', isDir: false, depth: 2, path: NOTES[3].path }
+      ]},
+      { name: '快捷键备忘.md', isDir: false, depth: 1, path: NOTES[4].path }
+    ]},
+    { name: '子目录', isDir: true, depth: 0, path: 'D:\\Thrid_D\\dev-test-vault\\子目录', children: [
+      { name: '设计灵感.md', isDir: false, depth: 1, path: NOTES[2].path },
+      { name: '项目计划.md', isDir: false, depth: 1, path: NOTES[1].path }
+    ]},
+    { name: '源码模式说明.md', isDir: false, depth: 0, path: NOTES[5].path },
+    { name: '项目周记.md', isDir: false, depth: 0, path: NOTES[0].path }
+  ];
+
+  // ================= 工具函数 =================
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function findLineMatches(line, q, caseSensitive) {
+    if (!q) return [];
+    const hay = caseSensitive ? line : line.toLowerCase();
+    const needle = caseSensitive ? q : q.toLowerCase();
+    const out = [];
+    let pos = 0;
+    while (true) {
+      const idx = hay.indexOf(needle, pos);
+      if (idx === -1) break;
+      out.push({ s: idx, e: idx + q.length });
+      pos = idx + q.length;
+    }
+    return out;
+  }
+  function makeSnippet(line, matchS, matchLen, query, caseSensitive) {
+    const half = 20;
+    const start = Math.max(0, matchS - half);
+    const end = Math.min(line.length, matchS + matchLen + half);
+    // 只高亮落在截取片段内的所有匹配，简单精确做法：逐段按匹配区间切
+    const matches = findLineMatches(line.slice(start, end), query, caseSensitive).map(m => ({ s: m.s + start, e: m.e + start }));
+    let html = start > 0 ? '…' : '';
+    let cur = start;
+    for (const m of matches) {
+      if (m.e <= start || m.s >= end) continue;
+      const s = Math.max(cur, m.s);
+      const e = Math.min(end, m.e);
+      if (s > cur) html += esc(line.slice(cur, s));
+      if (e > s) html += '<mark>' + esc(line.slice(s, e)) + '</mark>';
+      cur = e;
+    }
+    if (cur < end) html += esc(line.slice(cur, end));
+    if (end < line.length) html += '…';
+    return { start, end, html };
+  }
+  function runSearch(query, caseSensitive) {
+    const q = query.trim();
+    if (!q) return { groups: [], total: 0, fileCount: 0, truncated: false };
+    const groups = [];
+    let total = 0, truncated = false;
+    for (const n of VISIBLE_NOTES) {
+      const nameHit = (caseSensitive ? n.name : n.name.toLowerCase()).includes(caseSensitive ? q : q.toLowerCase());
+      const lines = n.content.split('\n');
+      const matches = [];
+      for (let i = 0; i < lines.length; i++) {
+        const found = findLineMatches(lines[i], q, caseSensitive);
+        for (const m of found) {
+          if (total >= SEARCH_MAX) { truncated = true; break; }
+          const snip = makeSnippet(lines[i], m.s, m.e - m.s, q, caseSensitive);
+          matches.push({ lineNo: i + 1, startInLine: m.s, length: q.length, html: snip.html, key: n.path + ':' + (i + 1) + ':' + m.s });
+          total++;
+        }
+        if (truncated) break;
+      }
+      if (matches.length > 0 || nameHit) {
+        groups.push({ note: n, matches, nameHit, nameOnly: nameHit && matches.length === 0 });
+      }
+      if (truncated) break;
+    }
+    return { groups, total, fileCount: groups.filter(g => !g.nameOnly).length, truncated };
+  }
+
+  // 渲染模拟 Live Preview 正文：标题/引用/列表前缀保留，正文按关键词区间高亮（不破坏 HTML 标签）
+  function renderEditorBody(el, note, query, caseSensitive, jumpTarget) {
+    if (!note) {
+      el.innerHTML = '<div class="empty-tip" style="padding-top:70px;">没有打开的笔记<br/>点击左侧文件树中的笔记试试</div>';
+      return;
+    }
+    const q = query.trim();
+    const lines = note.content.split('\n');
+    let html = '';
+    for (let i = 0; i < lines.length; i++) {
+      const raw = lines[i];
+      let cls = 'cm-line', prefix = '', body = raw;
+      if (raw.startsWith('## ')) { cls += ' cm-h2'; prefix = ''; body = raw.slice(3); }
+      else if (raw.startsWith('# ')) { cls += ' cm-h1'; prefix = ''; body = raw.slice(2); }
+      else if (raw.startsWith('> ')) { cls += ' cm-quote'; prefix = ''; body = raw.slice(2); }
+      else if (raw.startsWith('- ')) { prefix = '<span style="color:#a88bfa;font-weight:700;display:inline-block;width:1.2em;">•</span>'; body = raw.slice(2); }
+
+      const matches = q ? findLineMatches(body, q, caseSensitive) : [];
+      let seg = '';
+      let cur = 0;
+      for (const m of matches) {
+        seg += renderInline(body.slice(cur, m.s), prefix && cur === 0 ? prefix : '');
+        const isActive = jumpTarget && jumpTarget.lineNo === i + 1 && jumpTarget.startInLine === m.s;
+        seg += '<mark class="' + (isActive ? 'mark-active hit-anchor' : '') + '" data-hit="1">' + esc(body.slice(m.s, m.e)) + '</mark>';
+        cur = m.e;
+      }
+      if (cur < body.length || !seg) seg += renderInline(body.slice(cur), prefix && cur === 0 ? prefix : '');
+      html += '<div class="' + cls + '" data-line="' + (i + 1) + '">' + (seg || ' ') + '</div>';
+    }
+    el.innerHTML = html;
+    if (jumpTarget) {
+      requestAnimationFrame(() => {
+        const anchor = el.querySelector('.hit-anchor');
+        if (anchor) {
+          const top = anchor.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - el.clientHeight / 2;
+          el.scrollTop = Math.max(0, top);
+        } else {
+          const row = el.querySelector('[data-line="' + jumpTarget.lineNo + '"]');
+          if (row) {
+            const top = row.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - el.clientHeight / 2;
+            el.scrollTop = Math.max(0, top);
+          }
+        }
+      });
+    }
+  }
+  function renderInline(text, prefixHtml) {
+    const escaped = esc(text).replace(/\*\*(.+?)\*\*/g, '<strong style="color:#f4f2ff;">$1</strong>').replace(/`(.+?)`/g, '<code style="background:#2b2839;color:#d8b4fe;padding:1px 4px;border-radius:3px;font-size:0.9em;">$1</code>');
+    return (prefixHtml || '') + escaped;
+  }
+
+  // ================= 窗口状态 =================
+  function createWinState(defaultPath) {
+    return {
+      mode: 'files', // A 专用：files / search
+      query: '',
+      caseSensitive: false,
+      results: runSearch('', false),
+      tabs: [{ path: defaultPath }, { path: NOTES[2].path }],
+      activePath: defaultPath,
+      jump: null, // { lineNo, startInLine, query, caseSensitive, key }
+      lastPickedKey: null,
+      modalOpen: false, // B 专用
+      hlIndex: 0,
+      expanded: new Set(['D:\\Thrid_D\\dev-test-vault\\子目录', 'D:\\Thrid_D\\dev-test-vault\\深度目录', 'D:\\Thrid_D\\dev-test-vault\\深度目录\\第三层'])
+    };
+  }
+  const winA = createWinState(NOTES[0].path);
+  const winB = createWinState(NOTES[0].path);
+  let activeWinId = 'A'; // Ctrl+Shift+F 作用于哪台
+  let showMagnifier = false;
+
+  const magSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>';
+  const folderSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#c4b5fd" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+  const docSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#93c5fd" stroke-width="2" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>';
+
+  function renderToolbar(el, winId) {
+    el.innerHTML =
+      '<span class="tool-ico" title="新建笔记（预览示意）" style="color:#c4b5fd;">＋</span>' +
+      '<span class="tool-ico" title="新建文件夹（预览示意）" style="color:#93c5fd;">▣</span>' +
+      '<span class="tool-ico" title="重命名（预览示意）" style="color:#fcd34d;">✎</span>' +
+      '<span class="tool-ico" title="删除（预览示意）" style="color:#f87171;">♲</span>' +
+      (showMagnifier ? '<span class="tool-ico search-ico" data-mag="' + winId + '" title="全局正文搜索 (Ctrl+Shift+F)">' + magSvg + '</span>' : '');
+    el.querySelectorAll('[data-mag]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        triggerSearchUI(btn.getAttribute('data-mag'), true);
+      });
+    });
+  }
+
+  function renderTreeHtml(expandedSet, activePath) {
+    let html = '';
+    function walk(nodes, depth, ancestors) {
+      for (const n of nodes) {
+        if (n.isDir) {
+          const open = expandedSet.has(n.path);
+          // 引导线列位置：父级箭头中心 = 6(padding-left:6 + f-row padding 8 略) 近似对齐仿真
+          let guides = '';
+          for (const gx of ancestors) guides += '<span class="guide-v" style="left:' + gx + 'px"></span>';
+          html += '<div class="f-row" data-tree-dir="' + esc(n.path) + '" style="padding-left:' + (8 + depth * 14) + 'px">' + guides +
+            '<span class="f-arrow" style="transform:rotate(' + (open ? 90 : 0) + 'deg);transition:transform 0.15s;">›</span>' +
+            '<span class="f-ico">' + folderSvg + '</span><span class="f-label">' + esc(n.name) + '</span></div>';
+          if (open) {
+            // 子层引导线 X：相对 sb-pane 左边缘的坐标，计算略简化：每项 14px 递增
+            const childGuides = ancestors.concat([14 + depth * 14]);
+            walk(n.children, depth + 1, childGuides);
+          }
+        } else {
+          const guides = ancestors.map(gx => '<span class="guide-v" style="left:' + gx + 'px"></span>').join('');
+          html += '<div class="f-row' + (n.path === activePath ? ' active' : '') + '" data-tree-file="' + esc(n.path) + '" style="padding-left:' + (8 + depth * 14) + 'px">' + guides +
+            '<span class="f-arrow"></span><span class="f-ico">' + docSvg + '</span><span class="f-label">' + esc(n.name) + '</span></div>';
+        }
+      }
+    }
+    walk(TREE, 0, []);
+    return html;
+  }
+
+  function flatVisibleFiles() {
+    // 供形态乙纯文件列表（不支持折叠也行，给简单扁平展示即可，支持折叠更好看，用同一渲染函数）
+    return null;
+  }
+
+  function renderResultsListHtml(results, query, lastPickedKey, mode, hlIndex) {
+    if (!query.trim()) {
+      return '<div class="empty-tip">输入任意关键词搜索所有 .md 正文<br/><span style="font-size:10.5px;color:#76718c;">例如「云」「引用」「项目」「CM6」<br/>或点上方「云」一键试搜</span></div>';
+    }
+    if (results.groups.length === 0) {
+      return '<div class="empty-tip">没有找到包含「' + esc(query) + '」的笔记<br/><span style="font-size:10.5px;">试试更短的关键词，或检查「Aa」区分大小写是否开启</span></div>';
+    }
+    const flatItems = [];
+    let html = '';
+    for (const g of results.groups) {
+      if (mode === 'sidebar') {
+        html += '<div class="sg-group"><div class="sg-head" data-open-file="' + esc(g.note.path) + '">' +
+          '<span class="f-ico">' + docSvg + '</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(g.note.name) + '</span>' +
+          (g.nameOnly ? '<span class="name-only-badge">文件名匹配</span>' : '') +
+          '<span class="sg-count">' + (g.nameOnly ? '仅文件名' : g.matches.length) + '</span></div>';
+        if (g.matches.length) {
+          for (const m of g.matches) {
+            flatItems.push({ note: g.note, match: m });
+            html += '<div class="sg-item' + (lastPickedKey === m.key ? ' picked' : '') + '" data-flat-idx="' + (flatItems.length - 1) + '">' +
+              '<span class="sg-ln">L' + m.lineNo + '</span><span class="sg-text">' + m.html + '</span></div>';
+          }
+        } else {
+          html += '<div class="sg-item" data-open-file="' + esc(g.note.path) + '" style="padding-left:24px;color:#8fa8d8;">按文件名命中，点击打开这篇笔记 ›</div>';
+        }
+        html += '</div>';
+      } else {
+        // modal 扁平列表
+        for (const m of g.matches) {
+          const idx = flatItems.length;
+          flatItems.push({ note: g.note, match: m });
+          html += '<div class="qs-item' + (idx === hlIndex ? ' hl' : '') + '" data-flat-idx="' + idx + '">' +
+            '<div class="qs-item-top"><span class="f-ico">' + docSvg + '</span><span>' + esc(g.note.name) + '</span>' +
+            (g.note.dir ? '<span class="qs-item-dir">' + esc(g.note.dir) + '</span>' : '') +
+            '<span class="qs-ln">第 ' + m.lineNo + ' 行</span></div>' +
+            '<div class="qs-item-snip">' + m.html + '</div></div>';
+        }
+        if (g.nameOnly) {
+          const idx = flatItems.length;
+          flatItems.push({ note: g.note, match: null });
+          html += '<div class="qs-item' + (idx === hlIndex ? ' hl' : '') + '" data-flat-idx="' + idx + '">' +
+            '<div class="qs-item-top"><span class="f-ico">' + docSvg + '</span><span>' + esc(g.note.name) + '</span><span class="name-only-badge">文件名匹配</span></div>' +
+            '<div class="qs-item-snip" style="color:#8fa8d8;">正文未出现该词，文件名包含关键词，点击直接打开</div></div>';
+        }
+      }
+    }
+    return { html, flatItems };
+  }
+
+  function openInWin(st, notePath, opts) {
+    const isSame = p => p.toLowerCase() === notePath.toLowerCase();
+    const idx = st.tabs.findIndex(t => isSame(t.path));
+    if (idx !== -1) {
+      st.activePath = st.tabs[idx].path;
+    } else if (opts && opts.newTab) {
+      st.tabs.push({ path: notePath });
+      st.activePath = notePath;
+    } else {
+      if (st.tabs.length === 0) st.tabs.push({ path: notePath });
+      const activeIdx = st.tabs.findIndex(t => isSame(t.path || ''));
+      if (activeIdx === -1) {
+        st.tabs[st.tabs.length - 1] = { path: notePath };
+        st.activePath = notePath;
+      } else {
+        st.tabs[activeIdx] = { path: notePath };
+        st.activePath = notePath;
+      }
+    }
+    // 确保左侧树里父目录展开
+    if (notePath.includes('\\子目录\\')) st.expanded.add('D:\\Thrid_D\\dev-test-vault\\子目录');
+    if (notePath.includes('\\深度目录\\')) st.expanded.add('D:\\Thrid_D\\dev-test-vault\\深度目录');
+    if (notePath.includes('\\第三层\\')) st.expanded.add('D:\\Thrid_D\\dev-test-vault\\深度目录\\第三层');
+  }
+
+  function jumpToMatch(winId, item, newTab) {
+    const st = winId === 'A' ? winA : winB;
+    const note = item.note;
+    openInWin(st, note.path, { newTab: Boolean(newTab) });
+    if (item.match) {
+      st.jump = { lineNo: item.match.lineNo, startInLine: item.match.startInLine, query: st.query, caseSensitive: st.caseSensitive, key: item.match.key };
+      st.lastPickedKey = item.match.key;
+    } else {
+      st.jump = null;
+      st.lastPickedKey = null;
+    }
+    if (winId === 'B') {
+      st.modalOpen = false;
+      showToast('已跳转到「' + note.name + '」' + (item.match ? ' 第 ' + item.match.lineNo + ' 行' : '') + '（浮层已关闭；想再看其他匹配可再按 Ctrl+Shift+F）');
+    } else {
+      if (newTab) showToast('已在新标签打开并定位：' + note.name);
+    }
+    renderWindow(winId);
+    if (winId === 'A') {
+      // 把侧边栏被点中的那一项滚进视野
+      const pane = document.getElementById('paneA');
+      const picked = pane.querySelector('.sg-item.picked');
+      if (picked) picked.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  function renderTabsAndEditor(winId) {
+    const st = winId === 'A' ? winA : winB;
+    const tabsEl = document.getElementById('tabs' + winId);
+    const crumbEl = document.getElementById('crumb' + winId);
+    const bodyEl = document.getElementById('body' + winId);
+    tabsEl.innerHTML = st.tabs.map(t => {
+      const note = NOTES.find(n => n.path.toLowerCase() === t.path.toLowerCase());
+      const name = note ? note.name : t.path.split('\\').pop();
+      return '<div class="tab' + (t.path === st.activePath ? ' active' : '') + '" data-tab-path="' + esc(t.path) + '"><span style="color:#93c5fd;">▪</span><span class="t-name">' + esc(name) + '</span><span class="x" data-close-path="' + esc(t.path) + '">×</span></div>';
+    }).join('') || '<div class="tab" style="cursor:default;">未打开笔记</div>';
+
+    tabsEl.querySelectorAll('[data-tab-path]').forEach(el => {
+      el.addEventListener('click', (e) => {
+        const cp = e.target.getAttribute('data-close-path');
+        const stt = winId === 'A' ? winA : winB;
+        if (cp) {
+          e.stopPropagation();
+          const i = stt.tabs.findIndex(t => t.path === cp);
+          if (i !== -1) stt.tabs.splice(i, 1);
+          if (stt.activePath === cp) {
+            const next = stt.tabs[Math.min(i, stt.tabs.length - 1)];
+            stt.activePath = next ? next.path : null;
+            stt.jump = null;
+          }
+          renderWindow(winId);
+          return;
+        }
+        stt.activePath = el.getAttribute('data-tab-path');
+        stt.jump = null;
+        renderWindow(winId);
+      });
+    });
+
+    const activeNote = NOTES.find(n => n.path === st.activePath) || null;
+    if (activeNote) {
+      crumbEl.textContent = 'dev-test-vault › ' + (activeNote.dir ? activeNote.dir.replace('/', ' › ') + ' › ' : '') + activeNote.name;
+    } else crumbEl.textContent = 'dev-test-vault';
+    renderEditorBody(bodyEl, activeNote, st.jump ? st.jump.query : '', st.jump ? st.jump.caseSensitive : true, st.jump);
+  }
+
+  function renderWindow(winId) {
+    const st = winId === 'A' ? winA : winB;
+    renderToolbar(document.getElementById('toolbar' + winId), winId);
+    renderTabsAndEditor(winId);
+
+    if (winId === 'A') {
+      document.querySelectorAll('#segA .sb-seg-btn').forEach(b => {
+        b.classList.toggle('active', b.getAttribute('data-tab') === st.mode);
+      });
+      const pane = document.getElementById('paneA');
+      if (st.mode === 'files') {
+        pane.innerHTML = renderTreeHtml(st.expanded, st.activePath);
+        bindTreeEvents(pane, st, 'A');
+      } else {
+        const built = renderResultsListHtml(st.results, st.query, st.lastPickedKey, 'sidebar', 0);
+        const meta = st.query.trim()
+          ? '共在 <b style="color:#d8cfff;">' + st.results.fileCount + ' 篇笔记</b>中找到 <b style="color:#d8cfff;">' + st.results.total + '</b> 处正文匹配' + (st.results.truncated ? '（已截断）' : '')
+          : '支持搜索所有 .md 正文与文件名 · 默认不区分大小写';
+        pane.innerHTML =
+          '<div class="search-box-wrap"><div class="search-input-row">' +
+          '<input class="search-input" id="inputA" placeholder="搜索笔记正文… (Ctrl+Shift+F)" value="' + esc(st.query) + '" />' +
+          '<button class="aa-btn' + (st.caseSensitive ? ' on' : '') + '" id="aaA" title="区分大小写">Aa</button></div>' +
+          '<div class="search-meta">' + meta + '</div></div>' +
+          '<div id="resultsA">' + built.html + '</div>';
+
+        const input = document.getElementById('inputA');
+        input.addEventListener('input', () => {
+          st.query = input.value;
+          st.results = runSearch(st.query, st.caseSensitive);
+          st.hlIndex = 0;
+          renderWindow('A');
+          const inp2 = document.getElementById('inputA');
+          inp2.focus();
+          inp2.setSelectionRange(inp2.value.length, inp2.value.length);
+        });
+        document.getElementById('aaA').addEventListener('click', () => {
+          st.caseSensitive = !st.caseSensitive;
+          st.results = runSearch(st.query, st.caseSensitive);
+          renderWindow('A');
+        });
+        bindResultClicks(pane, st, 'A', built.flatItems);
+      }
+    } else {
+      const filesB = document.getElementById('filesB');
+      filesB.innerHTML = renderTreeHtml(st.expanded, st.activePath);
+      bindTreeEvents(filesB, st, 'B');
+
+      const mask = document.getElementById('maskB');
+      if (st.modalOpen) {
+        mask.style.display = 'flex';
+        renderModalB(st);
+      } else {
+        mask.style.display = 'none';
+      }
+    }
+  }
+
+  function bindTreeEvents(container, st, winId) {
+    container.querySelectorAll('[data-tree-dir]').forEach(el => {
+      el.addEventListener('click', () => {
+        const p = el.getAttribute('data-tree-dir');
+        if (st.expanded.has(p)) st.expanded.delete(p); else st.expanded.add(p);
+        renderWindow(winId);
+      });
+      el.addEventListener('contextmenu', e => openCtxMenu(e, p, true));
+    });
+    container.querySelectorAll('[data-tree-file]').forEach(el => {
+      el.addEventListener('click', () => {
+        openInWin(st, el.getAttribute('data-tree-file'), { newTab: false });
+        st.jump = null;
+        renderWindow(winId);
+      });
+      el.addEventListener('contextmenu', e => openCtxMenu(e, el.getAttribute('data-tree-file'), false));
+    });
+  }
+
+  function bindResultClicks(container, st, winId, flatItems) {
+    container.querySelectorAll('[data-flat-idx]').forEach(el => {
+      const idx = Number(el.getAttribute('data-flat-idx'));
+      const item = flatItems[idx];
+      if (!item) return;
+      el.addEventListener('mouseenter', () => {
+        if (winId === 'B') {
+          st.hlIndex = idx;
+          container.querySelectorAll('.qs-item').forEach(x => x.classList.remove('hl'));
+          el.classList.add('hl');
+        }
+      });
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        jumpToMatch(winId, item, e.ctrlKey || e.metaKey);
+      });
+    });
+    container.querySelectorAll('.sg-head[data-open-file]').forEach(el => {
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openInWin(st, el.getAttribute('data-open-file'), { newTab: e.ctrlKey });
+        st.jump = null;
+        renderWindow(winId);
+      });
+    });
+  }
+
+  function renderModalB(st) {
+    const built = renderResultsListHtml(st.results, st.query, st.lastPickedKey, 'modal', st.hlIndex);
+    if (st.hlIndex >= built.flatItems.length) st.hlIndex = Math.max(0, built.flatItems.length - 1);
+    const meta = st.query.trim()
+      ? '找到 <b style="color:#d8cfff;">' + st.results.fileCount + '</b> 篇笔记、<b style="color:#d8cfff;">' + st.results.total + '</b> 处正文匹配' + (st.results.truncated ? '（结果过多已截断）' : '')
+      : '输入关键词搜索全仓库正文（区别于 Ctrl+P 按文件名找）';
+    const modal = document.getElementById('modalB');
+    modal.innerHTML =
+      '<div class="qs-input-row"><input class="qs-input" id="inputB" placeholder="搜索所有笔记的正文…" value="' + esc(st.query) + '" />' +
+      '<button class="aa-btn' + (st.caseSensitive ? ' on' : '') + '" id="aaB" title="区分大小写">Aa</button><span class="qs-esc">Esc</span></div>' +
+      '<div class="qs-meta">' + meta + '</div>' +
+      '<div class="qs-list" id="listB">' + built.html + '</div>' +
+      '<div class="qs-foot"><span>↑↓ 选择</span><span>Enter 打开并跳转</span><span>Ctrl+点击 新标签打开</span><span>Esc 关闭浮层</span></div>';
+
+    const input = document.getElementById('inputB');
+    input.addEventListener('input', () => {
+      st.query = input.value;
+      st.results = runSearch(st.query, st.caseSensitive);
+      st.hlIndex = 0;
+      renderWindow('B');
+      const i2 = document.getElementById('inputB');
+      i2.focus();
+      i2.setSelectionRange(i2.value.length, i2.value.length);
+    });
+    document.getElementById('aaB').addEventListener('click', () => {
+      st.caseSensitive = !st.caseSensitive;
+      st.results = runSearch(st.query, st.caseSensitive);
+      renderWindow('B');
+    });
+    bindResultClicks(document.getElementById('listB'), st, 'B', built.flatItems);
+    setTimeout(() => input.focus(), 0);
+  }
+
+  function triggerSearchUI(winId, toggleIfOpen) {
+    setActiveWin(winId);
+    const st = winId === 'A' ? winA : winB;
+    if (winId === 'A') {
+      if (st.mode === 'search' && toggleIfOpen) {
+        // 与 Ctrl+P 一致：再次按快捷键关闭搜索视图回文件树？这里做成：若已在搜索视图则聚焦输入框不退出，更顺手；Esc 切回文件树
+        const inp = document.getElementById('inputA');
+        if (inp) { inp.focus(); inp.select(); }
+      } else {
+        st.mode = 'search';
+        st.results = runSearch(st.query, st.caseSensitive);
+        renderWindow('A');
+        setTimeout(() => { const inp = document.getElementById('inputA'); if (inp) { inp.focus(); inp.select(); } }, 0);
+      }
+    } else {
+      st.modalOpen = toggleIfOpen ? !st.modalOpen : true;
+      if (st.modalOpen) {
+        st.results = runSearch(st.query, st.caseSensitive);
+        st.hlIndex = 0;
+      }
+      renderWindow('B');
+    }
+  }
+
+  function setActiveWin(id) {
+    activeWinId = id;
+    document.getElementById('hintA').textContent = id === 'A' ? '★ 当前 Ctrl+Shift+F 控制这台' : '鼠标移到这里可按 Ctrl+Shift+F';
+    document.getElementById('hintB').textContent = id === 'B' ? '★ 当前 Ctrl+Shift+F 控制这台' : '鼠标移到这里可按 Ctrl+Shift+F';
+  }
+
+  // ================= 卡片选中 & 定稿汇总 =================
+  let pickedShape = 'A';
+  function selectShape(id) {
+    pickedShape = id;
+    document.getElementById('cardA').classList.toggle('selected', id === 'A');
+    document.getElementById('cardB').classList.toggle('selected', id === 'B');
+    updateSummary();
+  }
+  function updateSummary() {
+    const shapeName = pickedShape === 'A'
+      ? '形态甲（左栏「文件 | 搜索」双视图常驻面板）'
+      : '形态乙（居中弹出搜索浮层）';
+    const magText = showMagnifier ? '加（左栏工具栏多一枚放大镜图标可点开搜索）' : '不加（仅用快捷键 Ctrl+Shift+F 唤出）';
+    const str = '全局搜索与加餐定稿组合：F-09 全局正文搜索 = 界面' + shapeName + '；快捷键 Ctrl+Shift+F（支持 Aa 区分大小写开关、未保存草稿内存合并搜索、文件名命中标签、点击跳转选中关键词滚到屏幕中央、Ctrl+点击新标签打开）；左栏额外放大镜图标入口 = ' + magText + '。同批确认一起做：F-31 右键「复制路径」（完整绝对路径 + toast 提示）+ 加餐 A（F-51）设置标题颜色预设（浅白默认/暖黄/淡紫/珊瑚红）+ 加餐 B（F-52）引用块 > 显示范围（整块默认/仅当前行）。';
+    document.getElementById('bbSummary').innerHTML = '<b>我的定稿组合：</b>' + esc(str.replace('全局搜索与加餐定稿组合：', ''));
+    return str;
+  }
+
+  // ================= 事件绑定 =================
+  document.getElementById('cardA').addEventListener('click', e => { if (!e.target.closest('input,button,.f-row,.sg-item,.sg-head,.tab')) selectShape('A'); });
+  document.getElementById('cardB').addEventListener('click', e => { if (!e.target.closest('input,button,.f-row,.sg-item,.sg-head,.tab,.qs-modal')) selectShape('B'); });
+  document.getElementById('cardA').addEventListener('mouseenter', () => setActiveWin('A'));
+  document.getElementById('cardB').addEventListener('mouseenter', () => setActiveWin('B'));
+
+  document.getElementById('segA').addEventListener('click', e => {
+    const btn = e.target.closest('[data-tab]');
+    if (!btn) return;
+    winA.mode = btn.getAttribute('data-tab');
+    renderWindow('A');
+    if (winA.mode === 'search') setTimeout(() => { const inp = document.getElementById('inputA'); if (inp) inp.focus(); }, 0);
+  });
+
+  document.getElementById('btnDemoSearchA').addEventListener('click', e => { e.stopPropagation(); triggerSearchUI('A', false); });
+  document.getElementById('btnDemoSearchB').addEventListener('click', e => { e.stopPropagation(); triggerSearchUI('B', true); });
+
+  document.querySelectorAll('.chip[data-q]').forEach(chip => {
+    chip.addEventListener('click', e => {
+      e.stopPropagation();
+      const id = chip.getAttribute('data-win');
+      const st = id === 'A' ? winA : winB;
+      st.query = chip.getAttribute('data-q');
+      st.results = runSearch(st.query, st.caseSensitive);
+      st.hlIndex = 0;
+      st.lastPickedKey = null;
+      selectShape(id);
+      if (id === 'A') {
+        st.mode = 'search';
+        renderWindow('A');
+      } else {
+        st.modalOpen = true;
+        renderWindow('B');
+      }
+      setActiveWin(id);
+    });
+  });
+
+  document.getElementById('chkMag').addEventListener('change', e => {
+    showMagnifier = e.target.checked;
+    renderWindow('A');
+    renderWindow('B');
+    updateSummary();
+  });
+
+  // 复制路径右键菜单演示（第②块左卡片 + 仿真树里也能右键）
+  let ctxTarget = null;
+  const ctxMenu = document.getElementById('ctxMenu');
+  function openCtxMenu(e, targetPath, isDir) {
+    e.preventDefault();
+    e.stopPropagation();
+    ctxTarget = { path: targetPath, isDir };
+    ctxMenu.innerHTML =
+      '<div class="ctx-item" data-act="newNote">新建笔记</div>' +
+      '<div class="ctx-item" data-act="newDir">新建文件夹</div>' +
+      '<div class="ctx-sep"></div>' +
+      (isDir ? '' : '<div class="ctx-item" data-act="copyFile">复制</div>') +
+      '<div class="ctx-item" style="opacity:0.45;" data-act="paste">粘贴</div>' +
+      '<div class="ctx-sep"></div>' +
+      '<div class="ctx-item" data-act="reveal">在文件资源管理器中显示</div>' +
+      '<div class="ctx-item hl-new" data-act="copyPath"><span>复制路径</span><span class="tag new">新</span></div>' +
+      '<div class="ctx-item" data-act="rename">重命名</div>' +
+      '<div class="ctx-sep"></div>' +
+      '<div class="ctx-item" data-act="trash">移入回收站</div>';
+    ctxMenu.style.display = 'block';
+    const x = Math.min(window.innerWidth - 220, e.clientX);
+    const y = Math.min(window.innerHeight - 330, e.clientY);
+    ctxMenu.style.left = Math.max(8, x) + 'px';
+    ctxMenu.style.top = Math.max(8, y) + 'px';
+  }
+  ctxMenu.addEventListener('click', e => {
+    const item = e.target.closest('[data-act]');
+    if (!item || !ctxTarget) return;
+    const act = item.getAttribute('data-act');
+    ctxMenu.style.display = 'none';
+    if (act === 'copyPath') {
+      document.getElementById('copyPathOut').textContent = ctxTarget.path;
+      showToast('已复制路径：' + ctxTarget.path);
+      try { if (navigator.clipboard) navigator.clipboard.writeText(ctxTarget.path).catch(() => {}); } catch (_) {}
+    } else {
+      showToast('预览示意：真实软件中此处执行「' + item.innerText.replace('新', '') + '」（未执行任何磁盘操作）');
+    }
+  });
+  window.addEventListener('click', () => { ctxMenu.style.display = 'none'; });
+  window.addEventListener('contextmenu', e => {
+    if (!e.target.closest('#ctxMenu') && !e.target.closest('[data-tree-dir],[data-tree-file],#ctxTreeBox')) {
+      ctxMenu.style.display = 'none';
+    }
+  });
+  // 第②块的小树也绑定右键与左键（左键只提示不跳转以免影响其他演示）
+  (function initCtxCard() {
+    const box = document.getElementById('ctxTreeBox');
+    box.innerHTML = renderTreeHtml(new Set(['D:\\Thrid_D\\dev-test-vault\\子目录']), '');
+    box.querySelectorAll('.f-row').forEach(r => {
+      r.style.cursor = 'context-menu';
+      const fp = r.getAttribute('data-tree-file');
+      const dp = r.getAttribute('data-tree-dir');
+      const targetPath = fp || dp;
+      r.addEventListener('contextmenu', e => {
+        e.preventDefault(); e.stopPropagation();
+        const isDir = Boolean(dp);
+        ctxTarget = { path: targetPath, isDir };
+        ctxMenu.innerHTML =
+          '<div class="ctx-item" data-act="newNote">新建笔记</div>' +
+          (isDir ? '' : '<div class="ctx-item" data-act="copyFile">复制</div>') +
+          '<div class="ctx-sep"></div>' +
+          '<div class="ctx-item" data-act="reveal">在文件资源管理器中显示</div>' +
+          '<div class="ctx-item hl-new" data-act="copyPath"><span>复制路径</span><span class="tag new">新</span></div>' +
+          '<div class="ctx-item" data-act="rename">重命名</div>' +
+          '<div class="ctx-sep"></div>' +
+          '<div class="ctx-item" data-act="trash">移入回收站</div>';
+        ctxMenu.style.display = 'block';
+        ctxMenu.style.left = Math.min(window.innerWidth - 220, e.clientX) + 'px';
+        ctxMenu.style.top = Math.min(window.innerHeight - 290, e.clientY) + 'px';
+      });
+      r.addEventListener('click', e => {
+        e.preventDefault();
+        showToast('在上方这棵小树上请点鼠标右键，选择「复制路径」体验');
+      });
+    });
+  })();
+
+  // 加餐 A 演示
+  const colorMap = {
+    default: ['#f4f4fa', '#b8b6c8'],
+    warm: ['#f0c674', '#d4ad63'],
+    purple: ['#c792ea', '#ab78c9'],
+    coral: ['#ef767a', '#d1656a']
+  };
+  document.getElementById('selHeadingColor').addEventListener('change', e => {
+    const pair = colorMap[e.target.value] || colorMap.default;
+    document.querySelectorAll('.pv-h').forEach(el => {
+      el.style.color = pair[0];
+    });
+  });
+
+  // 加餐 B 演示
+  const quoteLines = [
+    '第一行：云霄的命名来自我喜欢的云朵',
+    '第二行：点击我可以把模拟光标移到这一行',
+    '第三行：紫色竖线与底色始终保留'
+  ];
+  let quoteCursorLine = 2;
+  function renderQuoteDemo() {
+    const mode = document.getElementById('selQuoteMode').value;
+    const box = document.getElementById('quotePreviewBox');
+    box.innerHTML = quoteLines.map((txt, idx) => {
+      const lineNo = idx + 1;
+      const showMark = mode === 'block' || quoteCursorLine === lineNo;
+      return '<div class="pv-quote-line' + (quoteCursorLine === lineNo ? ' cursor-here' : '') + '" data-qline="' + lineNo + '">' +
+        (showMark ? '<span style="color:#a99ce8;">&gt; </span>' : '') +
+        (quoteCursorLine === lineNo ? '<span class="fake-caret"></span>' : '') + esc(txt) + '</div>';
+    }).join('');
+    box.querySelectorAll('[data-qline]').forEach(el => {
+      el.addEventListener('click', () => {
+        quoteCursorLine = Number(el.getAttribute('data-qline'));
+        renderQuoteDemo();
+      });
+    });
+    document.getElementById('quoteModeHint').textContent = '当前模拟光标在引用第 ' + quoteCursorLine + ' 行 · 当前模式：' +
+      (mode === 'block' ? '整块一起显示（3 行 > 都露出）' : '仅当前行显示（只有第 ' + quoteCursorLine + ' 行露出 >）');
+  }
+  document.getElementById('selQuoteMode').addEventListener('change', renderQuoteDemo);
+
+  // toast
+  let toastTimer = null;
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
+  }
+
+  // 复制定稿组合按钮
+  document.getElementById('btnCopySummary').addEventListener('click', async () => {
+    const text = updateSummary();
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch (_) {}
+    if (!ok) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { ok = document.execCommand('copy'); } catch (_) {}
+      document.body.removeChild(ta);
+    }
+    const btn = document.getElementById('btnCopySummary');
+    const old = btn.textContent;
+    btn.textContent = ok ? '已复制 ✓ 直接粘贴发给我' : '复制失败请手动选中黑条文字';
+    btn.style.background = ok ? '#059669' : '#b45309';
+    setTimeout(() => { btn.textContent = old; btn.style.background = ''; }, 2200);
+  });
+
+  // 全局键盘：Ctrl+Shift+F 开关当前激活窗口搜索；Esc 关闭浮层/切回文件树；B 浮层上下键+回车
+  window.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
+      e.preventDefault();
+      e.stopPropagation();
+      triggerSearchUI(activeWinId, true);
+      return;
+    }
+    if (e.key === 'Escape') {
+      if (winB.modalOpen) {
+        winB.modalOpen = false;
+        renderWindow('B');
+        return;
+      }
+      if (winA.mode === 'search' && document.activeElement && document.activeElement.id === 'inputA') {
+        winA.mode = 'files';
+        renderWindow('A');
+        return;
+      }
+    }
+    if (winB.modalOpen) {
+      const st = winB;
+      const built = renderResultsListHtml(st.results, st.query, st.lastPickedKey, 'modal', st.hlIndex);
+      const list = built.flatItems;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (!list.length) return;
+        st.hlIndex = (st.hlIndex + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length;
+        renderWindow('B');
+        const hl = document.querySelector('#listB .qs-item.hl');
+        if (hl) hl.scrollIntoView({ block: 'nearest' });
+        const inp = document.getElementById('inputB');
+        if (inp) inp.focus();
+      } else if (e.key === 'Enter') {
+        if (!list.length) return;
+        e.preventDefault();
+        jumpToMatch('B', list[st.hlIndex], e.ctrlKey || e.metaKey);
+      }
+    }
+  }, true);
+
+  // 初始化
+  renderWindow('A');
+  renderWindow('B');
+  renderQuoteDemo();
+  updateSummary();
+
+  // 自检截图参数：?preset=A / ?preset=B / ?preset=C（加餐区状态）
+  const params = new URLSearchParams(location.search);
+  const preset = params.get('preset');
+  if (preset === 'A') {
+    winA.query = '云';
+    winA.results = runSearch(winA.query, false);
+    winA.mode = 'search';
+    renderWindow('A');
+    const flat = [];
+    winA.results.groups.forEach(g => g.matches.forEach(m => flat.push({ note: g.note, match: m })));
+    if (flat[2]) jumpToMatch('A', flat[2], false);
+  } else if (preset === 'B') {
+    winB.query = '引用';
+    winB.results = runSearch(winB.query, false);
+    winB.modalOpen = true;
+    winB.hlIndex = 1;
+    selectShape('B');
+    renderWindow('B');
+  } else if (preset === 'C') {
+    document.getElementById('selHeadingColor').value = 'purple';
+    document.getElementById('selHeadingColor').dispatchEvent(new Event('change'));
+    document.getElementById('selQuoteMode').value = 'line';
+    quoteCursorLine = 2;
+    renderQuoteDemo();
+    document.getElementById('selQuoteMode').dispatchEvent(new Event('change'));
+    showMagnifier = true;
+    document.getElementById('chkMag').checked = true;
+    renderWindow('A');
+    renderWindow('B');
+    updateSummary();
+    window.scrollTo(0, document.body.scrollHeight);
+  }
+})();
+</script>
+</body>
+</html>

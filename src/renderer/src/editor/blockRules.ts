@@ -1,6 +1,7 @@
 // 界面层 · 块级 Live Preview 纯规则计算（标题 / 引用块 / 无序列表）
 // 只使用 import type，编译后运行时零依赖、不碰 DOM / CM6 实例，可在纯 Node 中单测
 import type { Tree, SyntaxNode } from '@lezer/common'
+import type { QuoteRevealMode } from '../../../shared/settings'
 
 export interface SelectionLike {
   from: number
@@ -34,6 +35,8 @@ export interface BlockComputeInput {
   selections: readonly SelectionLike[]
   from?: number
   to?: number
+  /** 引用块 > 显形范围（纯函数缺省 'block' 保持旧兼容；产品默认配置传入 'line'） */
+  quoteRevealMode?: QuoteRevealMode
 }
 
 const HEADING_RE = /^ATXHeading([1-6])$/
@@ -129,12 +132,30 @@ export function computeBlockDecorations(input: BlockComputeInput): BlockDecorati
         return
       }
 
-      // 2. 引用块 Blockquote（整块激活：整块内显示 >，行竖线始终保留）
+      // 2. 引用块 Blockquote（'block'：整块内显示 >；'line'：仅当前光标所在行露出 >，紫色竖线与底色始终保留）
       if (ref.type.name === 'Blockquote') {
         const quoteMarks: Array<{ from: number; to: number }> = []
         collectQuoteMarks(ref.node, quoteMarks)
+        const mode: QuoteRevealMode = input.quoteRevealMode ?? 'block'
 
-        if (!isRangeActive(ref.node.from, ref.node.to, selections)) {
+        if (mode === 'line') {
+          // 按行合并该行所有 QuoteMark 的隐藏区间（同一行激活状态一致，合并后每行至多一个连续非重叠区间）
+          const hideByLine = new Map<number, { hideStart: number; hideEnd: number }>()
+          for (const qm of quoteMarks) {
+            const lineFrom = lineStartAt(docText, qm.from)
+            const lineEnd = lineEndAt(docText, qm.from)
+            if (isRangeActive(lineFrom, lineEnd, selections)) continue
+            const hideEnd = skipHorizontalSpaces(docText, qm.to)
+            if (hideEnd <= qm.from) continue
+            const cur = hideByLine.get(lineFrom)
+            if (cur) cur.hideEnd = Math.max(cur.hideEnd, hideEnd)
+            else hideByLine.set(lineFrom, { hideStart: qm.from, hideEnd })
+          }
+          const spans = Array.from(hideByLine.values()).sort((a, b) => a.hideStart - b.hideStart)
+          for (const span of spans) {
+            rawReplaces.push({ from: span.hideStart, to: span.hideEnd, kind: 'hide' })
+          }
+        } else if (!isRangeActive(ref.node.from, ref.node.to, selections)) {
           for (const qm of quoteMarks) {
             const hideEnd = skipHorizontalSpaces(docText, qm.to)
             if (hideEnd > qm.from) {

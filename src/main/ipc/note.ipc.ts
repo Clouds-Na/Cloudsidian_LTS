@@ -1,13 +1,15 @@
 // 控制层：IPC 入参类型检查、调用业务层；删除所需的系统回收站 shell.trashItem 也在这里调用
-import { ipcMain, shell } from 'electron'
+import { ipcMain, shell, clipboard } from 'electron'
 import { NOTE_IPC } from '../../shared/vault'
 import type { VaultMutationResult, VaultState } from '../../shared/vault'
 import { getCurrentVaultState } from '../services/vaultService'
+import { searchInCurrentVault } from '../services/searchService'
 import { markSelfWrittenInWatcher } from '../services/watchService'
 import {
   copyFileToSystemClipboardInVault,
   createFolderInVault,
   createNoteInVault,
+  getCopyablePathInVault,
   hasFilesInSystemClipboard,
   pasteFilesFromSystemClipboard,
   readNoteInVault,
@@ -98,4 +100,21 @@ export function registerNoteIpc(): void {
       shell.showItemInFolder(target)
     }
   })
+
+  // F-31：复制完整绝对路径到系统剪贴板纯文本（业务层先校验在仓库内且存在）
+  // 注意：Electron 44 起 clipboard.writeText 返回 Promise，必须 await 成功后再让前端弹 toast
+  ipcMain.handle(NOTE_IPC.copyPath, async (_event, fullPath: unknown): Promise<string> => {
+    assertString(fullPath, 'fullPath')
+    const target = await getCopyablePathInVault(fullPath)
+    await clipboard.writeText(target)
+    return target
+  })
+
+  // F-09：全局正文与文件名搜索（纯读盘，不写任何文件）
+  ipcMain.handle(
+    NOTE_IPC.searchInVault,
+    async (_event, query: unknown, caseSensitive?: unknown) => {
+      return searchInCurrentVault(query, caseSensitive)
+    }
+  )
 }
