@@ -8,13 +8,14 @@ import type {
   SaveNoteResult,
   VaultApi,
   VaultMutationResult,
-  VaultSelectResult,
   VaultState
 } from '../shared/vault'
 
 // 白名单方法：只转发固定 IPC 频道，不把原始 ipcRenderer 暴露给网页
 const api: VaultApi = {
-  selectVault: (): Promise<VaultSelectResult> => ipcRenderer.invoke(VAULT_IPC.select),
+  pickVaultDirectory: (): Promise<string | null> => ipcRenderer.invoke(VAULT_IPC.pickDirectory),
+  switchVault: (dirPath: string): Promise<VaultState> =>
+    ipcRenderer.invoke(VAULT_IPC.switchTo, dirPath),
   getCurrentVault: (): Promise<VaultState> => ipcRenderer.invoke(VAULT_IPC.getCurrent),
   rememberLastNote: (fullPath: string | null): Promise<void> =>
     ipcRenderer.invoke(VAULT_IPC.rememberNote, fullPath),

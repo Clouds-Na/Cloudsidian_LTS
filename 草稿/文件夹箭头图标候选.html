@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>文件夹小箭头图标候选预览（F-49）</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 28px 40px;
+      background: #141418;
+      color: #e4e4ec;
+      font-family: system-ui, -apple-system, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    header {
+      max-width: 1560px;
+      margin: 0 auto 20px;
+    }
+    h1 { margin: 0 0 8px; font-size: 21px; color: #f4f3fa; }
+    .intro { margin: 0; color: #a8a5b8; font-size: 13px; }
+    .intro strong { color: #d6c8ff; }
+    .grid {
+      max-width: 1560px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+      gap: 18px;
+    }
+    .card {
+      background: #1b1b21;
+      border: 1px solid #2f2d3c;
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .card.rec { border-color: #6d5bd0; }
+    .card-head {
+      padding: 14px 16px 10px;
+      border-bottom: 1px solid #292834;
+      background: #202028;
+    }
+    .card-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .card h2 { margin: 0; font-size: 15px; color: #f0eef8; }
+    .tag {
+      font-size: 11px;
+      padding: 1px 8px;
+      border-radius: 999px;
+      background: rgba(139, 124, 246, 0.16);
+      color: #c4b5fd;
+      border: 1px solid rgba(139, 124, 246, 0.35);
+      white-space: nowrap;
+    }
+    .tag.plain {
+      background: rgba(255, 255, 255, 0.05);
+      color: #9996a8;
+      border-color: #3a3848;
+    }
+    .desc { margin: 8px 0 6px; font-size: 12px; color: #b9b6c8; }
+    .pros { margin: 0; font-size: 12px; color: #8f8ca3; }
+    .pros b { color: #cfc8e8; font-weight: 600; }
+    .demo-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .mini-btn {
+      font-size: 11px;
+      padding: 2px 9px;
+      color: #c8bff2;
+      background: #272434;
+      border: 1px solid #3f3859;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    .mini-btn:hover { border-color: #8b7cf6; color: #ffffff; }
+
+    /* 以下严格复刻 Sidebar.vue 的真实尺寸、颜色与行结构 */
+    .sidebar-mock {
+      background-color: #19191d;
+      padding: 8px 0 10px;
+      min-height: 310px;
+      flex: 1;
+    }
+    .tree-list {
+      margin: 0;
+      padding: 6px 8px;
+      list-style: none;
+    }
+    .file-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 26px;
+      padding-top: 3px;
+      padding-bottom: 3px;
+      padding-right: 10px;
+      border-radius: 5px;
+      color: #c6c6ce;
+      font-size: 13px;
+      white-space: nowrap;
+      overflow: hidden;
+      cursor: pointer;
+      user-select: none;
+    }
+    .file-item:hover { background-color: rgba(255, 255, 255, 0.04); }
+    .file-item.active {
+      color: #ffffff;
+      background-color: rgba(139, 124, 246, 0.28);
+    }
+    .tree-svg-icon { flex-shrink: 0; display: block; }
+    .file-label {
+      min-width: 0;
+      flex: 1;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    /* 对照组：当前 Sidebar.vue 的 .arrow-icon 原样 */
+    .arrow-old {
+      display: inline-block;
+      width: 12px;
+      flex-shrink: 0;
+      text-align: center;
+      font-size: 10px;
+      color: #9d8ff0;
+    }
+
+    /* A / B / D：共用 12px 固定槽位，保证行缩进与现有像素级一致 */
+    .arrow-slot {
+      width: 12px;
+      height: 15px;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .arrow-slot svg {
+      display: block;
+      transition: transform 0.16s ease, color 0.12s ease;
+    }
+
+    /* 方案 A：圆润细线 chevron */
+    .chev-a { color: #a89bc8; }
+    .file-item:hover .chev-a { color: #cbbdf5; }
+    .file-item.open .chev-a { color: #c4a7ff; }
+    .file-item.open .chev-a svg { transform: rotate(90deg); }
+
+    /* 方案 B：精致实心小三角 */
+    .tri-b { color: #a89bc8; }
+    .file-item:hover .tri-b { color: #cbbdf5; }
+    .file-item.open .tri-b { color: #c4a7ff; }
+    .file-item.open .tri-b svg { transform: rotate(90deg); }
+
+    /* 方案 D：粗短醒目 chevron */
+    .chev-d { color: #c3aef5; }
+    .file-item:hover .chev-d { color: #e6dcff; }
+    .file-item.open .chev-d { color: #d5c2ff; }
+    .file-item.open .chev-d svg { transform: rotate(90deg); }
+
+    /* 方案 C 开盖文件夹的过渡 */
+    .folder-swap { transition: transform 0.12s ease; }
+    .file-item:active .folder-swap { transform: scale(0.94); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>文件夹展开 / 收起小箭头 · 图标候选预览（F-49）</h1>
+    <p class="intro">
+      颜色、行高（26px）、图标大小（15px）、缩进（每层 16px）都按软件里真实样式 1:1 复刻。<strong>直接点击任意文件夹行就能真实展开/收起</strong>，感受切换手感和图标效果；<strong>本轮只出预览稿，还没改软件代码</strong>，你挑中哪个方案后我再动项目。
+    </p>
+  </header>
+
+  <div class="grid" id="grid"></div>
+
+<script>
+  // 与原 Sidebar.vue 完全一致的图标 path
+  const FOLDER_CLOSED_SVG = `<svg class="tree-svg-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true"><path d="M3.2 6.6c0-.8.6-1.4 1.4-1.4h4.3l1.9 2.2h8.6c.8 0 1.4.6 1.4 1.4v9.6c0 .8-.6 1.4-1.4 1.4H4.6c-.8 0-1.4-.6-1.4-1.4V6.6z" fill="none" stroke="#c4a7ff" stroke-width="1.7" stroke-linejoin="round"/></svg>`;
+  const FOLDER_OPEN_SVG = `<svg class="tree-svg-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2" fill="none" stroke="#d4b8ff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  function noteSvg(active) {
+    const c = active ? '#7dd3fc' : '#60a5fa';
+    const op = active ? '0.2' : '0.1';
+    return `<svg class="tree-svg-icon" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M14 2.8H6.5c-.8 0-1.5.7-1.5 1.5v15.4c0 .8.7 1.5 1.5 1.5h11c.8 0 1.5-.7 1.5-1.5V8.3z" fill="${c}" fill-opacity="${op}" stroke="${c}" stroke-width="1.6" stroke-linejoin="round"/><path d="M14 2.8v5.5h5.5M8.2 12.8h7.6M8.2 16.3h4.8" fill="none" stroke="${c}" stroke-width="1.6" stroke-linecap="round"/></svg>`;
+  }
+
+  // 方案 A：圆润细线 chevron（viewBox 14x14，中心严格 (7,7)，旋转不偏心）
+  const CHEV_A = `<span class="arrow-slot chev-a"><svg viewBox="0 0 14 14" width="12" height="12" fill="none"><path d="M5.2 3.2 L8.8 7 L5.2 10.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
+  // 方案 B：精致实心小三角（质心严格 (6,6)，旋转不跳动）
+  const TRI_B = `<span class="arrow-slot tri-b"><svg viewBox="0 0 12 12" width="12" height="12"><path d="M10 6 L4.05 2.4 L4.05 9.6 Z" fill="currentColor" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/></svg></span>`;
+  // 方案 D：粗短醒目 chevron（加粗圆头、颜色更亮一点）
+  const CHEV_D = `<span class="arrow-slot chev-d"><svg viewBox="0 0 14 14" width="13" height="13" fill="none"><path d="M5.1 3.4 L8.7 7 L5.1 10.6" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
+
+  const OPTIONS = [
+    {
+      id: 'old',
+      title: '对照组：现在的原样',
+      tag: '当前字符 ▾/▸',
+      plain: true,
+      desc: '直接用 10px 文字字符 ▸ / ▾ 画箭头，没有矢量图标。',
+      pros: '<b>问题</b>：受系统字体渲染影响发虚、笔画粗细跟旁边的文件夹 SVG 不统一。',
+      mode: 'old'
+    },
+    {
+      id: 'A',
+      title: '方案 A：圆润细线箭头 + 旋转动画',
+      tag: '推荐 · 最协调',
+      plain: false,
+      desc: '细线条 SVG 折角箭头（› 旋转 90° 变 ⌄），粗细与现有文件夹、文档图标同一套描边语言；收起和展开之间有顺滑的 0.16 秒旋转过渡。',
+      pros: '<b>优点</b>：现代耐看（接近 VS Code / Notion 风格），很安静不抢戏。<b>注意</b>：比实心三角略细。',
+      mode: 'chevA'
+    },
+    {
+      id: 'B',
+      title: '方案 B：精致实心小三角',
+      tag: '经典改良',
+      plain: true,
+      desc: '保留你熟悉的「小三角」造型，但把模糊的字体字符换成边缘锐利、圆角收边的矢量实心三角，展开时旋转 90° 并提亮为淡紫色。',
+      pros: '<b>优点</b>：折叠方向最直观、一眼能认出（保留原习惯）。<b>注意</b>：视觉上比细线箭头稍微「实」一点。',
+      mode: 'triB'
+    },
+    {
+      id: 'C',
+      title: '方案 C：开盖 / 闭合文件夹切换（无箭头）',
+      tag: '极简 · 省空间',
+      plain: true,
+      desc: '彻底去掉小箭头这一列：收起是闭合文件夹，展开变成「翻开盖子的文件夹」（盖子打开、颜色稍亮一点），文件图标与文件夹图标左对齐。',
+      pros: '<b>优点</b>：树最干净，每层能多省约 18px 横向空间给长文件名。<b>注意</b>：没有独立箭头提示，折叠的深层目录「能点开」的可发现性略弱一点。',
+      mode: 'folderOnly'
+    },
+    {
+      id: 'D',
+      title: '方案 D：加粗醒目折角箭头',
+      tag: '已定稿采用',
+      plain: false,
+      desc: '同样是 › 旋转变 ⌄ 的折角箭头，但线条加粗到 2.3px、圆头更钝、紫色更亮一些，存在感比方案 A 强。',
+      pros: '<b>优点</b>：扫一眼就能看清哪些文件夹是展开、哪些是收起，小屏或高分屏缩放也清楚。<b>注意</b>：风格比 A 稍微硬朗一点。',
+      mode: 'chevD'
+    }
+  ];
+
+  const BASE_TREE = [
+    { name: '空文件夹', isDir: true, open: false, children: [] },
+    {
+      name: 'adadawd', isDir: true, open: true,
+      children: [{ name: 'aawd.md', isDir: false, active: true }]
+    },
+    {
+      name: '子目录', isDir: true, open: true,
+      children: [
+        { name: '子目录笔记.md', isDir: false },
+        {
+          name: '三级子文件夹', isDir: true, open: true,
+          children: [{ name: '深层笔记.md', isDir: false }]
+        }
+      ]
+    },
+    { name: '第二篇笔记.md', isDir: false },
+    { name: '防漏功能体验.md', isDir: false },
+    {
+      name: '一个很长的文件夹名字用来测试省略号表现', isDir: true, open: false,
+      children: [{ name: '长名字笔记笔记笔记笔记.md', isDir: false }]
+    }
+  ];
+
+  function clone(x) { return JSON.parse(JSON.stringify(x)); }
+
+  const states = {};
+
+  function renderCard(opt) {
+    const card = document.createElement('div');
+    card.className = 'card' + (opt.plain ? '' : ' rec');
+    card.innerHTML = `
+      <div class="card-head">
+        <div class="card-title-row">
+          <h2>${opt.title}</h2>
+          <span class="tag ${opt.plain ? 'plain' : ''}">${opt.tag}</span>
+        </div>
+        <p class="desc">${opt.desc}</p>
+        <p class="pros">${opt.pros}</p>
+        <div class="demo-actions">
+          <button class="mini-btn act-expand" type="button">全部展开</button>
+          <button class="mini-btn act-collapse" type="button">全部收起</button>
+        </div>
+      </div>
+      <div class="sidebar-mock"><ul class="tree-list"></ul></div>
+    `;
+    states[opt.id] = clone(BASE_TREE);
+
+    function renderList() {
+      const ul = card.querySelector('.tree-list');
+      const rows = [];
+      function walk(list, depth) {
+        for (const n of list) {
+          rows.push({ n, depth });
+          if (n.isDir && n.open) walk(n.children, depth + 1);
+        }
+      }
+      walk(states[opt.id], 0);
+
+      ul.innerHTML = rows.map(({ n, depth }) => {
+        let leftIcon = '';
+        if (opt.mode === 'old') {
+          leftIcon = `<span class="arrow-old">${n.isDir ? (n.open ? '▾' : '▸') : ''}</span>`;
+          if (n.isDir) leftIcon += FOLDER_CLOSED_SVG;
+          else leftIcon += noteSvg(Boolean(n.active));
+        } else if (opt.mode === 'folderOnly') {
+          if (n.isDir) {
+            leftIcon = `<span class="folder-swap" style="display:inline-flex;flex-shrink:0;">${n.open ? FOLDER_OPEN_SVG : FOLDER_CLOSED_SVG}</span>`;
+          } else {
+            leftIcon = noteSvg(Boolean(n.active));
+          }
+        } else {
+          if (n.isDir) {
+            const arrow = opt.mode === 'chevA' ? CHEV_A : opt.mode === 'triB' ? TRI_B : CHEV_D;
+            leftIcon = arrow + FOLDER_CLOSED_SVG;
+          } else {
+            leftIcon = `<span class="arrow-slot"></span>` + noteSvg(Boolean(n.active));
+          }
+        }
+        const openCls = n.isDir && n.open ? ' open' : '';
+        const activeCls = n.active ? ' active' : '';
+        return `<li class="file-item${openCls}${activeCls}" data-name="${n.name}" style="padding-left:${10 + depth * 16}px">${leftIcon}<span class="file-label">${n.name}</span></li>`;
+      }).join('');
+    }
+
+    function findNode(list, name) {
+      for (const n of list) {
+        if (n.name === name) return n;
+        if (n.isDir) { const f = findNode(n.children, name); if (f) return f; }
+      }
+      return null;
+    }
+
+    card.querySelector('.tree-list').addEventListener('click', (e) => {
+      const li = e.target.closest('.file-item');
+      if (!li) return;
+      const n = findNode(states[opt.id], li.dataset.name);
+      if (n && n.isDir) { n.open = !n.open; renderList(); }
+    });
+
+    card.querySelector('.act-expand').addEventListener('click', () => {
+      (function setAll(list, v) { list.forEach(n => { if (n.isDir) { n.open = v; setAll(n.children, v); } }); })(states[opt.id], true);
+      renderList();
+    });
+    card.querySelector('.act-collapse').addEventListener('click', () => {
+      (function setAll(list, v) { list.forEach(n => { if (n.isDir) { n.open = v; setAll(n.children, v); } }); })(states[opt.id], false);
+      renderList();
+    });
+
+    renderList();
+    return card;
+  }
+
+  const grid = document.getElementById('grid');
+  for (const opt of OPTIONS) grid.appendChild(renderCard(opt));
+</script>
+</body>
+</html>

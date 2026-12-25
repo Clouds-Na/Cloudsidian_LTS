@@ -78,6 +78,8 @@ export const workspace = reactive({
   activeFilePath: null as string | null,
   /** 正在打开（读盘）请求计数，供兼容属性 loadingNote 使用 */
   openingCount: 0,
+  /** 切换仓库两段式流程进行中标记（防连点重入，并用于禁用切换按钮） */
+  switchingVault: false,
   tabs: [] as NoteTab[],
   errorText: '',
   expandedPaths: [] as string[],
@@ -382,33 +384,63 @@ export async function loadWorkspace(): Promise<void> {
   }
 }
 
+/**
+ * 切换仓库（F-48 两段式保护）：
+ * 1. 第一段只弹系统选目录框拿路径（后端不改 currentRootPath、不写配置、不切监听）；
+ * 2. 中间在前端检查冲突暂缓/同仓库/防重入，并把当前仓库的未保存草稿存回【旧仓库原文件】；
+ * 3. 确认所有标签都无脏草稿后，第二段才调 switchVault 正式切换后端仓库。
+ * 中间任何一步失败或取消都直接返回——后端尚未做任何切换，天然零副作用、无需回滚。
+ */
 export async function chooseVaultAction(): Promise<void> {
+  if (workspace.switchingVault) return
+  workspace.switchingVault = true
   workspace.errorText = ''
   try {
-    // 先让用户选目标仓库；取消选目录则完全不打断当前工作
-    const res = await window.api.selectVault()
-    if (res.canceled) return
+    // 前置拦截：有按 Esc 暂缓的外部冲突标签时，在弹系统选目录框之前就拦住，不让用户白选一次路径
+    const conflictedTab = workspace.tabs.find((t) => t.conflictPaused)
+    if (conflictedTab) {
+      const fileName = conflictedTab.fullPath.split(/[\\/]/).pop() ?? conflictedTab.fullPath
+      workspace.errorText = `「${fileName}」存在未处理的外部修改冲突（自动保存已暂缓），请先切到该标签处理冲突（按 Ctrl+S 保留草稿，或重新触发冲突选择版本）后再切换仓库`
+      return
+    }
 
-    // 用户确认切换后：保存所有打开标签的未保存草稿；有任何一个存不上则中止切仓库保护现场
+    const pickedDir = await window.api.pickVaultDirectory()
+    if (!pickedDir) return // 用户在系统选目录框点取消：前后端都完全不动
+
+    if (workspace.rootPath && isSamePath(pickedDir, workspace.rootPath)) {
+      showToast('当前已经打开该仓库，无需切换')
+      return
+    }
+
+    // 保存所有打开标签的未保存草稿（此刻后端 currentRootPath 仍是旧仓库，写入 A 的文件完全合法）
     const allTabs = [...workspace.tabs]
     for (const t of allTabs) {
       if (!workspace.tabs.includes(t)) continue
-      if (t.draft !== t.savedContent) await saveTab(t, true)
+      if (t.draft !== t.savedContent || t.saving) await saveTab(t, true)
     }
+    // 统一复查：含保存失败、或保存途中用户又敲了新字导致 draft 仍不等于 savedContent 的情况
     const failed = workspace.tabs.find((t) => t.draft !== t.savedContent)
     if (failed) {
-      workspace.errorText = '有打开的标签尚未保存成功，已取消切换仓库以保护草稿'
+      workspace.errorText = `有打开的标签（${failed.fullPath.split(/[\\/]/).pop()}）尚未保存成功，已取消切换仓库（仍在当前仓库）`
       for (const t of workspace.tabs) scheduleTabAutosave(t)
       return
     }
 
+    // 旧仓库已全部干净，正式通知后端切换仓库并重启文件监听
+    const nextState = await window.api.switchVault(pickedDir)
+
+    // 丢弃切换途中旧仓库尚未返回的读笔记 / 拉文件树异步响应，防旧数据串入新仓库
+    openRequestSeq++
+    treePullSeq++
     clearAllTabAutosaves()
     editorStateCache.clear()
     workspace.tabs.splice(0, workspace.tabs.length)
     setActiveTabInternal(null)
-    applyVaultState(res.state, true)
+    applyVaultState(nextState, true)
   } catch (e) {
-    workspace.errorText = '打开仓库失败：' + errMsg(e)
+    workspace.errorText = '切换仓库失败：' + errMsg(e)
+  } finally {
+    workspace.switchingVault = false
   }
 }
 

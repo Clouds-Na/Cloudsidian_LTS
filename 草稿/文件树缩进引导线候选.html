@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>文件树缩进引导竖线候选预览（F-50）</title>
+  <style>
+    :root {
+      --guide-color: rgba(167, 139, 250, 0.22);
+      --guide-highlight: #8b7cf6;
+    }
+    body.dashed .guide { border-left-style: dashed !important; }
+    body.strong-line { --guide-color: rgba(167, 139, 250, 0.38); }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 28px 40px;
+      background: #141418;
+      color: #e4e4ec;
+      font-family: system-ui, -apple-system, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    header { max-width: 1560px; margin: 0 auto 16px; }
+    h1 { margin: 0 0 8px; font-size: 21px; color: #f4f3fa; }
+    .intro { margin: 0 0 12px; color: #a8a5b8; font-size: 13px; }
+    .intro strong { color: #d6c8ff; }
+    .global-bar {
+      max-width: 1560px;
+      margin: 0 auto 18px;
+      padding: 10px 14px;
+      background: #1d1c26;
+      border: 1px solid #353047;
+      border-radius: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px 22px;
+      font-size: 12px;
+      color: #cfc8e8;
+    }
+    .global-bar .group { display: flex; align-items: center; gap: 6px; }
+    .g-btn {
+      font-size: 12px;
+      padding: 3px 11px;
+      background: #252331;
+      color: #b9b4cf;
+      border: 1px solid #3b364f;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .g-btn.on {
+      background: #332b54;
+      color: #efeaff;
+      border-color: #8b7cf6;
+    }
+
+    .grid {
+      max-width: 1560px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+      gap: 18px;
+    }
+    .card {
+      background: #1b1b21;
+      border: 1px solid #2f2d3c;
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .card.rec { border-color: #6d5bd0; }
+    .card-head {
+      padding: 14px 16px 10px;
+      border-bottom: 1px solid #292834;
+      background: #202028;
+    }
+    .card-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .card h2 { margin: 0; font-size: 15px; color: #f0eef8; }
+    .tag {
+      font-size: 11px; padding: 1px 8px; border-radius: 999px;
+      background: rgba(139, 124, 246, 0.16); color: #c4b5fd;
+      border: 1px solid rgba(139, 124, 246, 0.35); white-space: nowrap;
+    }
+    .tag.plain { background: rgba(255,255,255,0.05); color: #9996a8; border-color: #3a3848; }
+    .desc { margin: 8px 0 6px; font-size: 12px; color: #b9b6c8; }
+    .pros { margin: 0; font-size: 12px; color: #8f8ca3; }
+    .pros b { color: #cfc8e8; font-weight: 600; }
+    .demo-actions { display: flex; gap: 8px; margin-top: 10px; }
+    .mini-btn {
+      font-size: 11px; padding: 2px 9px; color: #c8bff2;
+      background: #272434; border: 1px solid #3f3859; border-radius: 5px; cursor: pointer;
+    }
+    .mini-btn:hover { border-color: #8b7cf6; color: #ffffff; }
+
+    /* 严格复刻 Sidebar.vue 当前真实样式（含 F-49 方案 D 箭头） */
+    .sidebar-mock { background-color: #19191d; padding: 8px 0 12px; flex: 1; }
+    .tree-list { margin: 0; padding: 6px 8px; list-style: none; }
+    .file-item {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 26px;
+      padding-top: 3px;
+      padding-bottom: 3px;
+      padding-right: 10px;
+      border-radius: 5px;
+      color: #c6c6ce;
+      font-size: 13px;
+      white-space: nowrap;
+      overflow: hidden;
+      cursor: pointer;
+      user-select: none;
+    }
+    .file-item:hover { background-color: rgba(255, 255, 255, 0.04); }
+    .file-item.active { color: #ffffff; background-color: rgba(139, 124, 246, 0.28); }
+
+    /* 引导竖线：绝对定位不占 flex 宽度，绝不影响图标对齐 */
+    .guide {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 0;
+      border-left: 1px solid var(--guide-color);
+      pointer-events: none; /* 绝不拦截鼠标点击 */
+      z-index: 0;
+    }
+    .file-item > *:not(.guide) { position: relative; z-index: 1; }
+    .guide.guide-hl {
+      border-left-color: var(--guide-highlight);
+      border-left-width: 1.5px;
+    }
+
+    .tree-arrow {
+      width: 12px; height: 15px; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      color: #c3aef5;
+    }
+    .tree-arrow svg { display: block; }
+    .file-item:hover .tree-arrow { color: #e6dcff; }
+    .tree-arrow.open { color: #d5c2ff; }
+    .tree-arrow.open svg { transform: rotate(90deg); }
+
+    .tree-svg-icon { flex-shrink: 0; display: block; }
+    .file-label { min-width: 0; flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>文件树缩进引导竖线 · 候选预览（F-50）</h1>
+    <p class="intro">
+      已按软件当前真实样式（含刚换上的方案 D 小箭头）1:1 复刻。<strong>直接点击文件夹可展开/收起，点击文件可选中</strong>。<br />
+      <strong>已按你的要求记进备忘录「设置项候选清单」</strong>：以后做「设置」面板时会有「是否显示缩进引导竖线」开关（默认开启显示）。本轮只出预览，未定稿不改产品代码。
+    </p>
+  </header>
+
+  <div class="global-bar">
+    <span>下面是<strong>全局线型微调</strong>（点一下所有卡片一起变，定稿时告诉我要哪种线型）：</span>
+    <div class="group">
+      <span>线型：</span>
+      <button class="g-btn on" id="btn-solid" type="button">细实线</button>
+      <button class="g-btn" id="btn-dashed" type="button">虚线</button>
+    </div>
+    <div class="group">
+      <span>深浅：</span>
+      <button class="g-btn on" id="btn-soft" type="button">淡雅（不抢字）</button>
+      <button class="g-btn" id="btn-strong" type="button">稍明显</button>
+    </div>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+<script>
+  const FOLDER_SVG = `<svg class="tree-svg-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true"><path d="M3.2 6.6c0-.8.6-1.4 1.4-1.4h4.3l1.9 2.2h8.6c.8 0 1.4.6 1.4 1.4v9.6c0 .8-.6 1.4-1.4 1.4H4.6c-.8 0-1.4-.6-1.4-1.4V6.6z" fill="none" stroke="#c4a7ff" stroke-width="1.7" stroke-linejoin="round"/></svg>`;
+  function noteSvg(active) {
+    const c = active ? '#7dd3fc' : '#60a5fa';
+    const op = active ? '0.2' : '0.1';
+    return `<svg class="tree-svg-icon" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M14 2.8H6.5c-.8 0-1.5.7-1.5 1.5v15.4c0 .8.7 1.5 1.5 1.5h11c.8 0 1.5-.7 1.5-1.5V8.3z" fill="${c}" fill-opacity="${op}" stroke="${c}" stroke-width="1.6" stroke-linejoin="round"/><path d="M14 2.8v5.5h5.5M8.2 12.8h7.6M8.2 16.3h4.8" fill="none" stroke="${c}" stroke-width="1.6" stroke-linecap="round"/></svg>`;
+  }
+  function arrowHtml(isDir, open) {
+    return `<span class="tree-arrow${open ? ' open' : ''}">${isDir ? `<svg viewBox="0 0 14 14" width="13" height="13" fill="none"><path d="M5.1 3.4 L8.7 7 L5.1 10.6" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>` : ''}</span>`;
+  }
+
+  const OPTIONS = [
+    {
+      id: 'none', title: '对照组：现在的样子（无竖线）', tag: '当前现状', plain: true, rec: false,
+      desc: '不加任何竖线，只靠左侧缩进判断层级。',
+      pros: '<b>对比用</b>：嵌套深一点时，只看左边距确实不容易一眼看出某个文件归谁管。',
+      mode: 'none'
+    },
+    {
+      id: 'A', title: '方案 A：标准父级归属线（最克制）', tag: '克制清爽', plain: true, rec: false,
+      desc: '每个展开的文件夹，在它<strong>小箭头正中心正下方</strong>画一条竖线，从它的第一个子项一直画到最后一个子孙项；下一行轮到别的同级文件夹时线自动断开。直接属于根目录的文件左边不画线。',
+      pros: '<b>优点</b>：画面最干净，线只出现在真正「有归属关系」的组里。<b>注意</b>：根目录直属文件左侧是空的。',
+      mode: 'A'
+    },
+    {
+      id: 'B', title: '方案 B：全树贯穿线（最贴近你画的红线）', tag: '贯穿成列', plain: true, rec: false,
+      desc: '在方案 A 基础上，<strong>根目录直属这一列左侧也有一条贯穿竖线</strong>（对应你截图最左边画的那条红线），与下面各层父文件夹下方的竖线在同一列自然衔接。',
+      pros: '<b>优点</b>：整棵树从根到叶都有线串着，层级列感最强。<b>注意</b>：根目录文件多时左侧会一直有一条长竖线。',
+      mode: 'B'
+    },
+    {
+      id: 'C', title: '方案 C：贯穿线 + 悬停/选中点亮归属线', tag: '追踪最强', plain: true, rec: true,
+      desc: '位置跟方案 B 一样，但多一个聪明交互：<strong>鼠标移到某一行、或点击选中某个文件时，从它直属父文件夹那一行一路到当前行的整条连接竖线会连续变成亮紫色</strong>（根级项则点亮根级竖线的一段）。',
+      pros: '<b>优点</b>：不是只亮一小段，而是整条线从「爹」连到「娃」一起亮，一眼就能顺着线摸到它的父文件夹。',
+      mode: 'C'
+    }
+  ];
+
+  const BASE_TREE = [
+    { name: '空文件夹', isDir: true, open: false, children: [] },
+    { name: 'adadawd', isDir: true, open: true, children: [{ name: 'aawd.md', isDir: false }] },
+    {
+      name: '子目录', isDir: true, open: true,
+      children: [
+        { name: '子目录笔记.md', isDir: false, selected: true },
+        {
+          name: '三级子文件夹', isDir: true, open: true,
+          children: [
+            { name: '深层笔记.md', isDir: false },
+            { name: '另一篇深层.md', isDir: false }
+          ]
+        },
+        { name: '子目录末尾笔记.md', isDir: false }
+      ]
+    },
+    { name: '第二篇笔记.md', isDir: false },
+    { name: '防漏功能体验.md', isDir: false }
+  ];
+
+  const states = {};
+  function clone(x) { return JSON.parse(JSON.stringify(x)); }
+
+  // 扁平可见行 + 每行应出现的引导线中心 X 坐标（相对 li 左边缘像素）+ 直属父行索引
+  function buildRows(tree, mode) {
+    const out = [];
+    const stack = []; // { depth, rowIndex } 当前展开的祖先文件夹
+    function walk(list, depth) {
+      for (const n of list) {
+        while (stack.length && stack[stack.length - 1].depth >= depth) stack.pop();
+        const parent = stack.length ? stack[stack.length - 1] : null;
+        let guides = stack.map(s => 16 + s.depth * 16);
+        if (mode === 'B' || mode === 'C') {
+          guides = Array.from(new Set([16, ...guides]));
+        }
+        const rowIndex = out.length;
+        out.push({
+          node: n,
+          depth,
+          guides,
+          rowIndex,
+          parentRowIndex: parent ? parent.rowIndex : -1
+        });
+        if (n.isDir && n.open) {
+          stack.push({ depth, rowIndex });
+          walk(n.children, depth + 1);
+          stack.pop();
+        }
+      }
+    }
+    walk(tree, 0);
+    return out;
+  }
+
+  function renderCard(opt) {
+    const card = document.createElement('div');
+    card.className = 'card' + (opt.rec ? ' rec' : '');
+    card.innerHTML = `
+      <div class="card-head">
+        <div class="card-title-row">
+          <h2>${opt.title}</h2>
+          <span class="tag ${opt.plain ? 'plain' : ''}">${opt.tag}</span>
+        </div>
+        <p class="desc">${opt.desc}</p>
+        <p class="pros">${opt.pros}</p>
+        <div class="demo-actions">
+          <button class="mini-btn act-expand" type="button">全部展开</button>
+          <button class="mini-btn act-collapse" type="button">全部收起</button>
+        </div>
+      </div>
+      <div class="sidebar-mock"><ul class="tree-list"></ul></div>
+    `;
+    states[opt.id] = clone(BASE_TREE);
+    let hoverPathName = null;
+
+    function findNode(list, name) {
+      for (const n of list) {
+        if (n.name === name) return n;
+        if (n.isDir) { const f = findNode(n.children, name); if (f) return f; }
+      }
+      return null;
+    }
+
+    function renderList() {
+      const rows = buildRows(states[opt.id], opt.mode);
+      let hlX = null;
+      let hlStart = -1;
+      let hlEnd = -1;
+      if (opt.mode === 'C') {
+        const target = rows.find(r => r.node.name === hoverPathName) || rows.find(r => r.node.selected);
+        if (target && target.guides.length > 0) {
+          hlX = target.guides[target.guides.length - 1];
+          hlStart = target.parentRowIndex >= 0 ? target.parentRowIndex : 0;
+          hlEnd = target.rowIndex;
+        }
+      }
+      const ul = card.querySelector('.tree-list');
+      ul.innerHTML = rows.map((rowObj) => {
+        const { node, depth, guides } = rowObj;
+        const activeRow = Boolean(node.selected);
+        const guidesHtml = opt.mode === 'none' ? '' : guides.map((x) => {
+          const inRange = rowObj.rowIndex >= hlStart && rowObj.rowIndex <= hlEnd;
+          const isTargetCol = hlX !== null && Math.abs(x - hlX) < 1;
+          const hl = opt.mode === 'C' && inRange && isTargetCol ? ' guide-hl' : '';
+          const left = (x - 0.5).toFixed(2);
+          return `<span class="guide${hl}" style="left:${left}px"></span>`;
+        }).join('');
+        const arrow = arrowHtml(node.isDir, node.isDir && node.open);
+        const icon = node.isDir ? FOLDER_SVG : noteSvg(activeRow);
+        return `<li class="file-item${activeRow ? ' active' : ''}" data-name="${node.name}" style="padding-left:${10 + depth * 16}px">${guidesHtml}${arrow}${icon}<span class="file-label">${node.name}</span></li>`;
+      }).join('');
+    }
+
+    card.querySelector('.tree-list').addEventListener('click', (e) => {
+      const li = e.target.closest('.file-item');
+      if (!li) return;
+      const n = findNode(states[opt.id], li.dataset.name);
+      if (!n) return;
+      if (n.isDir) {
+        n.open = !n.open;
+      } else {
+        (function clearSel(list) { list.forEach(x => { x.selected = false; if (x.isDir) clearSel(x.children); }); })(states[opt.id]);
+        n.selected = true;
+      }
+      renderList();
+    });
+    card.querySelector('.tree-list').addEventListener('mouseover', (e) => {
+      const li = e.target.closest('.file-item');
+      const name = li ? li.dataset.name : null;
+      if (name !== hoverPathName) { hoverPathName = name; if (opt.mode === 'C') renderList(); }
+    });
+    card.querySelector('.tree-list').addEventListener('mouseleave', () => {
+      hoverPathName = null;
+      if (opt.mode === 'C') renderList();
+    });
+
+    card.querySelector('.act-expand').addEventListener('click', () => {
+      (function setAll(list, v) { list.forEach(n => { if (n.isDir) { n.open = v; setAll(n.children, v); } }); })(states[opt.id], true);
+      renderList();
+    });
+    card.querySelector('.act-collapse').addEventListener('click', () => {
+      (function setAll(list, v) { list.forEach(n => { if (n.isDir) { n.open = v; setAll(n.children, v); } }); })(states[opt.id], false);
+      renderList();
+    });
+
+    renderList();
+    return card;
+  }
+
+  const grid = document.getElementById('grid');
+  for (const opt of OPTIONS) grid.appendChild(renderCard(opt));
+
+  const btnSolid = document.getElementById('btn-solid');
+  const btnDashed = document.getElementById('btn-dashed');
+  const btnSoft = document.getElementById('btn-soft');
+  const btnStrong = document.getElementById('btn-strong');
+  btnSolid.onclick = () => { document.body.classList.remove('dashed'); btnSolid.classList.add('on'); btnDashed.classList.remove('on'); };
+  btnDashed.onclick = () => { document.body.classList.add('dashed'); btnDashed.classList.add('on'); btnSolid.classList.remove('on'); };
+  btnSoft.onclick = () => { document.body.classList.remove('strong-line'); btnSoft.classList.add('on'); btnStrong.classList.remove('on'); };
+  btnStrong.onclick = () => { document.body.classList.add('strong-line'); btnStrong.classList.add('on'); btnSoft.classList.remove('on'); };
+</script>
+</body>
+</html>

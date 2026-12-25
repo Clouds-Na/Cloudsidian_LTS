@@ -1,8 +1,8 @@
 // 控制层：接收渲染进程 IPC 请求，弹系统对话框、校验并调用业务层，不亲自读写文件
 import { BrowserWindow, dialog, ipcMain } from 'electron'
-import type { OpenDialogOptions } from 'electron'
-import { VAULT_IPC } from '../../shared/vault'
-import type { VaultSelectResult, VaultState } from '../../shared/vault'
+import type { OpenDialogOptions, WebContents } from 'electron'
+import { VAULT_IPC, VAULT_WATCH_CHANNEL } from '../../shared/vault'
+import type { ExternalVaultEvent, VaultState } from '../../shared/vault'
 import {
   getCurrentVaultState,
   openVault,
@@ -10,39 +10,45 @@ import {
   rememberSidebarWidth
 } from '../services/vaultService'
 import { startWatchService } from '../services/watchService'
-import { VAULT_WATCH_CHANNEL } from '../../shared/vault'
-import type { ExternalVaultEvent } from '../../shared/vault'
+
+function restartWatchForWebContents(
+  rootDir: string | null,
+  senderContents: WebContents
+): Promise<void> {
+  return startWatchService(rootDir, (ev: ExternalVaultEvent) => {
+    if (!senderContents.isDestroyed()) {
+      senderContents.send(VAULT_WATCH_CHANNEL, ev)
+    }
+  })
+}
 
 export function registerVaultIpc(userDataDir: string): void {
   ipcMain.handle(VAULT_IPC.getCurrent, async (): Promise<VaultState> => {
     return getCurrentVaultState()
   })
 
-  ipcMain.handle(VAULT_IPC.select, async (event): Promise<VaultSelectResult> => {
+  // 两段式第一段：只弹原生选目录框返回选中的路径（取消返回 null），绝不改当前仓库、配置或监听
+  ipcMain.handle(VAULT_IPC.pickDirectory, async (event): Promise<string | null> => {
     const win = BrowserWindow.fromWebContents(event.sender)
     const options: OpenDialogOptions = {
       title: '选择笔记仓库文件夹',
       properties: ['openDirectory']
     }
-
-    // 原生文件夹选择对话框只能在主进程调用，能拿到真实磁盘绝对路径
     const result = win
       ? await dialog.showOpenDialog(win, options)
       : await dialog.showOpenDialog(options)
+    if (result.canceled || result.filePaths.length === 0) return null
+    return result.filePaths[0]
+  })
 
-    if (result.canceled || result.filePaths.length === 0) {
-      return { canceled: true, state: await getCurrentVaultState() }
+  // 两段式第二段：前端确认旧仓库草稿均已保存后，才真正切换当前仓库、持久化并切换监听目录
+  ipcMain.handle(VAULT_IPC.switchTo, async (event, dirPath: unknown): Promise<VaultState> => {
+    if (typeof dirPath !== 'string' || !dirPath) {
+      throw new Error('仓库路径参数必须是非空字符串')
     }
-
-    const state = await openVault(result.filePaths[0], userDataDir)
-    // 切换仓库后切换监听目录到新仓库（复用该窗口 webContents 推送事件）
-    const senderContents = event.sender
-    await startWatchService(state.rootPath, (ev: ExternalVaultEvent) => {
-      if (!senderContents.isDestroyed()) {
-        senderContents.send(VAULT_WATCH_CHANNEL, ev)
-      }
-    })
-    return { canceled: false, state }
+    const state = await openVault(dirPath, userDataDir)
+    await restartWatchForWebContents(state.rootPath, event.sender)
+    return state
   })
 
   ipcMain.handle(VAULT_IPC.rememberNote, async (_event, fullPath: unknown): Promise<void> => {

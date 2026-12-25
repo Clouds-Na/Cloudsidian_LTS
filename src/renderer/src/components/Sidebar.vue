@@ -187,7 +187,7 @@ onBeforeUnmount(() => {
       <button
         class="small-btn"
         type="button"
-        :disabled="workspace.loadingNote"
+        :disabled="workspace.loadingNote || workspace.switchingVault"
         @click="chooseVaultAction"
       >
         切换仓库
@@ -320,10 +320,22 @@ onBeforeUnmount(() => {
           @click="handleRowClick(row.node, $event)"
           @contextmenu.stop="openContextMenu(row.node, $event)"
         >
-          <span class="arrow-icon" aria-hidden="true">
-            <template v-if="row.node.isDirectory">
-              {{ workspace.expandedPaths.includes(row.node.fullPath) ? '▾' : '▸' }}
-            </template>
+          <span
+            class="tree-arrow"
+            :class="{
+              open: row.node.isDirectory && workspace.expandedPaths.includes(row.node.fullPath)
+            }"
+            aria-hidden="true"
+          >
+            <svg v-if="row.node.isDirectory" viewBox="0 0 14 14" width="13" height="13" fill="none">
+              <path
+                d="M5.1 3.4 L8.7 7 L5.1 10.6"
+                stroke="currentColor"
+                stroke-width="2.3"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
           </span>
           <svg
             v-if="row.node.isDirectory"
@@ -622,13 +634,33 @@ onBeforeUnmount(() => {
   background-color: rgba(139, 124, 246, 0.28);
 }
 
-.arrow-icon {
-  display: inline-block;
+.tree-arrow {
   width: 12px;
+  height: 15px;
   flex-shrink: 0;
-  text-align: center;
-  font-size: 10px;
-  color: #9d8ff0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #c3aef5;
+}
+
+.tree-arrow svg {
+  display: block;
+  transition:
+    transform 0.16s ease,
+    color 0.12s ease;
+}
+
+.file-item:hover .tree-arrow {
+  color: #e6dcff;
+}
+
+.tree-arrow.open {
+  color: #d5c2ff;
+}
+
+.tree-arrow.open svg {
+  transform: rotate(90deg);
 }
 
 .empty-tip {

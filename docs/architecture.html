@@ -315,8 +315,8 @@
       <tr><td>2. 文件层写磁盘操作</td><td><code>src/main/fs/</code></td><td>写一个读目录并筛出 .md 的函数（纯文件操作，不懂界面）。</td></tr>
       <tr><td>3. 业务层编排规则</td><td><code>src/main/services/</code></td><td>如需要排序、过滤隐藏目录、更新索引，在这里组合文件层的结果。</td></tr>
       <tr><td>4. 控制层挂接口</td><td><code>src/main/ipc/</code> + <code>src/main/index.ts</code></td><td>在 ipc 模块用 <code>ipcMain.handle</code> 注册接口并在启动时挂载。</td></tr>
-      <tr><td>5. 桥暴露白名单方法</td><td><code>src/preload/</code></td><td>在 <code>window.api</code> 上挂一个 <code>selectVault()</code>，转调 IPC，并配好类型。</td></tr>
-      <tr><td>6. 界面调用并展示</td><td><code>src/renderer/</code></td><td>按钮点击调用 <code>window.api.selectVault()</code>，把返回数组填进列表变量。</td></tr>
+      <tr><td>5. 桥暴露白名单方法</td><td><code>src/preload/</code></td><td>在 <code>window.api</code> 上暴露白名单方法（如打开/切换仓库的 <code>pickVaultDirectory()</code>、<code>switchVault()</code>），只转调固定 IPC 并配好类型。</td></tr>
+      <tr><td>6. 界面调用并展示</td><td><code>src/renderer/</code></td><td>按钮点击调用 <code>window.api</code> 方法，按返回结果更新界面状态与文件树列表（切仓库遵循先保存旧仓库草稿、再正式切换的两段式顺序）。</td></tr>
     </table>
   </div>
 

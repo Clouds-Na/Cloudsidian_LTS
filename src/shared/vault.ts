@@ -1,7 +1,8 @@
 // 共享契约层：只放纯类型与字符串常量，禁止 import Node / Electron 运行时模块
 
 export const VAULT_IPC = {
-  select: 'vault:select',
+  pickDirectory: 'vault:pickDirectory',
+  switchTo: 'vault:switchTo',
   getCurrent: 'vault:getCurrent',
   rememberNote: 'vault:rememberNote',
   saveSidebarWidth: 'vault:saveSidebarWidth'
@@ -46,11 +47,6 @@ export interface VaultState {
   sidebarWidth?: number
 }
 
-export interface VaultSelectResult {
-  canceled: boolean
-  state: VaultState
-}
-
 export interface NoteContentResult {
   fullPath: string
   content: string
@@ -76,7 +72,10 @@ export interface PasteClipboardResult {
 
 /** window.api 的类型契约：preload 实现和渲染端 Window 声明共用这一份 */
 export interface VaultApi {
-  selectVault: () => Promise<VaultSelectResult>
+  /** 两段式第一步：仅弹出系统选目录框返回选中路径（取消返回 null），不修改当前仓库状态 */
+  pickVaultDirectory: () => Promise<string | null>
+  /** 两段式第二步：确认旧仓库草稿已保存后，正式切换当前仓库并返回新仓库状态 */
+  switchVault: (dirPath: string) => Promise<VaultState>
   getCurrentVault: () => Promise<VaultState>
   rememberLastNote: (fullPath: string | null) => Promise<void>
   saveSidebarWidth: (width: number) => Promise<number>
