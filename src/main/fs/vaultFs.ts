@@ -144,6 +144,8 @@ export async function copyFileExclusive(srcPath: string, destPath: string): Prom
 export interface AppStateFile {
   lastVaultPath?: string | null
   lastNotePath?: string | null
+  /** 左侧栏宽度（像素，用户拖拽松手时持久化） */
+  sidebarWidth?: number
 }
 
 /** 读取全局状态 JSON（自动剥 BOM；文件不存在或损坏时安全回退空对象） */

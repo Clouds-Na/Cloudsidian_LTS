@@ -67,16 +67,38 @@ export async function rememberLastNote(
 }
 
 /**
+ * 侧边栏宽度合法化：非有限数字回退默认 256，合法数字取整并夹紧在 160~600（纯函数，便于单测）。
+ */
+export function normalizeSidebarWidth(raw: unknown, fallback = 256): number {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return fallback
+  return Math.max(160, Math.min(600, Math.round(raw)))
+}
+
+/** 记忆侧栏宽度：合并写入全局配置文件，绝不覆盖 lastVaultPath / lastNotePath 等兄弟字段 */
+export async function rememberSidebarWidth(width: number, userDataDir: string): Promise<number> {
+  const stateFile = join(userDataDir, STATE_FILE_NAME)
+  currentStateFilePath = stateFile
+  const normalized = normalizeSidebarWidth(width)
+  await updateAppState(stateFile, { sidebarWidth: normalized })
+  return normalized
+}
+
+/**
  * 获取当前仓库最新文件树；若磁盘上的仓库已被移走/改名，优雅退回未打开状态。
  * 顺带返回校验过的 lastNotePath（仅供启动恢复读取；不存在或越界则清配置返回 null，绝不产生报错）。
  */
 export async function getCurrentVaultState(): Promise<VaultState> {
+  let savedSidebarWidth = 256
+  if (currentStateFilePath) {
+    const rawState = await readAppState(currentStateFilePath)
+    savedSidebarWidth = normalizeSidebarWidth(rawState.sidebarWidth)
+  }
   if (!currentRootPath) {
-    return { rootPath: null, nodes: [], lastNotePath: null }
+    return { rootPath: null, nodes: [], lastNotePath: null, sidebarWidth: savedSidebarWidth }
   }
   if (!(await isDirectory(currentRootPath))) {
     currentRootPath = null
-    return { rootPath: null, nodes: [], lastNotePath: null }
+    return { rootPath: null, nodes: [], lastNotePath: null, sidebarWidth: savedSidebarWidth }
   }
   const nodes = await readVaultTree(currentRootPath)
 
@@ -98,7 +120,12 @@ export async function getCurrentVaultState(): Promise<VaultState> {
     }
   }
 
-  return { rootPath: currentRootPath, nodes, lastNotePath: validLastNote }
+  return {
+    rootPath: currentRootPath,
+    nodes,
+    lastNotePath: validLastNote,
+    sidebarWidth: savedSidebarWidth
+  }
 }
 
 /** 只读获取当前仓库根路径（供其他业务模块校验边界） */

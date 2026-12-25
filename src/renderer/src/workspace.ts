@@ -1,21 +1,124 @@
-// 界面层共享状态模块：用 Vue 自带 reactive 实现轻量共享（V1.0.0 不装 Pinia）
+// 界面层共享状态模块：Vue 自带 reactive 轻量共享（多标签模型 F-46）
 // 只负责界面状态与调 window.api，不 import 任何 Node / fs
-import { reactive, watch } from 'vue'
+import { reactive } from 'vue'
+import type { EditorState } from '@codemirror/state'
 import type { ExternalVaultEvent, VaultNode, VaultState } from '../../shared/vault'
 import { dailyNoteFileName } from './dailyNote'
+import {
+  decideOpenMode,
+  isSameOrInside,
+  isSamePath,
+  nextActiveIndexAfterClose,
+  nextCycleIndex,
+  normalizePathKey,
+  replacePathPrefixSafe
+} from './tabRules'
+
+/** 一个打开的标签：纯数据（草稿/保存基准/冲突状态），可被 Vue reactive 安全代理 */
+export interface NoteTab {
+  /** 稳定唯一 ID（重命名改 fullPath 时 id 不变，用于编辑器准确区分「改名」与「换标签」） */
+  id: number
+  fullPath: string
+  draft: string
+  savedContent: string
+  saving: boolean
+  /** 外部冲突暂缓标记：true 时该标签暂停自动保存直到用户处理或手动 Ctrl+S */
+  conflictPaused: boolean
+}
+
+/**
+ * CodeMirror EditorState 快照缓存放在【非响应式 Map】中（键为标签稳定 id）：
+ * 严禁放入 Vue reactive，否则深度 Proxy 会改变对象引用身份导致 CM6 内部 facet 匹配失效。
+ */
+const editorStateCache = new Map<number, EditorState>()
+
+export function getCachedEditorState(tabId: number): EditorState | undefined {
+  return editorStateCache.get(tabId)
+}
+
+export function setCachedEditorState(tabId: number, st: EditorState | null): void {
+  if (st) editorStateCache.set(tabId, st)
+  else editorStateCache.delete(tabId)
+}
+
+let nextTabIdSeq = 1
+
+function createNoteTab(fullPath: string, content: string): NoteTab {
+  return {
+    id: nextTabIdSeq++,
+    fullPath,
+    draft: content,
+    savedContent: content,
+    saving: false,
+    conflictPaused: false
+  }
+}
+
+export function getActiveTab(): NoteTab | undefined {
+  if (workspace.activeTabId === null) return undefined
+  return workspace.tabs.find((t) => t.id === workspace.activeTabId)
+}
+
+function findTabByPath(fullPath: string | null | undefined): NoteTab | undefined {
+  if (!fullPath) return undefined
+  return workspace.tabs.find((t) => isSamePath(t.fullPath, fullPath))
+}
+
+function findTabIndexById(id: number): number {
+  return workspace.tabs.findIndex((t) => t.id === id)
+}
 
 export const workspace = reactive({
   rootPath: null as string | null,
   nodes: [] as VaultNode[],
   selectedItemPath: null as string | null,
+  /** 当前激活标签的稳定 id（编辑器据此判断切标签；改名不变） */
+  activeTabId: null as number | null,
+  /** 当前激活标签路径镜像（供面包屑、侧栏高亮、状态栏等读取；内部切换请通过激活函数同步维护） */
   activeFilePath: null as string | null,
-  draft: '',
-  savedContent: '',
-  loadingNote: false,
-  saving: false,
+  /** 正在打开（读盘）请求计数，供兼容属性 loadingNote 使用 */
+  openingCount: 0,
+  tabs: [] as NoteTab[],
   errorText: '',
   expandedPaths: [] as string[],
-  recentPaths: [] as string[]
+  recentPaths: [] as string[],
+  /** 左侧文件栏宽度（像素）：启动时从全局配置恢复，拖拽中仅改内存，松手才持久化 */
+  sidebarWidth: 256,
+
+  // —— 以下兼容属性自动映射到「当前激活标签」的对应字段，老界面组件与状态栏无需改动 ——
+  get draft(): string {
+    return getActiveTab()?.draft ?? ''
+  },
+  set draft(v: string) {
+    const t = getActiveTab()
+    if (t) t.draft = v
+  },
+  get savedContent(): string {
+    return getActiveTab()?.savedContent ?? ''
+  },
+  set savedContent(v: string) {
+    const t = getActiveTab()
+    if (t) t.savedContent = v
+  },
+  get loadingNote(): boolean {
+    return workspace.openingCount > 0
+  },
+  set loadingNote(v: boolean) {
+    const t = getActiveTab()
+    if (t) {
+      if (v) workspace.openingCount++
+      else workspace.openingCount = Math.max(0, workspace.openingCount - 1)
+    } else {
+      workspace.openingCount = Math.max(0, workspace.openingCount + (v ? 1 : -1))
+    }
+  },
+  get saving(): boolean {
+    return getActiveTab()?.saving ?? false
+  },
+  set saving(v: boolean) {
+    const t = getActiveTab()
+    if (t) t.saving = v
+  }
 })
 
 // 快速找文件（Ctrl+P）浮层状态与编辑器焦点桥接（界面层轻量状态，V1 沿用 reactive）
@@ -63,7 +166,7 @@ export function closeQuickOpen(): void {
 export async function openFromQuickOpen(fullPath: string): Promise<void> {
   quickOpenState.visible = false
   try {
-    // 复用现有 openNoteAction（内部已含未保存先保存、保存失败中止切换、防竞态覆盖）
+    // Ctrl+P 默认在当前标签打开（若已打开则跳到已有标签），复用统一保存保护
     await openNoteAction(fullPath)
   } finally {
     focusEditor()
@@ -84,51 +187,116 @@ export const dialogState = reactive({
   resolver: null as ((value: string | null) => void) | null
 })
 
-// 外部冲突暂停标记：冲突未解决前暂停自动保存，防止后台偷写覆盖外部修改或本地草稿
-let externalConflictPending = false
-let externalConflictOpen = false
-let externalUnsubscribe: (() => void) | null = null
-let treePullSeq = 0
-
-let autosaveTimer: ReturnType<typeof setTimeout> | null = null
+// ---------- 定时器与并发保护（全部按标签路径隔离，绝不用全局共享单计时器） ----------
+const tabAutosaveTimers = new Map<string, ReturnType<typeof setTimeout>>()
+const inflightSaves = new Map<string, Promise<boolean>>()
 let openRequestSeq = 0
+let treePullSeq = 0
+let externalUnsubscribe: (() => void) | null = null
+let conflictChain: Promise<void> = Promise.resolve()
 
 function errMsg(error: unknown): string {
-  // Electron IPC 抛错前缀通常是 "Error invoking remote method '...': Error: xxx"，截取干净提示
   const raw = error instanceof Error ? error.message : String(error)
   const idx = raw.lastIndexOf('Error: ')
   return idx >= 0 ? raw.slice(idx + 7) : raw
 }
 
-function clearAutosave(): void {
-  if (autosaveTimer) {
-    clearTimeout(autosaveTimer)
-    autosaveTimer = null
+function timerKey(fullPath: string): string {
+  return normalizePathKey(fullPath)
+}
+
+function clearTabAutosave(fullPath: string): void {
+  const key = timerKey(fullPath)
+  const timer = tabAutosaveTimers.get(key)
+  if (timer) {
+    clearTimeout(timer)
+    tabAutosaveTimers.delete(key)
   }
 }
 
-function scheduleAutosave(): void {
-  clearAutosave()
-  autosaveTimer = setTimeout(() => {
-    void saveActiveNote()
-  }, 1000)
+function clearAllTabAutosaves(): void {
+  for (const timer of tabAutosaveTimers.values()) clearTimeout(timer)
+  tabAutosaveTimers.clear()
 }
 
-watch(
-  () => workspace.draft,
-  () => {
-    if (externalConflictPending) return // 外部冲突未决期间保持暂停，不自动写盘
-    if (!workspace.activeFilePath || workspace.draft === workspace.savedContent) {
-      clearAutosave()
-      return
+function scheduleTabAutosave(tab: NoteTab, delayMs = 1000): void {
+  clearTabAutosave(tab.fullPath)
+  if (!workspace.tabs.includes(tab) || tab.conflictPaused || tab.draft === tab.savedContent) return
+  const pathSnapshot = tab.fullPath
+  const timer = setTimeout(() => {
+    tabAutosaveTimers.delete(timerKey(pathSnapshot))
+    void saveTab(tab, false)
+  }, delayMs)
+  tabAutosaveTimers.set(timerKey(tab.fullPath), timer)
+}
+
+/** 编辑器用户真实输入（含勾选任务框、智能回车等文档变更）时调用：写入所属标签草稿并排自动保存 */
+export function notifyTabEdited(tab: NoteTab): void {
+  if (!workspace.tabs.includes(tab)) return
+  scheduleTabAutosave(tab)
+}
+
+/** 保存指定标签（快照固定目标路径与内容）：返回是否已确保磁盘包含当前草稿 */
+async function saveTab(tab: NoteTab, force = false): Promise<boolean> {
+  clearTabAutosave(tab.fullPath)
+  const live = workspace.tabs.find((t) => t.id === tab.id)
+  if (!live) return false
+  if (!force && live.draft === live.savedContent && !live.saving) return true
+
+  const key = timerKey(live.fullPath)
+  const running = inflightSaves.get(key)
+  if (running) {
+    const prevOk = await running
+    const again = workspace.tabs.find((t) => t.id === live.id)
+    if (!again) return false
+    if (again.draft !== again.savedContent) return saveTab(again, false)
+    return prevOk
+  }
+
+  const targetPath = live.fullPath
+  const snapshot = live.draft
+  live.saving = true
+  if (getActiveTab()?.id === live.id) workspace.errorText = ''
+
+  const task = (async (): Promise<boolean> => {
+    try {
+      await window.api.saveNote(targetPath, snapshot)
+      // 只更新「同一路径仍然存活的那个标签」基准，绝不碰其他标签
+      const still = findTabByPath(targetPath)
+      if (still) {
+        still.savedContent = snapshot
+        if (still.draft !== snapshot && !still.conflictPaused) scheduleTabAutosave(still)
+      }
+      return true
+    } catch (e) {
+      const baseName = targetPath.split(/[\\/]/).pop() ?? ''
+      workspace.errorText = `保存失败（${baseName}）：${errMsg(e)}`
+      return false
+    } finally {
+      const still = findTabByPath(targetPath)
+      if (still) still.saving = false
     }
-    scheduleAutosave()
+  })()
+
+  inflightSaves.set(key, task)
+  try {
+    return await task
+  } finally {
+    if (inflightSaves.get(key) === task) inflightSaves.delete(key)
   }
-)
+}
+
+/** 保存当前激活标签（供 Ctrl+S 等调用）：清除该标签的外部冲突暂停标记并强制落盘当前草稿 */
+export async function saveActiveNote(): Promise<void> {
+  const t = getActiveTab()
+  if (!t) return
+  t.conflictPaused = false
+  await saveTab(t, true)
+}
 
 function findNodeByPath(nodes: VaultNode[], fullPath: string): VaultNode | null {
   for (const n of nodes) {
-    if (n.fullPath === fullPath) return n
+    if (isSamePath(n.fullPath, fullPath)) return n
     if (n.isDirectory && n.children) {
       const found = findNodeByPath(n.children, fullPath)
       if (found) return found
@@ -146,7 +314,6 @@ function applyVaultState(state: VaultState, resetExpansion = false): void {
     // 默认只展开第一层文件夹，避免大仓库全部铺开太长
     workspace.expandedPaths = state.nodes.filter((n) => n.isDirectory).map((n) => n.fullPath)
   } else {
-    // 保留仍然存在的展开目录
     const allDirPaths = new Set<string>()
     const collect = (list: VaultNode[]): void => {
       for (const n of list) {
@@ -163,7 +330,7 @@ function applyVaultState(state: VaultState, resetExpansion = false): void {
 
 function expandParentsOf(targetPath: string): void {
   const root = workspace.rootPath
-  if (!root || !targetPath.startsWith(root)) return
+  if (!root || !isSameOrInside(root, targetPath)) return
   const rel = targetPath.slice(root.length)
   const parts = rel.split(/[\\/]/).filter(Boolean)
   parts.pop() // 去掉文件名本身
@@ -176,11 +343,37 @@ function expandParentsOf(targetPath: string): void {
   workspace.expandedPaths = Array.from(next)
 }
 
+function recordRecentPath(fullPath: string): void {
+  const list = workspace.recentPaths.filter((p) => !isSamePath(p, fullPath))
+  list.unshift(fullPath)
+  workspace.recentPaths = list.slice(0, 8)
+}
+
+/** 内部唯一切换激活标签入口：同步维护 activeTabId、activeFilePath、左侧选中、最近记录与上次笔记持久化 */
+function setActiveTabInternal(tab: NoteTab | null): void {
+  workspace.activeTabId = tab ? tab.id : null
+  workspace.activeFilePath = tab ? tab.fullPath : null
+  if (tab) {
+    workspace.selectedItemPath = tab.fullPath
+    expandParentsOf(tab.fullPath)
+    recordRecentPath(tab.fullPath)
+    void window.api.rememberLastNote(tab.fullPath).catch(() => undefined)
+    // 后台标签若还有未保存草稿，确保它的自动保存定时器在跑
+    if (tab.draft !== tab.savedContent) scheduleTabAutosave(tab)
+  } else {
+    workspace.selectedItemPath = null
+    void window.api.rememberLastNote(null).catch(() => undefined)
+  }
+}
+
 export async function loadWorkspace(): Promise<void> {
   try {
     const state = await window.api.getCurrentVault()
     applyVaultState(state, true)
-    // 仅软件启动加载时恢复上次打开的笔记（手动切仓库走 chooseVaultAction 不触发此分支）
+    if (typeof state.sidebarWidth === 'number' && Number.isFinite(state.sidebarWidth)) {
+      workspace.sidebarWidth = Math.max(160, Math.min(600, Math.round(state.sidebarWidth)))
+    }
+    // 第一阶段重启恢复：只恢复最后激活的 1 篇笔记作为首个标签
     if (state.lastNotePath) {
       await openNoteAction(state.lastNotePath)
     }
@@ -190,100 +383,199 @@ export async function loadWorkspace(): Promise<void> {
 }
 
 export async function chooseVaultAction(): Promise<void> {
-  clearAutosave()
   workspace.errorText = ''
   try {
-    if (workspace.draft !== workspace.savedContent && workspace.activeFilePath) {
-      await saveActiveNote()
-    }
+    // 先让用户选目标仓库；取消选目录则完全不打断当前工作
     const res = await window.api.selectVault()
-    if (!res.canceled) {
-      clearActiveNoteState()
-      selectedReset()
-      applyVaultState(res.state, true)
+    if (res.canceled) return
+
+    // 用户确认切换后：保存所有打开标签的未保存草稿；有任何一个存不上则中止切仓库保护现场
+    const allTabs = [...workspace.tabs]
+    for (const t of allTabs) {
+      if (!workspace.tabs.includes(t)) continue
+      if (t.draft !== t.savedContent) await saveTab(t, true)
     }
+    const failed = workspace.tabs.find((t) => t.draft !== t.savedContent)
+    if (failed) {
+      workspace.errorText = '有打开的标签尚未保存成功，已取消切换仓库以保护草稿'
+      for (const t of workspace.tabs) scheduleTabAutosave(t)
+      return
+    }
+
+    clearAllTabAutosaves()
+    editorStateCache.clear()
+    workspace.tabs.splice(0, workspace.tabs.length)
+    setActiveTabInternal(null)
+    applyVaultState(res.state, true)
   } catch (e) {
     workspace.errorText = '打开仓库失败：' + errMsg(e)
   }
 }
 
-function selectedReset(): void {
-  workspace.selectedItemPath = null
-}
+/**
+ * 打开笔记（多标签统一入口）：
+ * - options.newTab = true（Ctrl+左键）：未开过则新开标签；已开过则跳到已有标签
+ * - 默认（普通左键）：在当前激活标签原地替换；若该文件已在其他标签打开则直接跳过去
+ */
+export async function openNoteAction(
+  fullPath: string,
+  options?: { newTab?: boolean }
+): Promise<void> {
+  const existingIdx = workspace.tabs.findIndex((t) => isSamePath(t.fullPath, fullPath))
+  const mode = decideOpenMode(existingIdx, Boolean(options?.newTab), Boolean(getActiveTab()))
+  workspace.errorText = ''
 
-function recordRecentPath(fullPath: string): void {
-  const list = workspace.recentPaths.filter((p) => p !== fullPath)
-  list.unshift(fullPath)
-  workspace.recentPaths = list.slice(0, 8)
-}
-
-function clearActiveNoteState(): void {
-  clearAutosave()
-  workspace.activeFilePath = null
-  workspace.draft = ''
-  workspace.savedContent = ''
-  // 清空当前笔记时异步清除持久化记忆（切仓库/删笔记均不残留旧路径）
-  void window.api.rememberLastNote(null).catch(() => undefined)
-}
-
-export async function openNoteAction(fullPath: string): Promise<void> {
-  if (fullPath === workspace.activeFilePath) return
-  clearAutosave()
-
-  // 切换前若有未保存内容先保存；保存失败则中止切换，防止丢失用户输入
-  if (workspace.activeFilePath && workspace.draft !== workspace.savedContent) {
-    await saveActiveNote()
-    if (workspace.draft !== workspace.savedContent) return
+  if (mode === 'activate-existing') {
+    const existing = workspace.tabs[existingIdx]
+    if (existing) activateTabAction(existing.fullPath)
+    return
   }
 
+  const currentToReplace = mode === 'replace-current' ? getActiveTab() : undefined
   const reqId = ++openRequestSeq
-  workspace.loadingNote = true
-  workspace.errorText = ''
+  workspace.openingCount++
+
   try {
+    // 普通点击要替换当前标签：若当前标签有未保存草稿先保存成功再替换，失败中止
+    if (
+      currentToReplace &&
+      (currentToReplace.draft !== currentToReplace.savedContent || currentToReplace.saving)
+    ) {
+      await saveTab(currentToReplace, true)
+      if (!workspace.tabs.includes(currentToReplace)) return // 保存途中被关闭了则不替换
+      if (currentToReplace.draft !== currentToReplace.savedContent) {
+        workspace.errorText = '当前笔记尚未保存成功，已取消切换'
+        scheduleTabAutosave(currentToReplace)
+        return
+      }
+    }
+
     const res = await window.api.readNote(fullPath)
-    if (reqId !== openRequestSeq) return // 过期响应丢弃，防慢响应覆盖快响应
-    workspace.activeFilePath = res.fullPath
-    workspace.selectedItemPath = res.fullPath
-    workspace.draft = res.content
-    workspace.savedContent = res.content
-    clearAutosave()
-    expandParentsOf(res.fullPath)
-    recordRecentPath(res.fullPath)
-    // 异步记忆上次打开的笔记（不阻塞界面打开；写入失败不影响正常编辑）
-    void window.api.rememberLastNote(res.fullPath).catch(() => undefined)
+    if (reqId !== openRequestSeq) return // 快速连点丢弃过期响应
+
+    // 读盘期间若该文件已经被另一入口打开了，去重激活已有标签，绝不重复开两个标签
+    const alreadyOpened = findTabByPath(res.fullPath)
+    if (alreadyOpened) {
+      activateTabAction(alreadyOpened.fullPath)
+      return
+    }
+
+    const freshTab = createNoteTab(res.fullPath, res.content)
+    if (mode === 'replace-current' && currentToReplace) {
+      const curIdx = findTabIndexById(currentToReplace.id)
+      if (curIdx >= 0) {
+        clearTabAutosave(currentToReplace.fullPath)
+        editorStateCache.delete(currentToReplace.id)
+        // 用全新 NoteTab 实例替换当前槽位：EditorPane 通过对象引用变化识别并重建干净状态
+        workspace.tabs.splice(curIdx, 1, freshTab)
+      } else {
+        workspace.tabs.push(freshTab)
+      }
+    } else {
+      workspace.tabs.push(freshTab)
+    }
+    setActiveTabInternal(freshTab)
   } catch (e) {
     if (reqId === openRequestSeq) workspace.errorText = '读取笔记失败：' + errMsg(e)
   } finally {
-    if (reqId === openRequestSeq) workspace.loadingNote = false
+    workspace.openingCount = Math.max(0, workspace.openingCount - 1)
   }
 }
 
-export async function saveActiveNote(): Promise<void> {
-  if (!workspace.activeFilePath) return
-  clearAutosave()
-  // 用户主动保存视为明确选择用当前草稿落盘，解除外部冲突暂停标记
-  externalConflictPending = false
-
-  // 发起瞬间固定「路径 + 内容快照」，不用异步过程中的可变值，防 A 内容写进 B
-  const targetPath = workspace.activeFilePath
-  const snapshot = workspace.draft
-
-  workspace.saving = true
-  workspace.errorText = ''
-  try {
-    await window.api.saveNote(targetPath, snapshot)
-    // 仅在用户当前仍打开同一文件时更新基准；若保存途中又敲了字，draft !== savedContent 仍为真
-    if (workspace.activeFilePath === targetPath && snapshot === workspace.draft) {
-      workspace.savedContent = snapshot
-    } else if (workspace.activeFilePath === targetPath) {
-      workspace.savedContent = snapshot
-      scheduleAutosave() // 保存过程中又产生了新输入，再排一次自动保存
-    }
-  } catch (e) {
-    workspace.errorText = '保存失败：' + errMsg(e)
-  } finally {
-    workspace.saving = false
+/** 激活指定已打开标签（点击标签栏标签） */
+export function activateTabAction(fullPath: string): void {
+  const tab = findTabByPath(fullPath)
+  if (!tab) return
+  const current = getActiveTab()
+  if (current?.id === tab.id) {
+    workspace.selectedItemPath = tab.fullPath
+    return
   }
+  setActiveTabInternal(tab)
+  workspace.errorText = ''
+}
+
+/** Ctrl+Tab / Ctrl+Shift+Tab 循环切换已打开标签 */
+export function cycleTabAction(direction: 1 | -1 = 1): void {
+  if (workspace.tabs.length <= 1) return
+  const cur = getActiveTab()
+  const curIdx = cur ? findTabIndexById(cur.id) : -1
+  const nextIdx = nextCycleIndex(curIdx, workspace.tabs.length, direction)
+  if (nextIdx >= 0) activateTabAction(workspace.tabs[nextIdx].fullPath)
+}
+
+/** 从状态数组与定时器中移除指定下标标签（不负责保存），返回被移除对象 */
+function spliceTabAtIndex(idx: number): NoteTab | undefined {
+  const removed = workspace.tabs[idx]
+  if (!removed) return undefined
+  clearTabAutosave(removed.fullPath)
+  editorStateCache.delete(removed.id)
+  workspace.tabs.splice(idx, 1)
+  return removed
+}
+
+/** 关闭单个标签：若有未保存修改先保存成功再关（保存失败保留标签不关） */
+export async function closeTabAction(targetPath: string | null | undefined): Promise<void> {
+  if (!targetPath) return
+  const idx = workspace.tabs.findIndex((t) => isSamePath(t.fullPath, targetPath))
+  if (idx < 0) return
+  const tab = workspace.tabs[idx]
+  const activeBefore = getActiveTab()
+  const wasActive = activeBefore?.id === tab.id
+  const lengthBefore = workspace.tabs.length
+
+  if (tab.draft !== tab.savedContent || tab.saving) {
+    await saveTab(tab, true)
+    const nowIdx = findTabIndexById(tab.id)
+    if (nowIdx < 0) return // 保存期间已被删除等移除
+    const live = workspace.tabs[nowIdx]
+    if (live.draft !== live.savedContent) {
+      workspace.errorText = '笔记尚未保存成功，已保留标签未关闭'
+      scheduleTabAutosave(live)
+      return
+    }
+  }
+
+  const idxNow = findTabIndexById(tab.id)
+  if (idxNow < 0) return
+  spliceTabAtIndex(idxNow)
+
+  if (wasActive) {
+    const nextIdx = nextActiveIndexAfterClose(lengthBefore, idxNow)
+    const nextTab = nextIdx >= 0 ? (workspace.tabs[nextIdx] ?? null) : null
+    setActiveTabInternal(nextTab)
+  } else if (isSamePath(workspace.selectedItemPath, tab.fullPath)) {
+    workspace.selectedItemPath = workspace.activeFilePath
+  }
+}
+
+/** 不保存直接移除一批标签（用于删除进回收站或外部删除，防写回复活） */
+function removeTabsWithoutSaving(predicate: (t: NoteTab) => boolean): number {
+  const oldTabs = [...workspace.tabs]
+  const prevActive = getActiveTab()
+  const removedPaths = oldTabs.filter(predicate).map((t) => t.fullPath)
+  if (removedPaths.length === 0) return 0
+  for (const t of oldTabs) {
+    if (predicate(t)) {
+      clearTabAutosave(t.fullPath)
+      editorStateCache.delete(t.id)
+    }
+  }
+  const remaining = oldTabs.filter((t) => !predicate(t))
+  workspace.tabs.splice(0, workspace.tabs.length, ...remaining)
+
+  if (prevActive && remaining.includes(prevActive)) {
+    workspace.activeFilePath = prevActive.fullPath
+  } else {
+    const oldPos = prevActive ? oldTabs.indexOf(prevActive) : 0
+    const nextTab =
+      remaining.length > 0 ? remaining[Math.min(Math.max(0, oldPos), remaining.length - 1)] : null
+    setActiveTabInternal(nextTab)
+  }
+  if (removedPaths.some((p) => isSamePath(workspace.selectedItemPath, p))) {
+    workspace.selectedItemPath = workspace.activeFilePath
+  }
+  return removedPaths.length
 }
 
 export function toggleExpandAction(fullPath: string): void {
@@ -298,7 +590,6 @@ function resolveCreateDir(): string | null {
   if (!workspace.selectedItemPath) return workspace.rootPath
   const selectedNode = findNodeByPath(workspace.nodes, workspace.selectedItemPath)
   if (selectedNode?.isDirectory) return selectedNode.fullPath
-  // 选中的是文件则建在该文件同级目录
   const m = workspace.selectedItemPath.match(/^(.*)[\\/][^\\/]+$/)
   return m ? m[1] : workspace.rootPath
 }
@@ -334,10 +625,9 @@ export function askConfirm(title: string, message: string): Promise<boolean> {
   })
 }
 
-/** 外部修改冲突专用三态询问：'use-external'（用外部）/ 'keep-mine'（用我的草稿覆盖）/ 'dismiss'（Esc暂不决定） */
-function askExternalConflict(): Promise<'use-external' | 'keep-mine' | 'dismiss'> {
+function askExternalConflict(fullPath: string): Promise<'use-external' | 'keep-mine' | 'dismiss'> {
   return new Promise((resolve) => {
-    const fileName = workspace.activeFilePath ? workspace.activeFilePath.split(/[\\/]/).pop() : ''
+    const fileName = fullPath.split(/[\\/]/).pop() ?? ''
     dialogState.mode = 'confirm'
     dialogState.title = '笔记在外部被修改'
     dialogState.message = `笔记「${fileName}」刚刚在外部程序（如 VS Code）中被修改，而这里也有未保存的更改。请选择保留哪一份：「使用外部版本」放弃这里未保存的草稿；「保留我的草稿」用这里的草稿覆盖磁盘外部内容。`
@@ -355,53 +645,63 @@ function askExternalConflict(): Promise<'use-external' | 'keep-mine' | 'dismiss'
   })
 }
 
-// ---------- 外部文件自动刷新与防覆盖（F-11） ----------
-async function reloadCurrentNoteFromDisk(fullPath: string): Promise<boolean> {
+// ---------- 外部文件自动刷新与防覆盖（F-11 多标签版：作用于任何已打开标签，含后台标签） ----------
+async function reloadTabFromDisk(fullPath: string): Promise<boolean> {
+  const before = findTabByPath(fullPath)
+  if (!before) return false
+  const draftBeforeRead = before.draft
   try {
     const res = await window.api.readNote(fullPath)
-    if (
-      workspace.activeFilePath &&
-      res.fullPath.toLowerCase() === workspace.activeFilePath.toLowerCase()
-    ) {
-      clearAutosave()
-      workspace.draft = res.content
-      workspace.savedContent = res.content
-      clearAutosave() // 赋值后再清一次，确保 watch 不会遗留任何待执行自动保存
-      return true
-    }
-    return false
+    const live = findTabByPath(fullPath)
+    if (!live) return false
+    // 读盘期间用户在该标签又敲了字：不覆盖用户新输入，交给冲突询问处理
+    if (live.draft !== draftBeforeRead) return false
+    clearTabAutosave(live.fullPath)
+    live.draft = res.content
+    live.savedContent = res.content
+    // 后台非激活标签的缓存 EditorState 置空，下次切到它时按最新 draft 重新建干净 state
+    if (getActiveTab()?.id !== live.id) editorStateCache.delete(live.id)
+    clearTabAutosave(live.fullPath)
+    return true
   } catch {
     return false
   }
 }
 
-async function promptExternalConflict(): Promise<void> {
-  if (externalConflictOpen) return
-  clearAutosave()
-  externalConflictOpen = true
+async function runExternalConflictForTab(fullPath: string): Promise<void> {
+  let live = findTabByPath(fullPath)
+  if (!live) return
+  clearTabAutosave(live.fullPath)
+  live.conflictPaused = true
+
   try {
-    const choice = await askExternalConflict()
-    if (!workspace.activeFilePath) {
-      externalConflictPending = false
-      return
-    }
+    const choice = await askExternalConflict(live.fullPath)
+    live = findTabByPath(fullPath)
+    if (!live) return // 弹窗期间标签已被关闭/删除
+
     if (choice === 'use-external') {
-      externalConflictPending = false
-      const ok = await reloadCurrentNoteFromDisk(workspace.activeFilePath)
-      if (ok) workspace.errorText = ''
+      live.conflictPaused = false
+      const ok = await reloadTabFromDisk(live.fullPath)
+      if (ok && getActiveTab()?.id === live.id) workspace.errorText = ''
     } else if (choice === 'keep-mine') {
-      externalConflictPending = false
-      await saveActiveNote()
+      live.conflictPaused = false
+      await saveTab(live, true)
     } else {
-      // dismiss（Esc/点遮罩）：保留草稿但不自动写盘，等用户手动 Ctrl+S 明确决定
-      externalConflictPending = true
-      clearAutosave()
-      workspace.errorText =
-        '外部修改冲突暂未处理：已保留你的草稿并暂停自动保存（可按 Ctrl+S 用草稿覆盖保存）'
+      live.conflictPaused = true
+      clearTabAutosave(live.fullPath)
+      workspace.errorText = `「${live.fullPath.split(/[\\/]/).pop()}」外部冲突暂未处理：已保留草稿并暂停该标签自动保存（切到该标签按 Ctrl+S 可覆盖保存）`
     }
   } finally {
-    externalConflictOpen = false
+    // 弹窗状态由 dialogState 自行维护，队列进入下一个冲突
   }
+}
+
+function enqueueExternalConflict(tab: NoteTab): void {
+  const targetPath = tab.fullPath
+  // 链式排队：多个标签同时发生冲突时逐个弹窗，绝不叠窗也绝不漏弹
+  conflictChain = conflictChain
+    .then(() => runExternalConflictForTab(targetPath))
+    .catch(() => undefined)
 }
 
 async function handleExternalVaultEvent(ev: ExternalVaultEvent): Promise<void> {
@@ -412,48 +712,38 @@ async function handleExternalVaultEvent(ev: ExternalVaultEvent): Promise<void> {
     try {
       const state = await window.api.getCurrentVault()
       if (seq === treePullSeq && state.rootPath) {
-        applyVaultState(state, false) // 保留用户当前的展开/收起状态
+        applyVaultState(state, false)
       }
     } catch {
-      // 目录暂时不可读时静默忽略，下次事件再重试
+      // 目录暂时不可读时静默忽略
     }
     return
   }
-
-  if (!workspace.activeFilePath) return
-  const isCurrentNote = ev.fullPath.toLowerCase() === workspace.activeFilePath.toLowerCase()
-  if (!isCurrentNote) return
 
   if (ev.type === 'note-removed') {
-    // 外部删除/移走了当前打开笔记：停自动保存、清编辑器（若冲突弹窗开着也关掉），防写回复活
-    clearAutosave()
-    externalConflictPending = false
-    if (externalConflictOpen) resolveDialog(null)
-    workspace.activeFilePath = null
-    workspace.draft = ''
-    workspace.savedContent = ''
-    workspace.selectedItemPath = null
-    workspace.errorText = '当前打开的笔记已在外部被删除或移动（已停止自动保存保护）'
-    return
-  }
-
-  // note-changed：若正在弹冲突窗，用户做选择时会读最新磁盘内容，无需叠弹窗
-  if (externalConflictOpen) return
-
-  const isDirty = workspace.draft !== workspace.savedContent
-  if (!externalConflictPending && !isDirty) {
-    // 草稿干净：静默同步磁盘最新正文（写回后 draft===savedContent 不触发自动保存）
-    const ok = await reloadCurrentNoteFromDisk(ev.fullPath)
-    if (ok) return
-    // 若读取途中文件又被删了，交给下一次 note-removed；若用户刚好敲了字导致没同步，则转入冲突询问
-    if (workspace.activeFilePath && workspace.draft !== workspace.savedContent) {
-      await promptExternalConflict()
+    const removed = removeTabsWithoutSaving(
+      (t) => isSamePath(t.fullPath, ev.fullPath) || isSameOrInside(ev.fullPath, t.fullPath)
+    )
+    if (removed > 0) {
+      showToast('外部文件变动：已关闭被外部删除或移走的笔记标签（已停止自动保存）')
     }
     return
   }
 
-  // 本地有未保存草稿（或已有待决冲突又发生外部变动）→ 弹冲突询问，绝不静默覆盖
-  await promptExternalConflict()
+  // note-changed：仅当该文件在已打开标签中时才需要同步编辑器内容（未打开的文件下次打开自然读最新）
+  const tab = findTabByPath(ev.fullPath)
+  if (!tab) return
+
+  if (!tab.conflictPaused && tab.draft === tab.savedContent && !tab.saving) {
+    const ok = await reloadTabFromDisk(ev.fullPath)
+    if (ok) return
+    const after = findTabByPath(ev.fullPath)
+    if (after && after.draft !== after.savedContent) enqueueExternalConflict(after)
+    return
+  }
+
+  // 本地有未保存草稿（或已有待决冲突又发生外部变动）→ 排队弹冲突询问，绝不静默覆盖
+  enqueueExternalConflict(tab)
 }
 
 export function initExternalFileSync(): void {
@@ -525,27 +815,12 @@ export async function createFolderAction(): Promise<void> {
   }
 }
 
-/**
- * 一键打开或新建「今日日记」（YYYY-MM-DD.md，默认建在仓库根目录）。
- * 已存在则直接打开绝不覆盖；未保存草稿先保存（失败则恢复自动保存并中止）。
- */
 export async function openTodayNoteAction(): Promise<void> {
   if (!workspace.rootPath) {
     workspace.errorText = '请先打开一个仓库再打开今日日记'
     return
   }
-  clearAutosave()
-  if (workspace.activeFilePath && workspace.draft !== workspace.savedContent) {
-    await saveActiveNote()
-    if (workspace.draft !== workspace.savedContent) {
-      workspace.errorText = '当前笔记尚未保存成功，已取消打开今日日记'
-      scheduleAutosave()
-      return
-    }
-  }
-
   const root = workspace.rootPath
-  // 每次点击实时取本地日期（不能用 UTC toISOString，防早上 0~8 点算成昨天）
   const fileName = dailyNoteFileName(new Date())
   const baseName = fileName.replace(/\.md$/i, '')
   workspace.errorText = ''
@@ -560,7 +835,6 @@ export async function openTodayNoteAction(): Promise<void> {
   } catch (error) {
     const msg = errMsg(error)
     if (msg.includes('已存在')) {
-      // 已存在（后端 wx 独占保证未覆盖）：用 '/' 拼接路径调 openNoteAction，后端 resolve 规范化后存盘与高亮均一致
       await openNoteAction(`${root}/${fileName}`)
     } else {
       workspace.errorText = '打开今日日记失败：' + msg
@@ -584,7 +858,7 @@ export async function pasteClipboardAction(targetItemPath: string | null): Promi
   workspace.errorText = ''
   try {
     const res = await window.api.pasteClipboardFiles(targetItemPath)
-    applyVaultState(res.state, false) // 保留当前展开折叠状态
+    applyVaultState(res.state, false)
     showToast(res.message)
   } catch (e) {
     const msg = errMsg(e)
@@ -602,56 +876,58 @@ export async function revealInExplorerAction(fullPath: string): Promise<void> {
   }
 }
 
-/** 判断 fullPath 是否等于 basePath 或位于 basePath 目录内部（用分隔符防误匹配兄弟目录前缀） */
-function isSameOrInside(basePath: string, fullPath: string | null): boolean {
-  if (!fullPath) return false
-  const b = basePath.toLowerCase().replace(/[\\/]+$/, '')
-  const f = fullPath.toLowerCase().replace(/[\\/]+$/, '')
-  return f === b || f.startsWith(b + '\\') || f.startsWith(b + '/')
-}
-
-function replacePathPrefix(oldPrefix: string, newPrefix: string, fullPath: string): string {
-  const normOld = oldPrefix.toLowerCase().replace(/[\\/]+$/, '')
-  const normFull = fullPath.toLowerCase()
-  if (normFull === normOld) return newPrefix
-  return newPrefix + fullPath.slice(oldPrefix.replace(/[\\/]+$/, '').length)
-}
-
 export async function renameSelectedAction(): Promise<void> {
   const target = workspace.selectedItemPath
-  if (!target || target === workspace.rootPath) return
+  if (!target || isSamePath(target, workspace.rootPath)) return
   const baseName = target.split(/[\\/]/).pop() ?? ''
   const name = await askInput('重命名', baseName, '输入新名称')
   if (name === null || name === baseName) return
 
   workspace.errorText = ''
   try {
-    const affectsActive = isSameOrInside(target, workspace.activeFilePath)
-    if (affectsActive) {
-      clearAutosave()
-      await saveActiveNote()
-      if (workspace.activeFilePath && workspace.draft !== workspace.savedContent) {
-        workspace.errorText = '当前笔记尚未保存成功，已取消重命名'
-        return
-      }
+    // 重命名会影响的所有已打开标签（含该文件夹下所有子笔记标签）：先保存各自未保存草稿
+    const affectedTabs = workspace.tabs.filter((t) => isSameOrInside(target, t.fullPath))
+    for (const t of affectedTabs) {
+      if (t.draft !== t.savedContent || t.saving) await saveTab(t, true)
     }
+    const dirtyOne = affectedTabs.find(
+      (t) => workspace.tabs.includes(t) && t.draft !== t.savedContent
+    )
+    if (dirtyOne) {
+      workspace.errorText = '相关标签笔记尚未保存成功，已取消重命名'
+      return
+    }
+
     const res = await window.api.renameEntry(target, name)
     const newPath = res.targetPath
     applyVaultState(res.state)
 
     if (newPath) {
-      if (workspace.activeFilePath && isSameOrInside(target, workspace.activeFilePath)) {
-        workspace.activeFilePath = replacePathPrefix(target, newPath, workspace.activeFilePath)
+      // 逐标签改 fullPath：NoteTab 对象引用与 id 不变，编辑器撤销栈、光标、草稿原样保留
+      for (const t of workspace.tabs) {
+        if (isSameOrInside(target, t.fullPath)) {
+          const oldFull = t.fullPath
+          clearTabAutosave(oldFull)
+          t.fullPath = replacePathPrefixSafe(target, newPath, t.fullPath)
+          if (t.draft !== t.savedContent) scheduleTabAutosave(t)
+        }
       }
+      const activeNow = getActiveTab()
+      workspace.activeFilePath = activeNow ? activeNow.fullPath : null
       if (workspace.selectedItemPath && isSameOrInside(target, workspace.selectedItemPath)) {
-        workspace.selectedItemPath = replacePathPrefix(target, newPath, workspace.selectedItemPath)
+        workspace.selectedItemPath = replacePathPrefixSafe(
+          target,
+          newPath,
+          workspace.selectedItemPath
+        )
       }
       workspace.recentPaths = workspace.recentPaths.map((p) =>
-        isSameOrInside(target, p) ? replacePathPrefix(target, newPath, p) : p
+        isSameOrInside(target, p) ? replacePathPrefixSafe(target, newPath, p) : p
       )
       workspace.expandedPaths = workspace.expandedPaths.map((p) =>
-        isSameOrInside(target, p) ? replacePathPrefix(target, newPath, p) : p
+        isSameOrInside(target, p) ? replacePathPrefixSafe(target, newPath, p) : p
       )
+      void window.api.rememberLastNote(activeNow ? activeNow.fullPath : null).catch(() => undefined)
     }
   } catch (e) {
     workspace.errorText = '重命名失败：' + errMsg(e)
@@ -660,7 +936,7 @@ export async function renameSelectedAction(): Promise<void> {
 
 export async function deleteSelectedAction(): Promise<void> {
   const target = workspace.selectedItemPath
-  if (!target || target === workspace.rootPath) return
+  if (!target || isSamePath(target, workspace.rootPath)) return
   const baseName = target.split(/[\\/]/).pop() ?? ''
   const ok = await askConfirm(
     '移入回收站',
@@ -668,25 +944,25 @@ export async function deleteSelectedAction(): Promise<void> {
   )
   if (!ok) return
 
-  const deletesActive = isSameOrInside(target, workspace.activeFilePath)
-
-  // 关键：删除前先停掉自动保存定时器，防删完自动保存把文件写回来
-  if (deletesActive) clearAutosave()
+  // 关键：先停掉所有受影响标签的自动保存定时器，防删完后写回复活
+  for (const t of workspace.tabs) {
+    if (isSameOrInside(target, t.fullPath)) clearTabAutosave(t.fullPath)
+  }
   workspace.errorText = ''
 
   try {
     const state = await window.api.deleteEntry(target)
-    if (deletesActive) clearActiveNoteState()
+    removeTabsWithoutSaving((t) => isSameOrInside(target, t.fullPath))
     workspace.recentPaths = workspace.recentPaths.filter((p) => !isSameOrInside(target, p))
     applyVaultState(state)
     if (workspace.selectedItemPath && isSameOrInside(target, workspace.selectedItemPath)) {
-      workspace.selectedItemPath = null
+      workspace.selectedItemPath = workspace.activeFilePath
     }
   } catch (e) {
     workspace.errorText = '删除失败：' + errMsg(e)
-    // 如果删除失败但用户笔记还在编辑器里，恢复自动保存保护
-    if (deletesActive && workspace.activeFilePath && workspace.draft !== workspace.savedContent) {
-      scheduleAutosave()
+    // 删除失败但标签还在：恢复自动保存定时器
+    for (const t of workspace.tabs) {
+      if (isSameOrInside(target, t.fullPath)) scheduleTabAutosave(t)
     }
   }
 }

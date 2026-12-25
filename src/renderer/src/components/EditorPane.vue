@@ -1,35 +1,74 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Compartment, EditorState, Transaction } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
-import { registerEditorFocusHandler, saveActiveNote, workspace } from '../workspace'
+import {
+  activateTabAction,
+  closeTabAction,
+  getActiveTab,
+  getCachedEditorState,
+  notifyTabEdited,
+  registerEditorFocusHandler,
+  saveActiveNote,
+  setCachedEditorState,
+  workspace
+} from '../workspace'
+import type { NoteTab } from '../workspace'
 import { createEditorExtensions } from '../editor/baseExtensions'
 import { inlineLivePreview } from '../editor/inlineLivePreview'
 import { blockLivePreview } from '../editor/blockLivePreview'
 import { extraLivePreview } from '../editor/extraLivePreview'
 
 const hostRef = ref<HTMLDivElement | null>(null)
+const tabsListRef = ref<HTMLDivElement | null>(null)
 const editableCompartment = new Compartment()
 const livePreviewCompartment = new Compartment()
 const livePreviewEnabled = ref<boolean>(true)
 let view: EditorView | null = null
+/** 程序性切换/外部同步写入编辑器时置 true，防止被当成用户敲字触发自动保存 */
+let isProgrammatic = false
 
-const isDirty = computed<boolean>(
-  () => Boolean(workspace.activeFilePath) && workspace.draft !== workspace.savedContent
+function tabDisplayName(tab: NoteTab): string {
+  return tab.fullPath.split(/[\\/]/).pop() ?? tab.fullPath
+}
+
+function isTabDirty(tab: NoteTab): boolean {
+  return tab.draft !== tab.savedContent
+}
+
+function isTabActive(tab: NoteTab): boolean {
+  return workspace.activeTabId === tab.id
+}
+
+// 切换/新增标签后让当前激活标签在横向标签栏中自动滚到可见位置
+watch(
+  () => [workspace.tabs.length, workspace.activeTabId],
+  async () => {
+    await nextTick()
+    const el = tabsListRef.value?.querySelector('.tab.active') as HTMLElement | null
+    el?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }
 )
 
-const activeFileName = computed<string>(() => {
-  if (!workspace.activeFilePath) return '未选择笔记'
-  return workspace.activeFilePath.split(/[\\/]/).pop() ?? workspace.activeFilePath
+// 布局 2（F-38 用户拍板）：副栏左侧显示真实路径面包屑「仓库名 › 相对目录 › 文件名」
+const vaultDisplayName = computed<string>(() => {
+  if (!workspace.rootPath) return '未打开仓库'
+  return workspace.rootPath.split(/[\\/]/).filter(Boolean).pop() ?? workspace.rootPath
 })
 
-const statusText = computed<string>(() => {
-  if (!workspace.activeFilePath) return '未打开笔记'
-  if (workspace.loadingNote) return '正在读取…'
-  if (workspace.saving) return '保存中…'
-  if (isDirty.value) return '未保存（1 秒后自动保存，或按 Ctrl+S）'
-  return '已保存'
+const breadcrumbItems = computed<string[]>(() => {
+  if (!workspace.rootPath) return ['未打开仓库']
+  if (!workspace.activeFilePath) return [vaultDisplayName.value, '未选择笔记']
+  const normRoot = workspace.rootPath.replace(/[\\/]+$/, '')
+  const normFile = workspace.activeFilePath
+  const rel =
+    normFile.toLowerCase().startsWith(normRoot.toLowerCase() + '\\') ||
+    normFile.toLowerCase().startsWith(normRoot.toLowerCase() + '/')
+      ? normFile.slice(normRoot.length + 1)
+      : normFile
+  const parts = rel.split(/[\\/]/).filter(Boolean)
+  return [vaultDisplayName.value, ...parts]
 })
 
 function buildLivePreviewExtensions(): Extension {
@@ -37,16 +76,18 @@ function buildLivePreviewExtensions(): Extension {
   return [inlineLivePreview(), blockLivePreview(), extraLivePreview()]
 }
 
-function createState(doc: string, editable: boolean): EditorState {
+function createState(tab: NoteTab | null): EditorState {
   return EditorState.create({
-    doc,
+    doc: tab ? tab.draft : '',
     extensions: [
-      editableCompartment.of(EditorView.editable.of(editable)),
+      editableCompartment.of(EditorView.editable.of(Boolean(tab))),
       livePreviewCompartment.of(livePreviewEnabled.value ? buildLivePreviewExtensions() : []),
       ...createEditorExtensions({
         onUserChange: (text) => {
-          // 用户在 CM6 内输入 → 单向写入共享 draft，由 workspace 现有 watch 负责自动保存与预览联动
-          workspace.draft = text
+          // 闭包直接绑定所属 NoteTab：无论从哪个标签状态写入，只会写它自己那份草稿，绝不串台
+          if (isProgrammatic || !tab) return
+          tab.draft = text
+          notifyTabEdited(tab)
         },
         onSave: () => {
           void saveActiveNote()
@@ -58,57 +99,109 @@ function createState(doc: string, editable: boolean): EditorState {
 
 onMounted(() => {
   if (!hostRef.value) return
+  const initialTab = getActiveTab() ?? null
   view = new EditorView({
-    state: createState(workspace.draft, Boolean(workspace.activeFilePath)),
+    state: createState(initialTab),
     parent: hostRef.value
   })
+  if (initialTab) setCachedEditorState(initialTab.id, view.state)
   registerEditorFocusHandler(() => {
     view?.focus()
   })
 })
 
 onBeforeUnmount(() => {
+  const active = getActiveTab()
+  if (view && active) setCachedEditorState(active.id, view.state)
   registerEditorFocusHandler(null)
   view?.destroy()
   view = null
 })
 
-watch([() => workspace.activeFilePath, () => workspace.draft], ([path], [oldPath]) => {
-  if (!view) return
-  const canEdit = Boolean(path)
-  if (view.state.facet(EditorView.editable) !== canEdit) {
-    view.dispatch({
-      effects: editableCompartment.reconfigure(EditorView.editable.of(canEdit))
-    })
-  }
+// 监听「当前激活的 NoteTab 对象引用」：重命名只改属性不改对象引用 → 完全不动编辑器；切标签/替换标签才切换
+watch(
+  () => getActiveTab(),
+  (newTab, oldTab) => {
+    if (!view) return
+    // 只有旧标签仍在列表中（只是切走）才把最新编辑器状态存回它的快照缓存
+    if (oldTab && oldTab !== newTab && workspace.tabs.includes(oldTab)) {
+      setCachedEditorState(oldTab.id, view.state)
+    }
 
-  // 文档内容一致：例如只是重命名改了路径，或刚才是用户在 CM6 里敲的字 → 不动光标和撤销栈
-  if (view.state.doc.toString() === workspace.draft) return
+    isProgrammatic = true
+    try {
+      if (!newTab) {
+        if (view.state.doc.length > 0 || view.state.facet(EditorView.editable)) {
+          view.setState(createState(null))
+        }
+        return
+      }
+      if (oldTab && oldTab.id === newTab.id) {
+        // 同一个标签（例如仅重命名改了路径），只刷新快照指针不动视图
+        setCachedEditorState(newTab.id, view.state)
+        return
+      }
 
-  if (path !== oldPath) {
-    // 真正切换/清空笔记：重建 EditorState 隔离撤销栈，防止 Ctrl+Z 把 A 内容撤销进 B 并自动保存
-    view.setState(createState(workspace.draft, canEdit))
-  } else {
-    // 同一笔记的外部内容同步（F-11）：替换文本但不进用户撤销栈（addToHistory: false），保留选区位置且不强制滚动
-    const sel = view.state.selection.main
-    const anchor = Math.min(sel.anchor, workspace.draft.length)
-    const head = Math.min(sel.head, workspace.draft.length)
-    view.dispatch({
-      changes: { from: 0, to: view.state.doc.length, insert: workspace.draft },
-      selection: { anchor, head },
-      annotations: Transaction.addToHistory.of(false)
-    })
+      const cached = getCachedEditorState(newTab.id)
+      if (cached) {
+        view.setState(cached)
+        // 缓存的 EditorState 内可能留着切走前的 Live Preview 开关状态，必须对齐当前全局开关
+        view.dispatch({
+          effects: livePreviewCompartment.reconfigure(
+            livePreviewEnabled.value ? buildLivePreviewExtensions() : []
+          )
+        })
+      } else {
+        view.setState(createState(newTab))
+      }
+      setCachedEditorState(newTab.id, view.state)
+    } finally {
+      isProgrammatic = false
+    }
   }
-})
+)
+
+// 当前激活标签的正文被外部同步/冲突选择替换时，同步到视图（不进撤销历史、不触发自动保存）
+watch(
+  () => getActiveTab()?.draft,
+  (newDraft) => {
+    if (!view || isProgrammatic || typeof newDraft !== 'string') return
+    const tab = getActiveTab()
+    if (!tab) return
+    if (view.state.doc.toString() === newDraft) return
+    isProgrammatic = true
+    try {
+      const sel = view.state.selection.main
+      view.dispatch({
+        changes: { from: 0, to: view.state.doc.length, insert: newDraft },
+        selection: {
+          anchor: Math.min(sel.anchor, newDraft.length),
+          head: Math.min(sel.head, newDraft.length)
+        },
+        annotations: Transaction.addToHistory.of(false)
+      })
+      setCachedEditorState(tab.id, view.state)
+    } finally {
+      isProgrammatic = false
+    }
+  }
+)
 
 function toggleLivePreview(): void {
   livePreviewEnabled.value = !livePreviewEnabled.value
   if (view) {
-    view.dispatch({
-      effects: livePreviewCompartment.reconfigure(
-        livePreviewEnabled.value ? buildLivePreviewExtensions() : []
-      )
-    })
+    isProgrammatic = true
+    try {
+      view.dispatch({
+        effects: livePreviewCompartment.reconfigure(
+          livePreviewEnabled.value ? buildLivePreviewExtensions() : []
+        )
+      })
+    } finally {
+      isProgrammatic = false
+    }
+    const active = getActiveTab()
+    if (active) setCachedEditorState(active.id, view.state)
     // 切换后焦点还给编辑器，可直接接着敲字（光标由 preserveSelectionOnExternalFocus 保持原位）
     view.focus()
   }
@@ -117,16 +210,70 @@ function toggleLivePreview(): void {
 
 <template>
   <section class="editor-pane">
-    <!-- 保留标签栏外观，只显示当前打开的真实笔记 -->
+    <!-- 多标签栏（F-46）：真实多标签渲染、点击切换、× 关闭；Ctrl+鼠标左键在左栏新标签打开 -->
     <div class="tabs-bar">
-      <div class="tab active">
-        <span>📄 {{ activeFileName }}</span>
-        <span v-if="isDirty" class="dirty-dot" title="有未保存更改">●</span>
+      <div ref="tabsListRef" class="tabs-list" role="tablist">
+        <div
+          v-for="tab in workspace.tabs"
+          :key="tab.id"
+          class="tab"
+          :class="{ active: isTabActive(tab) }"
+          :title="tab.fullPath"
+          role="tab"
+          :aria-selected="isTabActive(tab)"
+          @click="activateTabAction(tab.fullPath)"
+        >
+          <span class="tab-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none">
+              <path
+                d="M14 2.8H6.5c-.8 0-1.5.7-1.5 1.5v15.4c0 .8.7 1.5 1.5 1.5h11c.8 0 1.5-.7 1.5-1.5V8.3z"
+                fill="#60a5fa"
+                fill-opacity="0.12"
+                stroke="#60a5fa"
+                stroke-width="1.7"
+                stroke-linejoin="round"
+              />
+              <path
+                d="M14 2.8v5.5h5.5M8.2 12.8h7.6"
+                stroke="#60a5fa"
+                stroke-width="1.6"
+                stroke-linecap="round"
+              />
+            </svg>
+          </span>
+          <span class="tab-name">{{ tabDisplayName(tab) }}</span>
+          <span v-if="isTabDirty(tab)" class="dirty-dot" title="有未保存更改">●</span>
+          <button
+            class="tab-close"
+            type="button"
+            title="关闭标签（Ctrl+W）"
+            aria-label="关闭标签"
+            @click.stop="closeTabAction(tab.fullPath)"
+          >
+            ×
+          </button>
+        </div>
       </div>
     </div>
 
     <div class="pane-header">
-      <span>编辑区</span>
+      <div
+        class="breadcrumb"
+        :title="workspace.activeFilePath || workspace.rootPath || '未打开仓库'"
+      >
+        <template v-for="(part, index) in breadcrumbItems" :key="index">
+          <span v-if="index > 0" class="crumb-sep" aria-hidden="true">›</span>
+          <span
+            :class="
+              index === breadcrumbItems.length - 1 && workspace.activeFilePath
+                ? 'crumb-current'
+                : 'crumb-dir'
+            "
+          >
+            {{ part }}
+          </span>
+        </template>
+      </div>
       <button
         class="mode-btn"
         :class="{ active: livePreviewEnabled }"
@@ -148,11 +295,6 @@ function toggleLivePreview(): void {
         在左侧点击一篇 .md 笔记开始编辑…
       </div>
     </div>
-
-    <div class="pane-footer">
-      <span>{{ statusText }}</span>
-      <span>{{ workspace.draft.length }} 字</span>
-    </div>
   </section>
 </template>
 
@@ -170,20 +312,92 @@ function toggleLivePreview(): void {
   flex-shrink: 0;
   display: flex;
   align-items: stretch;
-  gap: 4px;
-  padding: 0 8px;
+  padding: 0 6px;
   background-color: #19191d;
   border-bottom: 1px solid #2c2c33;
+}
+
+.tabs-list {
+  display: flex;
+  align-items: stretch;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: #33313f transparent;
+}
+
+.tabs-list::-webkit-scrollbar {
+  height: 4px;
+}
+
+.tabs-list::-webkit-scrollbar-thumb {
+  background-color: #33313f;
+  border-radius: 4px;
 }
 
 .tab {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 14px;
+  gap: 6px;
+  flex-shrink: 0;
+  min-width: 120px;
+  max-width: 210px;
+  padding: 0 8px 0 11px;
   color: #9b9aa6;
   border-bottom: 2px solid transparent;
   font-size: 12px;
+  cursor: pointer;
+  user-select: none;
+  border-top-left-radius: 5px;
+  border-top-right-radius: 5px;
+}
+
+.tab:hover {
+  background-color: rgba(255, 255, 255, 0.04);
+}
+
+.tab.active {
+  color: #f0f0f5;
+  background-color: #24242b;
+  border-bottom-color: #8b7cf6;
+}
+
+.tab-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.tab-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tab-close {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: #8c8a99;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.tab-close:hover {
+  background-color: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
 }
 
 .tab.active {
@@ -198,11 +412,12 @@ function toggleLivePreview(): void {
 }
 
 .pane-header {
-  height: 34px;
+  height: 32px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   padding: 0 16px;
   font-size: 12px;
   color: #a3a2ae;
@@ -210,7 +425,36 @@ function toggleLivePreview(): void {
   border-bottom: 1px solid #2a2a31;
 }
 
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.crumb-sep {
+  color: #5f5d6e;
+  flex-shrink: 0;
+}
+
+.crumb-dir {
+  color: #8d8b9c;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.crumb-current {
+  color: #dcdae8;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .mode-btn {
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -278,15 +522,5 @@ function toggleLivePreview(): void {
   color: #6d6b78;
   font-size: 14px;
   pointer-events: none;
-}
-
-.pane-footer {
-  display: flex;
-  justify-content: space-between;
-  padding: 6px 16px;
-  font-size: 11px;
-  color: #8e8c9b;
-  background-color: #1b1b1f;
-  border-top: 1px solid #282830;
 }
 </style>

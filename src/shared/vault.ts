@@ -3,7 +3,8 @@
 export const VAULT_IPC = {
   select: 'vault:select',
   getCurrent: 'vault:getCurrent',
-  rememberNote: 'vault:rememberNote'
+  rememberNote: 'vault:rememberNote',
+  saveSidebarWidth: 'vault:saveSidebarWidth'
 } as const
 
 export const VAULT_WATCH_CHANNEL = 'vault:external-event'
@@ -41,6 +42,8 @@ export interface VaultState {
   nodes: VaultNode[]
   /** 上次打开的笔记路径（仅供启动恢复读取；已校验存在且在仓库内，否则为 null） */
   lastNotePath?: string | null
+  /** 已持久化的左侧栏宽度（合法像素值） */
+  sidebarWidth?: number
 }
 
 export interface VaultSelectResult {
@@ -76,6 +79,7 @@ export interface VaultApi {
   selectVault: () => Promise<VaultSelectResult>
   getCurrentVault: () => Promise<VaultState>
   rememberLastNote: (fullPath: string | null) => Promise<void>
+  saveSidebarWidth: (width: number) => Promise<number>
   onVaultExternalEvent: (callback: (event: ExternalVaultEvent) => void) => () => void
   readNote: (fullPath: string) => Promise<NoteContentResult>
   saveNote: (fullPath: string, content: string) => Promise<SaveNoteResult>

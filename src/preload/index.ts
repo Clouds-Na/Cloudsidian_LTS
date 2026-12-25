@@ -18,6 +18,8 @@ const api: VaultApi = {
   getCurrentVault: (): Promise<VaultState> => ipcRenderer.invoke(VAULT_IPC.getCurrent),
   rememberLastNote: (fullPath: string | null): Promise<void> =>
     ipcRenderer.invoke(VAULT_IPC.rememberNote, fullPath),
+  saveSidebarWidth: (width: number): Promise<number> =>
+    ipcRenderer.invoke(VAULT_IPC.saveSidebarWidth, width),
   onVaultExternalEvent: (callback: (event: ExternalVaultEvent) => void): (() => void) => {
     const listener = (_event: unknown, data: ExternalVaultEvent): void => {
       callback(data)

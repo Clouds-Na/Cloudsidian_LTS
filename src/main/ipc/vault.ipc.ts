@@ -3,7 +3,12 @@ import { BrowserWindow, dialog, ipcMain } from 'electron'
 import type { OpenDialogOptions } from 'electron'
 import { VAULT_IPC } from '../../shared/vault'
 import type { VaultSelectResult, VaultState } from '../../shared/vault'
-import { getCurrentVaultState, openVault, rememberLastNote } from '../services/vaultService'
+import {
+  getCurrentVaultState,
+  openVault,
+  rememberLastNote,
+  rememberSidebarWidth
+} from '../services/vaultService'
 import { startWatchService } from '../services/watchService'
 import { VAULT_WATCH_CHANNEL } from '../../shared/vault'
 import type { ExternalVaultEvent } from '../../shared/vault'
@@ -45,5 +50,12 @@ export function registerVaultIpc(userDataDir: string): void {
       throw new Error('fullPath 参数必须是字符串或 null')
     }
     await rememberLastNote(fullPath, userDataDir)
+  })
+
+  ipcMain.handle(VAULT_IPC.saveSidebarWidth, async (_event, width: unknown): Promise<number> => {
+    if (typeof width !== 'number') {
+      throw new Error('sidebarWidth 参数必须是数字')
+    }
+    return rememberSidebarWidth(width, userDataDir)
   })
 }

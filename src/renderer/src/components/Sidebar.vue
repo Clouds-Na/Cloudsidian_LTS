@@ -56,12 +56,14 @@ const canEditSelected = computed<boolean>(
   () => Boolean(workspace.selectedItemPath) && workspace.selectedItemPath !== workspace.rootPath
 )
 
-function handleRowClick(node: VaultNode): void {
+function handleRowClick(node: VaultNode, event?: MouseEvent): void {
   workspace.selectedItemPath = node.fullPath
   if (node.isDirectory) {
     toggleExpandAction(node.fullPath)
   } else {
-    void openNoteAction(node.fullPath)
+    // F-46：普通左键在当前标签打开；按住 Ctrl（或 Mac Cmd）+ 左键在新标签页多开
+    const newTab = Boolean(event?.ctrlKey || event?.metaKey)
+    void openNoteAction(node.fullPath, { newTab })
   }
 }
 
@@ -179,7 +181,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <aside class="sidebar">
+  <aside class="sidebar" :style="{ width: workspace.sidebarWidth + 'px' }">
     <div class="vault-bar">
       <span class="vault-name" :title="workspace.rootPath ?? ''">{{ vaultName }}</span>
       <button
@@ -315,16 +317,55 @@ onBeforeUnmount(() => {
           }"
           :style="{ paddingLeft: 10 + row.depth * 16 + 'px' }"
           :title="row.node.fullPath"
-          @click="handleRowClick(row.node)"
+          @click="handleRowClick(row.node, $event)"
           @contextmenu.stop="openContextMenu(row.node, $event)"
         >
-          <span v-if="row.node.isDirectory" class="arrow-icon">
-            {{ workspace.expandedPaths.includes(row.node.fullPath) ? '▾' : '▸' }}
+          <span class="arrow-icon" aria-hidden="true">
+            <template v-if="row.node.isDirectory">
+              {{ workspace.expandedPaths.includes(row.node.fullPath) ? '▾' : '▸' }}
+            </template>
           </span>
-          <span v-else class="arrow-icon">{{
-            row.node.fullPath === workspace.activeFilePath ? '●' : ''
-          }}</span>
-          {{ row.node.name }}
+          <svg
+            v-if="row.node.isDirectory"
+            class="tree-svg-icon tree-svg-folder"
+            viewBox="0 0 24 24"
+            width="15"
+            height="15"
+            aria-hidden="true"
+          >
+            <path
+              d="M3.2 6.6c0-.8.6-1.4 1.4-1.4h4.3l1.9 2.2h8.6c.8 0 1.4.6 1.4 1.4v9.6c0 .8-.6 1.4-1.4 1.4H4.6c-.8 0-1.4-.6-1.4-1.4V6.6z"
+              fill="none"
+              stroke="#c4a7ff"
+              stroke-width="1.7"
+              stroke-linejoin="round"
+            />
+          </svg>
+          <svg
+            v-else
+            class="tree-svg-icon tree-svg-note"
+            viewBox="0 0 24 24"
+            width="15"
+            height="15"
+            aria-hidden="true"
+          >
+            <path
+              d="M14 2.8H6.5c-.8 0-1.5.7-1.5 1.5v15.4c0 .8.7 1.5 1.5 1.5h11c.8 0 1.5-.7 1.5-1.5V8.3z"
+              :fill="row.node.fullPath === workspace.activeFilePath ? '#7dd3fc' : '#60a5fa'"
+              :fill-opacity="row.node.fullPath === workspace.activeFilePath ? 0.2 : 0.1"
+              :stroke="row.node.fullPath === workspace.activeFilePath ? '#7dd3fc' : '#60a5fa'"
+              stroke-width="1.6"
+              stroke-linejoin="round"
+            />
+            <path
+              d="M14 2.8v5.5h5.5M8.2 12.8h7.6M8.2 16.3h4.8"
+              fill="none"
+              :stroke="row.node.fullPath === workspace.activeFilePath ? '#7dd3fc' : '#60a5fa'"
+              stroke-width="1.6"
+              stroke-linecap="round"
+            />
+          </svg>
+          <span class="file-label">{{ row.node.name }}</span>
         </li>
       </template>
     </ul>
@@ -370,7 +411,6 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .sidebar {
-  width: 256px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
@@ -541,16 +581,32 @@ onBeforeUnmount(() => {
 }
 
 .file-item {
-  padding-top: 4px;
-  padding-bottom: 4px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding-top: 3px;
+  padding-bottom: 3px;
   padding-right: 10px;
   border-radius: 5px;
   color: #c6c6ce;
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
   cursor: pointer;
   user-select: none;
+}
+
+.tree-svg-icon {
+  flex-shrink: 0;
+  display: block;
+}
+
+.file-label {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .file-item:hover {
@@ -568,7 +624,9 @@ onBeforeUnmount(() => {
 
 .arrow-icon {
   display: inline-block;
-  width: 16px;
+  width: 12px;
+  flex-shrink: 0;
+  text-align: center;
   font-size: 10px;
   color: #9d8ff0;
 }

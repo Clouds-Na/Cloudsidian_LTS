@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>Cloudsidian 第一组视觉优化预览（F-38 / F-39 / F-44）</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 22px 28px 30px;
+    background: #f3f4f6;
+    font-family: "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+    color: #1f2937;
+  }
+  h1 { margin: 0 0 6px; font-size: 24px; }
+  .lead { margin: 0 0 16px; color: #6b7280; font-size: 14px; line-height: 1.6; }
+  .control-panel {
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-left: 5px solid #7c3aed;
+    border-radius: 12px;
+    padding: 14px 18px;
+    margin-bottom: 20px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.04);
+  }
+  .ctrl-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 8px 0; }
+  .ctrl-label { font-size: 13px; font-weight: 700; color: #374151; width: 128px; flex-shrink: 0; }
+  .ctrl-btn {
+    border: 1px solid #d1d5db; background: #f9fafb; color: #374151;
+    padding: 6px 13px; border-radius: 7px; font-size: 13px; cursor: pointer;
+  }
+  .ctrl-btn:hover { border-color: #8b5cf6; }
+  .ctrl-btn.active { background: #ede9fe; border-color: #7c3aed; color: #5b21b6; font-weight: 700; }
+  .ctrl-state { margin-top: 8px; font-size: 13px; color: #4c1d95; background: #f5f3ff; padding: 7px 11px; border-radius: 6px; display: inline-block; }
+  .tip { font-size: 12px; color: #6b7280; margin-left: auto; }
+
+  /* ===== 模拟软件窗口 ===== */
+  .app-window {
+    width: 100%;
+    height: 700px;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid #111;
+    box-shadow: 0 12px 36px rgba(0,0,0,0.22);
+    display: flex;
+    flex-direction: column;
+    background: #1e1e22;
+    user-select: none;
+  }
+  .title-strip {
+    height: 28px; background: #141417; color: #8e8d99; font-size: 12px;
+    display: flex; align-items: center; padding: 0 12px; gap: 8px; flex-shrink: 0;
+  }
+  .title-strip svg { width: 15px; height: 15px; }
+  .app-body { flex: 1; min-height: 0; display: flex; position: relative; }
+
+  /* 左侧栏（宽度由 JS 拖动控制） */
+  .sidebar {
+    width: 256px; min-width: 180px; max-width: 560px; flex-shrink: 0;
+    background: #19191d; border-right: 1px solid #2c2c33;
+    display: flex; flex-direction: column; position: relative; overflow: hidden;
+  }
+  .resizer {
+    width: 6px; flex-shrink: 0; cursor: col-resize; position: relative; z-index: 20;
+    background: transparent; transition: background-color 0.15s; margin-left: -3px; margin-right: -3px;
+  }
+  .resizer:hover, .resizer.dragging { background: rgba(139, 124, 246, 0.45); }
+
+  .vault-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px; border-bottom: 1px solid #28282e; }
+  .vault-name { font-size: 14px; font-weight: 700; color: #e5e4ee; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .switch-btn { font-size: 11px; color: #d8d2fa; background: #2b263d; border: 1px solid #544894; border-radius: 5px; padding: 4px 9px; white-space: nowrap; flex-shrink: 0; }
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 12px 6px; }
+  .icon-btn {
+    width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center;
+    background: transparent; border: 1px solid transparent; border-radius: 7px; padding: 0;
+  }
+  .icon-btn svg { width: 16px; height: 16px; }
+  .today-btn { font-size: 11px; color: #c2c1cc; background: #24242b; border: 1px solid #30303a; border-radius: 4px; padding: 5px 9px; }
+
+  .file-list { flex: 1; overflow-y: auto; list-style: none; margin: 0; padding: 6px 6px; }
+  .file-item {
+    display: flex; align-items: center; gap: 6px;
+    height: 26px; padding-right: 8px; border-radius: 5px;
+    font-size: 13px; color: #c6c6ce; cursor: pointer;
+  }
+  .file-item:hover { background-color: rgba(255,255,255,0.045); }
+  .file-item.selected { background-color: rgba(139, 124, 246, 0.13); color: #ece9fb; }
+  .file-item.active { background-color: rgba(139, 124, 246, 0.2); color: #ffffff; }
+  .file-item .chev {
+    width: 12px; height: 12px; flex-shrink: 0; color: #9d8ff0;
+    display: inline-flex; align-items: center; justify-content: center; font-size: 10px;
+  }
+  .file-item .tree-icon { width: 15px; height: 15px; flex-shrink: 0; display: inline-flex; align-items: center; }
+  .file-item .file-label { min-width: 0; flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .active-pin { width: 5px; height: 5px; border-radius: 50%; background: #a88bfa; flex-shrink: 0; }
+
+  /* 右侧编辑区 */
+  .editor-pane { flex: 1; min-width: 0; display: flex; flex-direction: column; background: #1e1e22; }
+  .tabs-bar {
+    height: 38px; flex-shrink: 0; display: flex; align-items: center;
+    padding: 0 8px; background: #19191d; border-bottom: 1px solid #2c2c33; gap: 8px;
+  }
+  .tabs-left { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; height: 100%; }
+  .tab {
+    display: inline-flex; align-items: center; gap: 7px; height: 100%;
+    padding: 0 13px; max-width: 320px; min-width: 0;
+    color: #f0f0f5; background: #24242b; border-bottom: 2px solid #8b7cf6; font-size: 12px;
+    border-top-left-radius: 5px; border-top-right-radius: 5px;
+  }
+  .tab .tab-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .tab .tab-icon { width: 14px; height: 14px; flex-shrink: 0; display: inline-flex; }
+  .dirty-dot { font-size: 10px; color: #a88bfa; flex-shrink: 0; }
+  .tabs-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+  .pane-header {
+    height: 32px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 16px; font-size: 12px; color: #a3a2ae; background: #212126; border-bottom: 1px solid #2a2a31;
+  }
+  .breadcrumb { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .breadcrumb .sep { color: #5f5d6e; }
+  .breadcrumb .crumb-dir { color: #8d8b9c; }
+  .breadcrumb .crumb-cur { color: #d9d7e8; font-weight: 600; }
+  .meta-badge { font-size: 11px; padding: 1px 8px; border-radius: 999px; background: #292834; color: #b7b3c9; margin-left: 6px; flex-shrink: 0; }
+  .meta-badge.dirty { background: rgba(167,139,250,0.15); color: #cbbcff; }
+
+  .mode-btn {
+    display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px;
+    font-size: 11px; color: #d8d2fa; border: 1px solid #544894; background: #2a263d;
+    border-radius: 12px; cursor: pointer; flex-shrink: 0;
+  }
+  .mode-dot { width: 6px; height: 6px; border-radius: 50%; background: #a88bfa; }
+
+  .editor-body { flex: 1; min-height: 0; overflow: auto; padding: 16px 24px 24px; font-size: 14px; color: #d6d5e0; line-height: 1.8; }
+  .lp-h1 { font-size: 25px; font-weight: 700; color: #f4f4fa; margin: 2px 0 8px; line-height: 1.35; }
+  .lp-h2 { font-size: 20px; font-weight: 700; color: #f4f4fa; margin: 14px 0 6px; line-height: 1.35; }
+  .lp-quote { border-left: 3px solid #8b7cf6; background: #262430; color: #d2d0de; padding: 3px 12px; margin: 10px 0; border-radius: 0 4px 4px 0; }
+  .lp-list { padding-left: 22px; margin: 6px 0; list-style: none; }
+  .lp-list li { position: relative; padding-left: 14px; }
+  .lp-list li::before { content: "•"; color: #a88bfa; position: absolute; left: -2px; font-weight: bold; }
+  .task-row { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
+  .lp-checkbox { width: 14px; height: 14px; border: 1.5px solid #8b7cf6; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; color: #fff; flex-shrink: 0; }
+  .lp-checkbox.checked { background: #7c5ce7; }
+  .lp-code { background: #25252d; border-radius: 6px; padding: 8px 14px; font-family: Consolas, monospace; font-size: 13px; margin: 8px 0; color: #c8d3f5; }
+  .code-badge { font-size: 10px; color: #8d8a9f; letter-spacing: 0.5px; text-transform: uppercase; display: block; margin-bottom: 3px; }
+  .lp-strong { font-weight: 700; color: #f4f4fa; }
+  .gutter-sim { float: left; width: 34px; margin-left: -58px; text-align: right; color: #565463; font-family: Consolas, monospace; font-size: 12px; }
+
+  /* 底部全局合并状态栏 */
+  .status-bar {
+    height: 27px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 12px; font-size: 11px; color: #9c9aa8; background: #18181c; border-top: 1px solid #2c2c33; gap: 12px;
+  }
+  .status-left, .status-right { display: flex; align-items: center; gap: 14px; min-width: 0; }
+  .status-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .status-vault { color: #c8c4dc; font-weight: 600; }
+  .status-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+  .status-dot.saved { background: #4ade80; }
+  .status-dot.dirty { background: #c084fc; }
+  .status-text-saved { color: #8fd6a4; }
+  .status-text-dirty { color: #d8b4fe; }
+  .status-ver { color: #666473; }
+</style>
+</head>
+<body>
+  <h1>第一组视觉优化设计预览（F-38 顶栏状态栏 · F-39 文件树图标 · F-44 侧栏宽度拖拽）</h1>
+  <p class="lead">这一页只是设计草稿，软件代码还没动。请自由搭配顶栏布局和文件树图标风格，并<strong>亲手拖动模拟窗口左栏的右边缘</strong>试试宽度调节手感（双击分界线复位 256px）。挑好搭配后把编号告诉我即可。</p>
+
+  <div class="control-panel">
+    <div class="ctrl-row">
+      <span class="ctrl-label">F-38 顶栏布局</span>
+      <button class="ctrl-btn active" data-layout="1" onclick="setLayout(1)">布局 1：极简顶栏（删掉「编辑区」横栏）</button>
+      <button class="ctrl-btn" data-layout="2" onclick="setLayout(2)">布局 2：路径面包屑副栏</button>
+      <button class="ctrl-btn" data-layout="3" onclick="setLayout(3)">布局 3：笔记名 + 状态徽标副栏</button>
+    </div>
+    <div class="ctrl-row">
+      <span class="ctrl-label">F-39 文件树图标</span>
+      <button class="ctrl-btn active" data-style="A" onclick="setIconStyle('A')">风格 A：灰紫克制单色（带小三角）</button>
+      <button class="ctrl-btn" data-style="B" onclick="setIconStyle('B')">风格 B：柔和彩色点缀（带小三角）</button>
+      <button class="ctrl-btn" data-style="C" onclick="setIconStyle('C')">风格 C：纯文件夹开合（不带小三角）</button>
+    </div>
+    <div class="ctrl-row">
+      <span class="ctrl-label">状态演示</span>
+      <button class="ctrl-btn active" onclick="setDirty(false, this)">已保存干净状态</button>
+      <button class="ctrl-btn" onclick="setDirty(true, this)">有未保存修改（紫点 ●）状态</button>
+      <span class="tip">← 模拟正在打字还没落盘的瞬间效果</span>
+    </div>
+    <div class="ctrl-row" style="margin-bottom:0">
+      <span class="ctrl-label">当前选定搭配</span>
+      <span class="ctrl-state" id="currentCombo">顶栏 布局 1 ＋ 文件树 风格 A</span>
+      <span class="tip">回我「布局 X + 风格 X」就能定稿；想微调颜色或字段也直接说</span>
+    </div>
+  </div>
+
+  <!-- 图标模板定义 -->
+  <svg width="0" height="0" style="position:absolute">
+    <defs>
+      <symbol id="ic-doc-outline" viewBox="0 0 24 24"><path d="M14 2.5H6.5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 2.5V8h5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+      <symbol id="ic-folder-closed" viewBox="0 0 24 24"><path d="M3.2 6.6c0-.8.6-1.4 1.4-1.4h4.3l1.9 2.2h8.6c.8 0 1.4.6 1.4 1.4v9.6c0 .8-.6 1.4-1.4 1.4H4.6c-.8 0-1.4-.6-1.4-1.4V6.6z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+      <symbol id="ic-folder-open" viewBox="0 0 24 24"><path d="M3.2 17.8V6.6c0-.8.6-1.4 1.4-1.4h4.2l2 2.2h8.6c.8 0 1.4.6 1.4 1.4v1.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.2 17.6l2.2-6.4c.2-.5.7-.8 1.2-.8h14.2c.7 0 1.2.6 1.1 1.3l-1.4 6.2c-.2.6-.7 1-1.3 1H4.5c-.8 0-1.4-.6-1.3-1.3z" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+      <symbol id="ic-md-note" viewBox="0 0 24 24"><path d="M14 2.8H6.5c-.8 0-1.5.7-1.5 1.5v15.4c0 .8.7 1.5 1.5 1.5h11c.8 0 1.5-.7 1.5-1.5V8.3z" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M14 2.8v5.5h5.5M8.2 12.8h7.6M8.2 16.3h4.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    </defs>
+  </svg>
+
+  <div class="app-window">
+    <div class="title-strip">
+      <svg viewBox="0 0 24 24" fill="none"><circle cx="10" cy="10" r="7" fill="#8b5cf6"/><circle cx="15" cy="9" r="5" fill="#a78bfa"/></svg>
+      <span>Cloudsidian</span>
+    </div>
+    <div class="app-body" id="appBody">
+      <!-- 左侧栏 -->
+      <aside class="sidebar" id="sidebar">
+        <div class="vault-bar">
+          <span class="vault-name">dev-test-vault</span>
+          <span class="switch-btn">切换仓库</span>
+        </div>
+        <div class="toolbar">
+          <span class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="#d4d4d8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2.5H6.5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V8z"/><path d="M14 2.5V8h5.5"/><path d="M12 11.8v5.4M9.3 14.5h5.4" stroke="#a78bfa" stroke-width="2.3"/></svg></span>
+          <span class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="#d4d4d8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 18.5a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2h5l2 2.8h8a2 2 0 0 1 2 2z"/><path d="M12 11.2v5.6M9.2 14h5.6" stroke="#38bdf8" stroke-width="2.3"/></svg></span>
+          <span class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="#d4d4d8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5h8.5"/><path d="M16.6 3.4a2.12 2.12 0 0 1 3 3L7.5 18.5 3.5 19.5l1-4z" stroke="#fbbf24"/></svg></span>
+          <span class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="#d4d4d8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6.5h17"/><path d="M8.5 6.5V4.8a1.5 1.5 0 0 1 1.5-1.5h4a1.5 1.5 0 0 1 1.5 1.5v1.7"/><path d="M18.8 6.5l-.9 12.7a2 2 0 0 1-2 1.8H8.1a2 2 0 0 1-2-1.8L5.2 6.5"/><path d="M10 10.8v5.7M14 10.8v5.7" stroke="#f87171" stroke-width="2.2"/></svg></span>
+          <span class="today-btn">今日</span>
+        </div>
+        <ul class="file-list" id="fileList"></ul>
+      </aside>
+      <div class="resizer" id="resizer" title="左右拖动调整侧栏宽度；双击复位默认宽度"></div>
+
+      <!-- 右侧编辑区 -->
+      <section class="editor-pane">
+        <!-- 标签栏（右侧按钮是否放这里取决于布局方案） -->
+        <div class="tabs-bar">
+          <div class="tabs-left">
+            <div class="tab">
+              <span class="tab-icon" id="tabIconSlot"></span>
+              <span class="tab-name">子目录笔记.md</span>
+              <span class="dirty-dot" id="tabDirtyDot" style="display:none" title="有未保存更改">●</span>
+            </div>
+          </div>
+          <div class="tabs-actions" id="tabsActionsSlot"></div>
+        </div>
+
+        <!-- 副信息栏（布局 2 / 3 显示，布局 1 隐藏） -->
+        <div class="pane-header" id="paneHeader">
+          <div id="subHeaderLeft" style="min-width:0;overflow:hidden;display:flex;align-items:center"></div>
+          <div id="subHeaderRight"></div>
+        </div>
+
+        <!-- 模拟 Live Preview 正文 -->
+        <div class="editor-body">
+          <div style="position:relative;padding-left:0">
+            <div class="lp-h1"><span class="gutter-sim">1</span>子目录笔记</div>
+            <div style="margin:4px 0"><span class="gutter-sim">2</span>位于子文件夹内的一篇 Markdown 笔记，用来演示顶栏路径与文件树图标效果。</div>
+            <div style="margin:4px 0"><span class="gutter-sim">3</span>这里有一段 <span class="lp-strong">加粗的重点内容</span> 和普通文字混在一起。</div>
+            <div class="lp-quote"><span class="gutter-sim">5</span>引用块离开光标后左边是一条紫色竖线，文字保持干净可读。</div>
+            <ul class="lp-list">
+              <li><span class="gutter-sim">7</span>无序列表自动渲染成紫色圆点</li>
+              <li><span class="gutter-sim">8</span>第二项列表内容</li>
+            </ul>
+            <div class="task-row"><span class="lp-checkbox checked">✓</span><span>已经完成的任务事项</span></div>
+            <div class="task-row"><span class="lp-checkbox"></span><span>还没打勾的新任务事项</span></div>
+            <div class="lp-code"><span class="code-badge">js</span>function hello() { return "Cloudsidian"; }</div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 合并后的底部全局单条状态栏 -->
+    <footer class="status-bar">
+      <div class="status-left">
+        <span class="status-item status-vault" id="statusVault"></span>
+        <span class="status-item" id="statusVaultDir" style="color:#6f6d7c"></span>
+      </div>
+      <div class="status-right">
+        <span class="status-item" id="statusSaveItem"></span>
+        <span class="status-item" id="statusChars">126 字</span>
+        <span class="status-item status-ver">Cloudsidian v2.1.0</span>
+      </div>
+    </footer>
+  </div>
+
+<script>
+  const modeBtnHtml = '<button class="mode-btn" type="button"><span class="mode-dot"></span>实时预览</button>'
+  let currentLayout = 1
+  let currentIconStyle = 'A'
+  let isDirty = false
+
+  const treeData = [
+    { type: 'folder', name: 'adadawd', depth: 0, open: true },
+    { type: 'file', name: 'awwd.md', depth: 1 },
+    { type: 'folder', name: '子目录', depth: 0, open: true },
+    { type: 'file', name: '子目录笔记.md', depth: 1, active: true },
+    { type: 'file', name: '这是一篇文件名特别长用来演示侧栏拉宽效果的长标题笔记.md', depth: 1 },
+    { type: 'file', name: '第二篇笔记.md', depth: 0 },
+    { type: 'folder', name: '空文件夹', depth: 0, open: false },
+    { type: 'file', name: 'S4.md', depth: 0 },
+    { type: 'file', name: '防漏功能体验.md', depth: 0 },
+    { type: 'file', name: '欢迎.md', depth: 0 }
+  ]
+
+  function folderSvg(open) {
+    const sym = open ? '#ic-folder-open' : '#ic-folder-closed'
+    return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><use href="${sym}"/></svg>`
+  }
+  function noteSvg() {
+    return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><use href="#ic-md-note"/></svg>`
+  }
+
+  function renderTree() {
+    const list = document.getElementById('fileList')
+    list.innerHTML = treeData.map((item) => {
+      const pad = 8 + item.depth * 16
+      let chev = ''
+      let icon = ''
+      let iconWrapStyle = ''
+      if (item.type === 'folder') {
+        if (currentIconStyle !== 'C') {
+          chev = `<span class="chev">${item.open ? '▾' : '▸'}</span>`
+        }
+        if (currentIconStyle === 'A') iconWrapStyle = 'color:#9d8ff0'
+        else if (currentIconStyle === 'B') iconWrapStyle = 'color:#c4a7ff'
+        else iconWrapStyle = item.open ? 'color:#b79cff' : 'color:#9b8bd0'
+        icon = `<span class="tree-icon" style="${iconWrapStyle}">${folderSvg(currentIconStyle === 'C' ? item.open : false)}</span>`
+      } else {
+        if (currentIconStyle !== 'C') chev = '<span class="chev" style="opacity:0">·</span>'
+        if (currentIconStyle === 'A') iconWrapStyle = 'color:#8d8c9c'
+        else if (currentIconStyle === 'B') iconWrapStyle = item.active ? 'color:#7dd3fc' : 'color:#60a5fa'
+        else iconWrapStyle = 'color:#9aa4b8'
+        icon = `<span class="tree-icon" style="${iconWrapStyle}">${noteSvg()}</span>`
+      }
+      const cls = item.active ? 'file-item active' : (item.selected ? 'file-item selected' : 'file-item')
+      return `<li class="${cls}" style="padding-left:${pad}px" title="${item.name}">
+        ${chev}${icon}
+        <span class="file-label">${item.name}</span>
+      </li>`
+    }).join('')
+
+    // 标签页小图标同步跟随笔记图标色系
+    const tabColor = currentIconStyle === 'A' ? '#9d8ff0' : (currentIconStyle === 'B' ? '#60a5fa' : '#9aa4b8')
+    document.getElementById('tabIconSlot').innerHTML = `<span style="color:${tabColor};display:inline-flex">${noteSvg()}</span>`
+  }
+
+  function renderTopAndStatus() {
+    const header = document.getElementById('paneHeader')
+    const tabsActions = document.getElementById('tabsActionsSlot')
+    const subLeft = document.getElementById('subHeaderLeft')
+    const subRight = document.getElementById('subHeaderRight')
+
+    if (currentLayout === 1) {
+      // 布局 1：省掉中间「编辑区」横栏，模式切换按钮挪到标签栏最右侧
+      header.style.display = 'none'
+      tabsActions.innerHTML = modeBtnHtml
+    } else if (currentLayout === 2) {
+      // 布局 2：副栏显示路径面包屑
+      header.style.display = 'flex'
+      tabsActions.innerHTML = ''
+      subLeft.innerHTML = `<div class="breadcrumb">
+        <span class="crumb-dir">dev-test-vault</span><span class="sep">›</span><span class="crumb-dir">子目录</span><span class="sep">›</span><span class="crumb-cur">子目录笔记.md</span>
+      </div>`
+      subRight.innerHTML = modeBtnHtml
+    } else {
+      // 布局 3：副栏显示当前笔记名 + 状态徽标
+      header.style.display = 'flex'
+      tabsActions.innerHTML = ''
+      subLeft.innerHTML = `<span style="color:#e4e3ee;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">子目录笔记.md</span>
+        <span class="meta-badge ${isDirty ? 'dirty' : ''}">${isDirty ? '编辑中 · 待保存' : '实时预览已就绪'}</span>`
+      subRight.innerHTML = modeBtnHtml
+    }
+
+    // 底部合并单状态栏
+    document.getElementById('statusVault').innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" style="color:#a78bfa"><use href="#ic-folder-closed"/></svg> 仓库：dev-test-vault`
+    document.getElementById('statusVaultDir').textContent = '（D:\\Thrid_D\\dev-test-vault）'
+    const saveItem = document.getElementById('statusSaveItem')
+    if (isDirty) {
+      saveItem.innerHTML = `<span class="status-dot dirty"></span><span class="status-text-dirty">未保存 · 1 秒后自动保存（或 Ctrl+S）</span>`
+      document.getElementById('statusChars').textContent = '132 字'
+    } else {
+      saveItem.innerHTML = `<span class="status-dot saved"></span><span class="status-text-saved">已保存</span>`
+      document.getElementById('statusChars').textContent = '126 字'
+    }
+    document.getElementById('tabDirtyDot').style.display = isDirty ? 'inline-block' : 'none'
+
+    document.getElementById('currentCombo').textContent = `顶栏 布局 ${currentLayout} ＋ 文件树 风格 ${currentIconStyle}`
+  }
+
+  function setLayout(n) {
+    currentLayout = n
+    document.querySelectorAll('[data-layout]').forEach(b => b.classList.toggle('active', Number(b.dataset.layout) === n))
+    renderTopAndStatus()
+  }
+  function setIconStyle(s) {
+    currentIconStyle = s
+    document.querySelectorAll('[data-style]').forEach(b => b.classList.toggle('active', b.dataset.style === s))
+    renderTree()
+    renderTopAndStatus()
+  }
+  function setDirty(val, btn) {
+    isDirty = val
+    btn.parentElement.querySelectorAll('.ctrl-btn').forEach(b => b.classList.remove('active'))
+    btn.classList.add('active')
+    renderTopAndStatus()
+  }
+
+  // 侧栏拖拽交互（Pointer Events + setPointerCapture）
+  const resizer = document.getElementById('resizer')
+  const sidebar = document.getElementById('sidebar')
+  const appBody = document.getElementById('appBody')
+  let dragging = false
+
+  resizer.addEventListener('pointerdown', (e) => {
+    dragging = true
+    resizer.classList.add('dragging')
+    resizer.setPointerCapture(e.pointerId)
+    document.body.style.userSelect = 'none'
+    e.preventDefault()
+  })
+  resizer.addEventListener('pointermove', (e) => {
+    if (!dragging) return
+    const bodyRect = appBody.getBoundingClientRect()
+    const minW = 180
+    const maxW = Math.min(560, Math.floor(bodyRect.width * 0.45))
+    const newW = Math.max(minW, Math.min(maxW, e.clientX - bodyRect.left))
+    sidebar.style.width = Math.round(newW) + 'px'
+  })
+  function endDrag(e) {
+    if (!dragging) return
+    dragging = false
+    resizer.classList.remove('dragging')
+    document.body.style.userSelect = ''
+  }
+  resizer.addEventListener('pointerup', endDrag)
+  resizer.addEventListener('pointercancel', endDrag)
+  resizer.addEventListener('dblclick', () => { sidebar.style.width = '256px' })
+
+  renderTree()
+  renderTopAndStatus()
+</script>
+</body>
+</html>
