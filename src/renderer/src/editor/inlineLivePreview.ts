@@ -25,6 +25,12 @@ const lpStyles = EditorView.baseTheme({
   '& .lp-strike': {
     textDecoration: 'line-through',
     color: '#9b99a8'
+  },
+  // F-43 高亮荧光笔（用户定稿方案 A 柔雾琥珀黄）：不设 padding 使光标显隐 == 时文字间距零跳动
+  '& .lp-highlight': {
+    backgroundColor: 'rgba(250, 204, 21, 0.22)',
+    color: '#fde68a',
+    borderRadius: '3px'
   }
 })
 
@@ -36,25 +42,34 @@ function buildPlanSets(view: EditorView): {
   const selections = view.state.selection.ranges.map((r) => ({ from: r.from, to: r.to }))
   const plan = computeInlineDecorations({
     tree: syntaxTree(view.state),
+    docText: view.state.doc.toString(),
     selections,
     from: Math.max(0, view.viewport.from - 200),
     to: Math.min(docLength, view.viewport.to + 200)
   })
 
-  // 1. 画面装饰集合（隐藏 replace + 样式 mark，按 from 升序、to 降序放入 builder）
+  // 1. 画面装饰集合（隐藏 replace + 样式 mark）
+  // rank 对应 CM6 startSide 顺序：replace(0, startSide 499999999) 必须排在同 from 的 mark(1, startSide 500000000) 之前
+  // 否则嵌套如 **==高亮==** 中 mark[2,10] 与 replace[2,4] 同起点时会抛 Ranges must be added sorted by from and startSide
   type DecoItem = {
     from: number
     to: number
+    rank: number
     deco: Parameters<RangeSetBuilder<Decoration>['add']>[2]
   }
   const allItems: DecoItem[] = []
   for (const h of plan.hidden) {
-    allItems.push({ from: h.from, to: h.to, deco: Decoration.replace({}) })
+    allItems.push({ from: h.from, to: h.to, rank: 0, deco: Decoration.replace({}) })
   }
   for (const m of plan.marks) {
-    allItems.push({ from: m.from, to: m.to, deco: Decoration.mark({ class: m.className }) })
+    allItems.push({
+      from: m.from,
+      to: m.to,
+      rank: 1,
+      deco: Decoration.mark({ class: m.className })
+    })
   }
-  allItems.sort((a, b) => a.from - b.from || b.to - a.to)
+  allItems.sort((a, b) => a.from - b.from || a.rank - b.rank || b.to - a.to)
 
   const builder = new RangeSetBuilder<Decoration>()
   for (const item of allItems) {

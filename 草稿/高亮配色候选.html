@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>F-43 ==高亮== 荧光配色候选预览</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 28px 32px 120px; background: #121218; color: #e8e6f2;
+    font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+  }
+  h1 { margin: 0 0 8px; font-size: 24px; color: #f3f0ff; }
+  .sub { color: #a39db8; font-size: 13px; line-height: 1.7; margin-bottom: 22px; max-width: 1080px; }
+  .sub code, code { font-family: Consolas, monospace; background: #272535; color: #fbbf24; padding: 1px 5px; border-radius: 4px; }
+  h2 { font-size: 17px; margin: 26px 0 12px; color: #d9d2f7; display: flex; align-items: center; gap: 10px; }
+  h2 .num { background: rgba(124, 58, 237, 0.28); color: #d8b4fe; font-size: 12px; padding: 2px 9px; border-radius: 999px; }
+
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .card { background: #1d1c25; border: 2px solid #2e2c3b; border-radius: 12px; padding: 14px; transition: border-color 0.15s, transform 0.15s; display: flex; flex-direction: column; }
+  .card.active { border-color: #8b5cf6; box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.18); }
+  .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .card-title { font-weight: 700; font-size: 14px; color: #fff; }
+  .tag { font-size: 10px; color: #c4b5fd; background: rgba(139, 92, 246, 0.16); padding: 2px 7px; border-radius: 999px; }
+  .tag.rec { color: #86efac; background: rgba(34, 197, 94, 0.14); }
+  .card-desc { font-size: 12px; color: #b3adc8; line-height: 1.6; margin: 6px 0 12px; min-height: 58px; }
+  .sample-box { background: #16161d; border: 1px solid #2b2a36; border-radius: 8px; padding: 10px 12px; font-size: 13px; line-height: 2.1; }
+  .pick-btn { margin-top: 12px; width: 100%; padding: 8px 0; border-radius: 7px; border: 1px solid #4c1d95; background: rgba(124, 58, 237, 0.18); color: #ddd6fe; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+  .pick-btn:hover { background: rgba(124, 58, 237, 0.32); }
+  .card.active .pick-btn { background: #7c3aed; border-color: #7c3aed; color: #fff; }
+
+  /* 1:1 仿真编辑器 */
+  .editor-frame { background: #1b1b22; border: 1px solid #32303e; border-radius: 12px; overflow: hidden; box-shadow: 0 12px 36px rgba(0,0,0,0.35); }
+  .editor-bar { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: #23222c; border-bottom: 1px solid #2f2e3a; flex-wrap: wrap; gap: 10px; }
+  .crumb { font-size: 12px; color: #b9b4cc; }
+  .crumb b { color: #f0ebff; }
+  .ctrl-group { display: flex; gap: 8px; align-items: center; }
+  .seg { display: inline-flex; background: #17161e; border: 1px solid #373347; border-radius: 7px; padding: 2px; }
+  .seg button { background: transparent; border: none; color: #a49ec0; font-size: 12px; padding: 5px 11px; border-radius: 5px; cursor: pointer; }
+  .seg button.on { background: rgba(124, 58, 237, 0.3); color: #f0e8ff; }
+  .seg button:hover:not(.on) { color: #fff; }
+
+  .code-area { padding: 14px 0; font-family: Consolas, "Microsoft YaHei", monospace; font-size: 15px; line-height: 1.95; }
+  .ln { display: flex; align-items: baseline; padding: 0 18px 0 0; }
+  .ln .num-col { width: 44px; text-align: right; padding-right: 16px; color: #5f5b70; font-size: 12px; flex-shrink: 0; user-select: none; }
+  .ln .txt { flex: 1; white-space: pre-wrap; word-break: break-word; color: #d5d2e2; }
+  .strong { font-weight: 700; color: #f3f1fa; }
+  .em { font-style: italic; }
+  .code-inline { font-family: Consolas, monospace; font-size: 0.92em; background: #2c2c37; color: #ecd7a1; border-radius: 4px; padding: 1px 4px; }
+  .fence { background: rgba(255,255,255,0.025); }
+  .fence .txt { color: #b7b3c9; font-family: Consolas, monospace; }
+  .cursor-caret { display: inline-block; width: 2px; height: 16px; background: #c4b5fd; vertical-align: middle; margin: 0 1px; animation: blink 1.1s infinite; }
+  @keyframes blink { 50% { opacity: 0.15; } }
+  .hl { border-radius: 3px; padding: 1px 2px; }
+  .src-mark { color: #8d87a5; opacity: 0.85; }
+
+  .note-box { margin-top: 14px; background: #1b1a24; border-left: 3px solid #8b5cf6; padding: 12px 16px; border-radius: 0 8px 8px 0; font-size: 13px; color: #c7c1dd; line-height: 1.8; }
+
+  .footer-bar { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(22, 21, 30, 0.97); backdrop-filter: blur(10px); border-top: 1px solid #3c3654; padding: 14px 32px; display: flex; align-items: center; justify-content: space-between; gap: 20px; z-index: 50; }
+  .footer-text { font-size: 13.5px; color: #e9e4ff; line-height: 1.5; }
+  .footer-text b { color: #c4b5fd; }
+  .copy-btn { flex-shrink: 0; background: #7c3aed; color: white; border: none; padding: 10px 20px; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .copy-btn:hover { background: #8b5cf6; }
+</style>
+</head>
+<body>
+
+<h1>F-43 · <code>==文字高亮==</code> 荧光配色候选</h1>
+<div class="sub">
+  这是 Obsidian 的「高亮/荧光笔」语法：磁盘上的 <code>.md</code> 原文件<strong>永远完整保留 <code>==</code></strong>，只是在实时预览下离开光标时把两端 <code>==</code> 藏起来、文字底下涂上荧光底色。<br/>
+  下面 ① 区是 <strong>4 种配色同屏对比</strong>；点卡片或「选这个配色」可在 ② 区的大号 1:1 仿真编辑器里切换体验（支持切「光标进入/离开」和「实时预览/源码模式」看真实状态，③ 区展示永远不会被误美化的代码块对照）。选定后底部黑条会自动生成定稿文字供复制。
+</div>
+
+<h2><span class="num">①</span>4 种配色方案同屏对比（点击卡片切换下方大预览）</h2>
+<div class="grid4" id="cardGrid"></div>
+
+<h2><span class="num">②</span>选中方案 · 1:1 仿真实时预览（可切换光标与模式）</h2>
+<div class="editor-frame">
+  <div class="editor-bar">
+    <div class="crumb">dev-test-vault › <b>高亮体验测试.md</b></div>
+    <div class="ctrl-group">
+      <span style="font-size:12px;color:#8f88ab;">光标状态：</span>
+      <div class="seg" id="cursorSeg">
+        <button type="button" data-cur="away" class="on">离开高亮（隐藏 ==）</button>
+        <button type="button" data-cur="inside">进入/贴边（露出 ==）</button>
+      </div>
+      <div class="seg" id="modeSeg" style="margin-left:8px;">
+        <button type="button" data-mode="lp" class="on">实时预览</button>
+        <button type="button" data-mode="src">源码模式</button>
+      </div>
+    </div>
+  </div>
+  <div class="code-area" id="mainEditor"></div>
+</div>
+
+<div class="note-box">
+  <b>不管选哪个配色，以下安全边界都是统一不变的（已写进预检规则）：</b><br/>
+  · <b>行内代码与代码块绝不误高亮</b>：像 <code>`a == b == c`</code> 或代码块里的比较符号，永远原样保留，不会变黄；<br/>
+  · <b>未闭合 / 跨行 / 纯空格 / 数学等式不误配对</b>：<code>==没关上</code> 原样保留；<code>x == y == z</code> 也不会把两个等号中间的字涂黄；<br/>
+  · <b>跟随 Live Preview 总开关</b>：右上角切「源码模式」（或设置里关实时预览）时，所有 <code>==</code> 和颜色全部回到纯源码文本，不单独增加设置开关。
+</div>
+
+<h2><span class="num">③</span>代码与代码块防误伤对照（无论选哪套配色都保持这样）</h2>
+<div class="editor-frame">
+  <div class="code-area">
+    <div class="ln"><span class="num-col">1</span><span class="txt">正文里的 <span id="inlineDemoHl" class="hl">==这里是正常高亮==</span> 会被美化</span></div>
+    <div class="ln"><span class="num-col">2</span><span class="txt">行内代码 <span class="code-inline">const ok = a == b;</span> 里的 == 永远不会变黄</span></div>
+    <div class="ln fence"><span class="num-col">3</span><span class="txt">```js</span></div>
+    <div class="ln fence"><span class="num-col">4</span><span class="txt">// 代码块里的 == 只是普通运算符，保持灰底代码原样：</span></div>
+    <div class="ln fence"><span class="num-col">5</span><span class="txt">if (status == "ready") { console.log("== 不做高亮 =="); }</span></div>
+    <div class="ln fence"><span class="num-col">6</span><span class="txt">```</span></div>
+    <div class="ln"><span class="num-col">7</span><span class="txt" style="color:#8e89a5;">未闭合测试：这里有个 ==没写完的高亮，保持原样不隐藏</span></div>
+  </div>
+</div>
+
+<div class="footer-bar">
+  <div class="footer-text" id="finalText"></div>
+  <button type="button" class="copy-btn" id="copyBtn">复制定稿配色发给我</button>
+</div>
+
+<script>
+  const schemes = [
+    {
+      id: 'A',
+      name: '方案 A：柔雾琥珀黄',
+      tag: '已定稿采用 ✓',
+      rec: true,
+      bg: 'rgba(250, 204, 21, 0.22)',
+      color: '#fde68a',
+      desc: '淡琥珀黄底 + 浅暖黄文字。在暗色界面里既醒目又柔和不刺眼，跟咱们搜索命中的琥珀黄呼应，Obsidian 用户一看就熟悉。',
+      borderNote: '底色 rgba(250,204,21,0.22)、文字 #fde68a'
+    },
+    {
+      id: 'B',
+      name: '方案 B：亮黄马克笔',
+      tag: '高对比 · 最像荧光笔',
+      bg: '#f2c94c',
+      color: '#1e1a12',
+      desc: '实心亮黄底 + 深黑文字，最像真实荧光笔涂在纸上的效果，存在感极强。代价是在深色主题里非常抢眼，一大段高亮会特别跳。',
+      borderNote: '实心底色 #f2c94c、深色文字 #1e1a12'
+    },
+    {
+      id: 'C',
+      name: '方案 C：淡金微光',
+      tag: '最克制 · 低调底纹',
+      bg: 'rgba(234, 179, 8, 0.14)',
+      color: '#f3e2a9',
+      desc: '很淡的一层暖金底纹 + 微暖的原文字色。不改变文字本身的阅读节奏，只在底下轻轻铺一层金色，长时间看最安静。',
+      borderNote: '底色 rgba(234,179,8,0.14)、文字 #f3e2a9'
+    },
+    {
+      id: 'D',
+      name: '方案 D：紫霄荧光',
+      tag: '主题紫 · 贴合星环色',
+      bg: 'rgba(167, 139, 250, 0.26)',
+      color: '#e9e3ff',
+      desc: '用咱们软件的主题紫色做荧光底色 + 浅紫白文字，跟图标、按钮紫调高度统一，极具 Cloudsidian 自己的辨识度。',
+      borderNote: '底色 rgba(167,139,250,0.26)、文字 #e9e3ff'
+    }
+  ];
+
+  let selected = schemes[0];
+  let cursorMode = 'away'; // away | inside
+  let viewMode = 'lp';     // lp | src
+
+  function hlSpan(text, isHl) {
+    if (!isHl) return `<span>${text}</span>`;
+    return `<span class="hl" style="background:${selected.bg};color:${selected.color};">${text}</span>`;
+  }
+
+  function renderMain() {
+    document.querySelectorAll('#cardGrid .card').forEach(el => {
+      el.classList.toggle('active', el.dataset.id === selected.id);
+      const btn = el.querySelector('.pick-btn');
+      btn.textContent = el.dataset.id === selected.id ? '✓ 已选中此配色' : '选这个配色';
+    });
+    document.querySelectorAll('#cursorSeg button').forEach(b => b.classList.toggle('on', b.dataset.cur === cursorMode));
+    document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === viewMode));
+
+    const root = document.getElementById('mainEditor');
+    const lines = [];
+    function pushLine(html) { lines.push(`<div class="ln"><span class="num-col">${lines.length + 1}</span><span class="txt">${html}</span></div>`); }
+
+    pushLine('<span class="strong"># ==高亮== 配色体验</span>');
+    pushLine('&nbsp;');
+
+    if (viewMode === 'src') {
+      pushLine('平时可以这样给重点划线：==这里是一段重点笔记==，一眼就能看到。');
+      pushLine('粗体和高亮还能叠着写：**这部分是 <strong style="color:#d5d2e2">==加粗又高亮==</strong> 的内容**，非常方便。');
+      pushLine('你也可以写 ==带 `行内代码` 的高亮==，或者 ==中文English123 混排== 都没问题。');
+      pushLine('未闭合的情况（比如手滑只敲了一个）：==这个没关上，原样保留不隐藏。');
+    } else {
+      const away = cursorMode === 'away';
+      // 行1：普通高亮（away 隐藏 ==，inside 露 ==）
+      const hl1 = away
+        ? hlSpan('这里是一段重点笔记', true)
+        : `<span style="color:${selected.color};"><span class="src-mark">==</span></span>${hlSpan('这里是一段重点笔记', true)}<span style="color:${selected.color};"><span class="src-mark">==</span></span>`;
+      pushLine(`平时可以这样给重点划线：${hl1}，一眼就能看到。`);
+
+      // 行2：光标激活态放第二处高亮示例（away 隐藏、inside 显示光标与 ==）
+      const hl2 = away
+        ? hlSpan('加粗又高亮', true)
+        : `<span style="color:${selected.color};"><span class="src-mark">==</span><span class="cursor-caret"></span></span>${hlSpan('加粗又高亮', true)}<span style="color:${selected.color};"><span class="src-mark">==</span></span>`;
+      pushLine(`粗体和高亮还能叠着写：<span class="strong">${hl2}</span> <span style="color:#77718c;">（第二处演示光标进入高亮内部时露出 ==）</span>`);
+
+      const hl3 = away ? hlSpan('带行内代码的高亮', true) : `<span class="src-mark">==</span>${hlSpan('带行内代码的高亮', true)}<span class="src-mark">==</span>`;
+      pushLine(`也可以写 ${hl3} 或者 ${away ? hlSpan('中文 English 123 混排', true) : '<span class="src-mark">==</span>' + hlSpan('中文 English 123 混排', true) + '<span class="src-mark">==</span>'}。`);
+      pushLine('未闭合的情况（比如手滑只敲了一个）：<span style="color:#a7a1b8;">==这个没关上，原样保留不隐藏</span>。');
+      pushLine('<span style="color:#8e89a5;">行内代码里的 == 不受高亮影响：</span><span class="code-inline">if (a == b) 不涂黄</span>');
+    }
+
+    root.innerHTML = lines.join('');
+    document.getElementById('inlineDemoHl').style.background = selected.bg;
+    document.getElementById('inlineDemoHl').style.color = selected.color;
+    if (viewMode === 'src') {
+      // 源码模式下方对照保持正常底色即可（它展示防误伤规则）
+    }
+
+    document.getElementById('finalText').innerHTML =
+      `我的定稿配色：<b>F-43 高亮配色 = ${selected.name}</b>（${selected.borderNote}；其余规则按预检统一执行：跟随 Live Preview 总开关，不加单独设置开关）`;
+  }
+
+  // 渲染卡片
+  const grid = document.getElementById('cardGrid');
+  grid.innerHTML = schemes.map(s => `
+    <div class="card" data-id="${s.id}">
+      <div class="card-head">
+        <span class="card-title">${s.name}</span>
+        <span class="tag ${s.rec ? 'rec' : ''}">${s.tag}</span>
+      </div>
+      <div class="card-desc">${s.desc}</div>
+      <div class="sample-box">
+        <div>普通高亮：<span class="hl" style="background:${s.bg};color:${s.color};">重点内容</span></div>
+        <div>嵌在粗体里：<span class="strong"><span class="hl" style="background:${s.bg};color:${s.color};">加粗高亮</span></span></div>
+        <div style="font-size:12px;color:#8e89a5;">离开光标隐藏 ==</div>
+      </div>
+      <button type="button" class="pick-btn">选这个配色</button>
+    </div>
+  `).join('');
+
+  grid.addEventListener('click', e => {
+    const card = e.target.closest('.card');
+    if (!card) return;
+    selected = schemes.find(s => s.id === card.dataset.id) || schemes[0];
+    renderMain();
+  });
+
+  document.getElementById('cursorSeg').addEventListener('click', e => {
+    if (e.target.dataset.cur) { cursorMode = e.target.dataset.cur; renderMain(); }
+  });
+  document.getElementById('modeSeg').addEventListener('click', e => {
+    if (e.target.dataset.mode) { viewMode = e.target.dataset.mode; renderMain(); }
+  });
+
+  document.getElementById('copyBtn').addEventListener('click', async () => {
+    const text = document.getElementById('finalText').innerText.replace('我的定稿配色：', '');
+    try { await navigator.clipboard.writeText(text); } catch {
+      const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+    }
+    const btn = document.getElementById('copyBtn');
+    btn.textContent = '✓ 已复制，粘贴发给我即可';
+    setTimeout(() => { btn.textContent = '复制定稿配色发给我'; }, 1800);
+  });
+
+  renderMain();
+</script>
+</body>
+</html>

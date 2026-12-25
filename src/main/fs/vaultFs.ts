@@ -158,8 +158,18 @@ export interface AppStateFile {
   lastNotePath?: string | null
   /** 左侧栏宽度（像素，用户拖拽松手时持久化） */
   sidebarWidth?: number
-  /** 应用设置（F-40 9 项，独立子对象存储，合并写不触碰兄弟顶层字段） */
+  /** 应用设置（独立子对象存储，合并写不触碰兄弟顶层字段） */
   settings?: Partial<AppSettings>
+  /** 窗口普通状态安全位置与尺寸 + 最大化标记（F-37，独立字段合并写） */
+  windowBounds?: WindowBoundsState
+}
+
+export interface WindowBoundsState {
+  x: number
+  y: number
+  width: number
+  height: number
+  isMaximized: boolean
 }
 
 /** 读取全局状态 JSON（自动剥 BOM；文件不存在或损坏时安全回退空对象） */

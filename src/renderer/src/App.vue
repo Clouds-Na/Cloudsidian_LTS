@@ -224,7 +224,7 @@ const saveStatusText = computed<string>(() => {
         <span v-if="workspace.activeFilePath" class="status-chars"
           >{{ workspace.draft.length }} 字</span
         >
-        <span class="status-version">Cloudsidian v2.5.0</span>
+        <span class="status-version">Cloudsidian v2.6.0</span>
         <button
           class="settings-gear-btn"
           type="button"
