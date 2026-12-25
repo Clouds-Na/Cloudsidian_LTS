@@ -149,10 +149,10 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onCaptureKeydown, true)
 })
 
-// ---------- 底部合并状态栏计算（F-38，替代原先两条重复底栏） ----------
-const vaultDisplayName = computed<string>(() => {
-  if (!workspace.rootPath) return '未打开仓库'
-  return workspace.rootPath.split(/[\\/]/).filter(Boolean).pop() ?? workspace.rootPath
+// ---------- 底部合并状态栏计算（F-38 合并底栏，F-54 左侧改为当前激活笔记绝对路径） ----------
+// workspace.activeFilePath 由多标签唯一激活入口与改名/关闭逻辑同步维护，天然跟随当前激活标签
+const activeNotePathStatusText = computed<string>(() => {
+  return '当前笔记路径：' + (workspace.activeFilePath || '未打开笔记')
 })
 const isDirty = computed<boolean>(
   () => Boolean(workspace.activeFilePath) && workspace.draft !== workspace.savedContent
@@ -193,17 +193,27 @@ const saveStatusText = computed<string>(() => {
     </div>
 
     <footer class="status-bar">
-      <div class="status-left" :title="workspace.rootPath || '未打开仓库'">
-        <span class="status-vault-item">
-          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" aria-hidden="true">
+      <div class="status-left" :title="workspace.activeFilePath || '当前未打开笔记'">
+        <span class="status-path-item">
+          <svg
+            viewBox="0 0 24 24"
+            width="13"
+            height="13"
+            fill="none"
+            stroke="#60a5fa"
+            stroke-width="1.6"
+            stroke-linejoin="round"
+            aria-hidden="true"
+            class="status-path-icon"
+          >
             <path
-              d="M3.2 6.6c0-.8.6-1.4 1.4-1.4h4.3l1.9 2.2h8.6c.8 0 1.4.6 1.4 1.4v9.6c0 .8-.6 1.4-1.4 1.4H4.6c-.8 0-1.4-.6-1.4-1.4V6.6z"
-              stroke="#a78bfa"
-              stroke-width="1.8"
-              stroke-linejoin="round"
+              d="M14 2.8H6.5c-.8 0-1.5.7-1.5 1.5v15.4c0 .8.7 1.5 1.5 1.5h11c.8 0 1.5-.7 1.5-1.5V8.3z"
+              fill="#60a5fa"
+              fill-opacity="0.1"
             />
+            <path d="M14 2.8v5.5h5.5M8.2 12.8h7.6M8.2 16.3h4.8" stroke-linecap="round" />
           </svg>
-          <span class="status-vault-text">仓库：{{ vaultDisplayName }}</span>
+          <span class="status-path-text">{{ activeNotePathStatusText }}</span>
         </span>
       </div>
       <div class="status-right">
@@ -214,7 +224,7 @@ const saveStatusText = computed<string>(() => {
         <span v-if="workspace.activeFilePath" class="status-chars"
           >{{ workspace.draft.length }} 字</span
         >
-        <span class="status-version">Cloudsidian v2.4.0</span>
+        <span class="status-version">Cloudsidian v2.5.0</span>
         <button
           class="settings-gear-btn"
           type="button"
@@ -322,7 +332,7 @@ const saveStatusText = computed<string>(() => {
   overflow: hidden;
 }
 
-.status-vault-item {
+.status-path-item {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -330,12 +340,16 @@ const saveStatusText = computed<string>(() => {
   max-width: 100%;
 }
 
-.status-vault-text {
+.status-path-icon {
+  flex-shrink: 0;
+}
+
+.status-path-text {
+  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
   color: #c8c4dc;
-  font-weight: 600;
 }
 
 .status-right {

@@ -2,42 +2,35 @@
 // 界面层 · 全局正文搜索面板（F-09 形态甲：左栏「文件 | 搜索」双视图的搜索半区）
 // 纯文本 segments 插值渲染高亮（不用 v-html 防 XSS）；搜索视图常驻保活，切回文件树再切回关键词不丢
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import type { ContentMatchItem, SearchFileGroup } from '../../../shared/search'
 import {
   closeGlobalSearchViewAction,
   globalSearchState,
   openSearchMatchAction,
+  resetSearchGroupsCollapsedAction,
   scheduleGlobalSearchAction,
+  setAllSearchGroupsCollapsedAction,
   setGlobalSearchCaseSensitiveAction,
+  toggleSearchGroupCollapsedAction,
   workspace
 } from '../workspace'
-
-interface FlatSearchRow {
-  key: string
-  group: SearchFileGroup
-  match: ContentMatchItem | null
-}
+import { areAllGroupsCollapsed, buildVisibleSearchBlocks } from '../searchCollapseRules'
+import { decideSearchGroupClick } from '../searchGroupClickRules'
+import type { FlatSearchRow, VisibleSearchBlock } from '../searchCollapseRules'
 
 const inputRef = ref<HTMLInputElement | null>(null)
 const rootRef = ref<HTMLDivElement | null>(null)
 const kbKey = ref<string | null>(null)
 
-interface GroupBlock {
-  group: SearchFileGroup
-  rows: FlatSearchRow[]
-}
-
-const blocks = computed<GroupBlock[]>(() =>
-  globalSearchState.result.groups.map((g) => ({
-    group: g,
-    rows:
-      g.matches.length > 0
-        ? g.matches.map((m) => ({ key: m.key, group: g, match: m }))
-        : [{ key: 'name:' + g.fullPath, group: g, match: null }]
-  }))
+// F-55：渲染块与键盘导航共用同一个纯规则派生结果（折叠块的 rows 为空），保证 DOM 与键盘可选集严格一致
+const blocks = computed<VisibleSearchBlock[]>(() =>
+  buildVisibleSearchBlocks(globalSearchState.result.groups, globalSearchState.collapsedGroupPaths)
 )
 
 const flatRows = computed<FlatSearchRow[]>(() => blocks.value.flatMap((b) => b.rows))
+
+const allGroupsCollapsed = computed<boolean>(() =>
+  areAllGroupsCollapsed(globalSearchState.result.groups, globalSearchState.collapsedGroupPaths)
+)
 
 watch(flatRows, (rows) => {
   if (kbKey.value && !rows.some((r) => r.key === kbKey.value)) kbKey.value = null
@@ -63,16 +56,18 @@ onMounted(() => {
 function onInput(e: Event): void {
   globalSearchState.query = (e.target as HTMLInputElement).value
   kbKey.value = null
+  resetSearchGroupsCollapsedAction() // F-55：手动输入新关键词开启新一轮检索，恢复全展开防漏看
   scheduleGlobalSearchAction(false)
 }
 
 function onCaseSensitiveClick(): void {
-  setGlobalSearchCaseSensitiveAction(!globalSearchState.caseSensitive)
+  setGlobalSearchCaseSensitiveAction(!globalSearchState.caseSensitive) // 内部已重置折叠为全展开
 }
 
 function clearQuery(): void {
   globalSearchState.query = ''
   kbKey.value = null
+  resetSearchGroupsCollapsedAction()
   scheduleGlobalSearchAction(true)
 }
 
@@ -80,8 +75,39 @@ function switchToFiles(): void {
   closeGlobalSearchViewAction()
 }
 
-function onGroupHeadClick(fullPath: string, e: MouseEvent): void {
-  void openSearchMatchAction(fullPath, null, { newTab: e.ctrlKey || e.metaKey })
+function onToggleAllGroupsCollapse(): void {
+  // 若尚未全部收起则一键收起全部；若已全部收起则一键全部展开
+  setAllSearchGroupsCollapsedAction(!allGroupsCollapsed.value)
+}
+
+// F-56：组头整行点击统一走纯规则分发（小箭头与文件名一致；默认只折叠不碰编辑器，跳转传具体 match 保证有选中定位反馈）
+function onGroupHeadClick(block: VisibleSearchBlock, e: MouseEvent): void {
+  const firstMatch = block.group.matches[0] ?? null
+  const decision = decideSearchGroupClick({
+    behavior: workspace.searchGroupClickBehavior,
+    currentlyCollapsed: block.collapsed,
+    firstMatch,
+    ctrlOrMetaKey: e.ctrlKey || e.metaKey
+  })
+  if (decision.toggleCollapse) {
+    toggleSearchGroupCollapsedAction(block.group.fullPath)
+  }
+  if (decision.shouldOpenNote) {
+    void openSearchMatchAction(block.group.fullPath, decision.match, { newTab: decision.newTab })
+  }
+}
+
+function groupHeadTitle(block: VisibleSearchBlock): string {
+  const path = block.group.fullPath
+  if (workspace.searchGroupClickBehavior === 'openOnly') {
+    return `${path}\n点击：打开笔记并跳到第一处匹配（不改变折叠；Ctrl+点击新标签打开）`
+  }
+  if (workspace.searchGroupClickBehavior === 'expandAndJump') {
+    return block.collapsed
+      ? `${path}\n点击：展开该组并跳到第一处匹配（Ctrl+点击新标签打开）`
+      : `${path}\n点击：收起该组（Ctrl+点击新标签打开）`
+  }
+  return `${path}\n点击：${block.collapsed ? '展开' : '收起'}该组（Ctrl+点击新标签打开并定位）`
 }
 
 async function openRow(row: FlatSearchRow, newTab: boolean): Promise<void> {
@@ -171,14 +197,26 @@ function onInputKeydown(e: KeyboardEvent): void {
         <button type="button" class="sp-back-link" @click="switchToFiles">
           ← 返回文件树 (Esc)
         </button>
-        <button
-          v-if="globalSearchState.query"
-          type="button"
-          class="sp-back-link"
-          @click="clearQuery"
-        >
-          清空
-        </button>
+        <div class="sp-subactions-right">
+          <button
+            v-if="blocks.length > 0"
+            type="button"
+            class="sp-back-link sp-collapse-all-btn"
+            :data-action="'collapse-all-groups'"
+            :title="allGroupsCollapsed ? '展开全部搜索结果分组' : '收起全部搜索结果分组'"
+            @click="onToggleAllGroupsCollapse"
+          >
+            {{ allGroupsCollapsed ? '展开全部' : '收起全部' }}
+          </button>
+          <button
+            v-if="globalSearchState.query"
+            type="button"
+            class="sp-back-link"
+            @click="clearQuery"
+          >
+            清空
+          </button>
+        </div>
       </div>
     </div>
 
@@ -216,9 +254,30 @@ function onInputKeydown(e: KeyboardEvent): void {
       <div v-for="block in blocks" :key="block.group.fullPath" class="sp-group">
         <div
           class="sp-group-head"
-          :title="block.group.fullPath"
-          @click="onGroupHeadClick(block.group.fullPath, $event)"
+          :class="{ 'is-collapsed': block.collapsed }"
+          :title="groupHeadTitle(block)"
+          @click="onGroupHeadClick(block, $event)"
         >
+          <button
+            type="button"
+            tabindex="-1"
+            class="sp-arrow-btn"
+            :class="{ open: !block.collapsed }"
+            :aria-expanded="!block.collapsed"
+            data-action="toggle-group-collapse"
+            :data-group-path="block.group.fullPath"
+          >
+            <svg viewBox="0 0 14 14" width="13" height="13" aria-hidden="true">
+              <path
+                d="M5.1 3.4 L8.7 7 L5.1 10.6"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.3"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </button>
           <svg
             class="sp-doc-ico"
             viewBox="0 0 24 24"
@@ -265,7 +324,7 @@ function onInputKeydown(e: KeyboardEvent): void {
           </div>
         </template>
         <div
-          v-else
+          v-else-if="!block.collapsed && block.rows[0]"
           class="sp-match sp-name-only"
           :class="{ kb: kbKey === block.rows[0].key }"
           :data-sel-key="block.rows[0].key"
@@ -347,7 +406,13 @@ function onInputKeydown(e: KeyboardEvent): void {
 .sp-subactions {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   margin-top: 4px;
+}
+.sp-subactions-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 .sp-back-link {
   background: none;
@@ -417,6 +482,34 @@ function onInputKeydown(e: KeyboardEvent): void {
 .sp-group-head:hover {
   background: rgba(139, 92, 246, 0.12);
 }
+.sp-arrow-btn {
+  width: 14px;
+  height: 18px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  color: #c3aef5;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
+}
+.sp-arrow-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #e6dcff;
+}
+.sp-arrow-btn svg {
+  display: block;
+  transition: transform 0.15s ease;
+}
+.sp-arrow-btn.open svg {
+  transform: rotate(90deg);
+}
 .sp-doc-ico {
   width: 13px;
   height: 13px;
@@ -450,6 +543,8 @@ function onInputKeydown(e: KeyboardEvent): void {
 }
 .sp-dir {
   flex-basis: 100%;
+  padding-left: 19px;
+  box-sizing: border-box;
   font-size: 10px;
   font-weight: 400;
   color: #87819e;

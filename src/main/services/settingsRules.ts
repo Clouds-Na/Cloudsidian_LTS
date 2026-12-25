@@ -3,7 +3,8 @@ import {
   AUTOSAVE_DELAY_CHOICES_MS,
   DEFAULT_EXPAND_MODES,
   DEFAULT_SETTINGS,
-  QUOTE_REVEAL_MODES
+  QUOTE_REVEAL_MODES,
+  SEARCH_GROUP_CLICK_BEHAVIORS
 } from '../../shared/settings'
 import type { AppSettings } from '../../shared/settings'
 
@@ -25,10 +26,15 @@ function isValidQuoteRevealMode(v: unknown): boolean {
   return typeof v === 'string' && (QUOTE_REVEAL_MODES as readonly string[]).includes(v)
 }
 
+function isValidSearchGroupClickBehavior(v: unknown): boolean {
+  return typeof v === 'string' && (SEARCH_GROUP_CLICK_BEHAVIORS as readonly string[]).includes(v)
+}
+
 function isFieldValueValid(key: string, value: unknown): boolean {
   if (key === 'autosaveDelayMs') return isValidDelay(value)
   if (key === 'defaultExpandMode') return isValidExpandMode(value)
   if (key === 'quoteRevealMode') return isValidQuoteRevealMode(value)
+  if (key === 'searchGroupClickBehavior') return isValidSearchGroupClickBehavior(value)
   return typeof value === 'boolean'
 }
 
@@ -53,6 +59,10 @@ export function normalizeSettings(raw: unknown): AppSettings {
   if (typeof raw.quickOpenRecent === 'boolean') out.quickOpenRecent = raw.quickOpenRecent
   if (isValidQuoteRevealMode(raw.quoteRevealMode)) {
     out.quoteRevealMode = raw.quoteRevealMode as AppSettings['quoteRevealMode']
+  }
+  if (isValidSearchGroupClickBehavior(raw.searchGroupClickBehavior)) {
+    out.searchGroupClickBehavior =
+      raw.searchGroupClickBehavior as AppSettings['searchGroupClickBehavior']
   }
   return out
 }

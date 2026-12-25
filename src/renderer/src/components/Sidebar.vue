@@ -556,6 +556,7 @@ onBeforeUnmount(() => {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 5px;
   padding: 10px 10px 6px;
 }

@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { closeSettings, resetSettingsAction, updateSettingAction, workspace } from '../workspace'
-import type { AppSettings, DefaultExpandMode, QuoteRevealMode } from '../../../shared/settings'
+import type {
+  AppSettings,
+  DefaultExpandMode,
+  QuoteRevealMode,
+  SearchGroupClickBehavior
+} from '../../../shared/settings'
 
 type CategoryId = 'editor' | 'appear' | 'vault'
 
@@ -62,6 +67,18 @@ const items: SettingItem[] = [
     choices: [
       { value: 'line', label: '仅当前光标所在行显示' },
       { value: 'block', label: '整块引用一起显示' }
+    ]
+  },
+  {
+    key: 'searchGroupClickBehavior',
+    group: 'editor',
+    kind: 'select',
+    name: '搜索分组标题点击',
+    desc: '点全局搜索结果分组标题（整行）时的行为；Ctrl+点击组头始终在新标签打开并跳到第一处匹配、不改变折叠。片段列表本身的点击跳转不受此项影响。',
+    choices: [
+      { value: 'collapse', label: '只展开 / 收起该组' },
+      { value: 'expandAndJump', label: '展开跳第一处匹配，收起不跳' },
+      { value: 'openOnly', label: '仅打开笔记，不改变折叠' }
     ]
   },
   {
@@ -144,7 +161,9 @@ function onSelectChange(item: SettingItem, e: Event): void {
       ? { autosaveDelayMs: Number(raw) }
       : item.key === 'quoteRevealMode'
         ? { quoteRevealMode: raw as QuoteRevealMode }
-        : { defaultExpandMode: raw as DefaultExpandMode }
+        : item.key === 'searchGroupClickBehavior'
+          ? { searchGroupClickBehavior: raw as SearchGroupClickBehavior }
+          : { defaultExpandMode: raw as DefaultExpandMode }
   void updateSettingAction(patch)
 }
 

@@ -2,8 +2,10 @@
 
 export type DefaultExpandMode = 'level1' | 'level2' | 'all' | 'none'
 export type QuoteRevealMode = 'block' | 'line'
+/** 搜索分组标题点击行为（F-56）：collapse 只展开/收起；expandAndJump 展开跳第一处·收起不跳；openOnly 仅打开不改折叠 */
+export type SearchGroupClickBehavior = 'collapse' | 'expandAndJump' | 'openOnly'
 
-/** 设置面板当前共 10 项（F-40 首批 9 项 + F-52 引用块 > 显示范围；扁平结构） */
+/** 设置面板当前共 11 项（F-40 首批 9 项 + F-52 引用块显示范围 + F-56 搜索分组标题点击行为；扁平结构） */
 export interface AppSettings {
   /** 实时预览（Live Preview）开关；false 为源码模式，与副栏模式按钮同步 */
   livePreviewEnabled: boolean
@@ -25,6 +27,8 @@ export interface AppSettings {
   quickOpenRecent: boolean
   /** 引用块 > 符号显示范围（F-52，用户定稿默认 'line' 仅当前光标所在行显示） */
   quoteRevealMode: QuoteRevealMode
+  /** 全局搜索分组标题整行点击行为（F-56，默认 'collapse' 只展开/收起） */
+  searchGroupClickBehavior: SearchGroupClickBehavior
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -37,7 +41,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   defaultExpandMode: 'level1',
   restoreLastNote: true,
   quickOpenRecent: true,
-  quoteRevealMode: 'line'
+  quoteRevealMode: 'line',
+  searchGroupClickBehavior: 'collapse'
 }
 
 export const AUTOSAVE_DELAY_CHOICES_MS = [500, 1000, 2000, 3000] as const
@@ -45,3 +50,5 @@ export const AUTOSAVE_DELAY_CHOICES_MS = [500, 1000, 2000, 3000] as const
 export const DEFAULT_EXPAND_MODES = ['level1', 'level2', 'all', 'none'] as const
 
 export const QUOTE_REVEAL_MODES = ['line', 'block'] as const
+
+export const SEARCH_GROUP_CLICK_BEHAVIORS = ['collapse', 'expandAndJump', 'openOnly'] as const

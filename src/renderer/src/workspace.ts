@@ -4,11 +4,17 @@ import { reactive } from 'vue'
 import type { EditorState } from '@codemirror/state'
 import type { ExternalVaultEvent, VaultNode, VaultState } from '../../shared/vault'
 import { DEFAULT_SETTINGS } from '../../shared/settings'
-import type { AppSettings, DefaultExpandMode, QuoteRevealMode } from '../../shared/settings'
+import type {
+  AppSettings,
+  DefaultExpandMode,
+  QuoteRevealMode,
+  SearchGroupClickBehavior
+} from '../../shared/settings'
 import type { ContentMatchItem, SearchInVaultResult } from '../../shared/search'
 import { createEmptySearchResult, mergeDraftOverridesIntoResult } from '../../shared/search'
 import { dailyNoteFileName } from './dailyNote'
 import { collectDefaultExpandedPaths } from './treeExpandRules'
+import { computeAllCollapsedPaths, toggleCollapsedGroupPath } from './searchCollapseRules'
 import {
   decideOpenMode,
   isSameOrInside,
@@ -103,6 +109,7 @@ export const workspace = reactive({
   quickOpenRecent: DEFAULT_SETTINGS.quickOpenRecent,
   /** 引用块 > 显示范围（F-52，用户定稿默认 'line' 仅当前光标所在行显示） */
   quoteRevealMode: DEFAULT_SETTINGS.quoteRevealMode as QuoteRevealMode,
+  searchGroupClickBehavior: DEFAULT_SETTINGS.searchGroupClickBehavior as SearchGroupClickBehavior,
   /** 全局正文搜索跳转请求（F-09）：由 EditorPane 在目标标签文档就绪后消费选中并滚到屏幕中央 */
   pendingEditorJump: null as PendingEditorJump | null,
   /** 设置面板弹窗是否打开（供全局快捷键隔离守卫使用） */
@@ -421,7 +428,8 @@ function snapshotSettings(): AppSettings {
     defaultExpandMode: workspace.defaultExpandMode,
     restoreLastNote: workspace.restoreLastNote,
     quickOpenRecent: workspace.quickOpenRecent,
-    quoteRevealMode: workspace.quoteRevealMode
+    quoteRevealMode: workspace.quoteRevealMode,
+    searchGroupClickBehavior: workspace.searchGroupClickBehavior
   }
 }
 
@@ -436,6 +444,7 @@ function applySettingsToWorkspace(s: AppSettings): void {
   workspace.restoreLastNote = s.restoreLastNote
   workspace.quickOpenRecent = s.quickOpenRecent
   workspace.quoteRevealMode = s.quoteRevealMode
+  workspace.searchGroupClickBehavior = s.searchGroupClickBehavior
 }
 
 /** 延迟变更时立即按新延迟重排所有脏标签的自动保存定时器（conflictPaused 仍会被 schedule 自动跳过） */
@@ -1146,7 +1155,9 @@ export const globalSearchState = reactive({
   /** 递增计数器：通知 SidebarSearchPanel 聚焦并全选输入框 */
   focusTick: 0,
   /** 最近一次点击跳转的匹配 key（列表中高亮标记） */
-  lastJumpedKey: null as string | null
+  lastJumpedKey: null as string | null,
+  /** F-55：当前处于收起状态的搜索分组文件路径列表（默认空数组=全展开；仅内存态，改关键词/Aa 时清空） */
+  collapsedGroupPaths: [] as string[]
 })
 
 let lastDiskSearchResult: SearchInVaultResult = createEmptySearchResult()
@@ -1233,7 +1244,30 @@ export function scheduleGlobalSearchAction(immediate = false, delayMs = 250): vo
 export function setGlobalSearchCaseSensitiveAction(value: boolean): void {
   if (globalSearchState.caseSensitive === value) return
   globalSearchState.caseSensitive = value
+  globalSearchState.collapsedGroupPaths = [] // F-55：切换大小写开启新一轮搜索，恢复默认全部展开
   scheduleGlobalSearchAction(true)
+}
+
+/** F-55：切换单个搜索结果分组的展开/收起（不打开笔记、不影响编辑器） */
+export function toggleSearchGroupCollapsedAction(fullPath: string): void {
+  globalSearchState.collapsedGroupPaths = toggleCollapsedGroupPath(
+    globalSearchState.collapsedGroupPaths,
+    fullPath
+  )
+}
+
+/** F-55：一键收起全部结果组（collapsed=true）或全部展开（collapsed=false） */
+export function setAllSearchGroupsCollapsedAction(collapsed: boolean): void {
+  globalSearchState.collapsedGroupPaths = collapsed
+    ? computeAllCollapsedPaths(globalSearchState.result.groups)
+    : []
+}
+
+/** F-55：清空折叠状态恢复默认全部展开（用于用户手动改搜索词/清空搜索框/切换 Aa/切仓库） */
+export function resetSearchGroupsCollapsedAction(): void {
+  if (globalSearchState.collapsedGroupPaths.length > 0) {
+    globalSearchState.collapsedGroupPaths = []
+  }
 }
 
 /** 打开左栏搜索视图并聚焦全选输入框（点放大镜、点「搜索」分段标签、Ctrl+Shift+F 共用） */
@@ -1312,6 +1346,7 @@ function resetGlobalSearchForVaultSwitch(): void {
   globalSearchState.result = createEmptySearchResult()
   globalSearchState.loading = false
   globalSearchState.lastJumpedKey = null
+  globalSearchState.collapsedGroupPaths = []
   globalSearchState.view = 'files'
   workspace.pendingEditorJump = null
 }
