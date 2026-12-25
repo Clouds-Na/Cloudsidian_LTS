@@ -1,0 +1,458 @@
+<script setup lang="ts">
+// 界面层 · 无边框窗口自绘顶栏（F-57 方案 ③ B1 融合标签栏通栏）
+// 结构：左侧 Logo+Cloudsidian → 标签列表（可横向收缩滚动） → 弹性拖拽空白区 →（副栏隐藏时的模式胶囊） → 样式 1 三窗口按钮
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import {
+  activateTabAction,
+  closeTabAction,
+  focusEditor,
+  updateSettingAction,
+  workspace
+} from '../workspace'
+import type { NoteTab } from '../workspace'
+
+const tabsListRef = ref<HTMLDivElement | null>(null)
+const isMaximized = ref<boolean>(false)
+let unsubscribeMaximize: (() => void) | null = null
+
+function tabDisplayName(tab: NoteTab): string {
+  return tab.fullPath.split(/[\\/]/).pop() ?? tab.fullPath
+}
+
+function isTabDirty(tab: NoteTab): boolean {
+  return tab.draft !== tab.savedContent
+}
+
+function isTabActive(tab: NoteTab): boolean {
+  return workspace.activeTabId === tab.id
+}
+
+// 切换/新增标签后让当前激活标签在横向标签栏中自动滚到可见位置（原 EditorPane 逻辑平移）
+watch(
+  () => [workspace.tabs.length, workspace.activeTabId],
+  async () => {
+    await nextTick()
+    const el = tabsListRef.value?.querySelector('.tab.active') as HTMLElement | null
+    el?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }
+)
+
+function toggleLivePreviewFromBar(): void {
+  void updateSettingAction({ livePreviewEnabled: !workspace.livePreviewEnabled })
+  focusEditor()
+}
+
+function onMinimizeClick(): void {
+  void window.api.minimizeWindow()
+}
+
+function onToggleMaximizeClick(): void {
+  void window.api.toggleMaximizeWindow()
+}
+
+function onCloseWindowClick(): void {
+  void window.api.closeWindow()
+}
+
+onMounted(() => {
+  void window.api
+    .isWindowMaximized()
+    .then((v) => {
+      isMaximized.value = Boolean(v)
+    })
+    .catch(() => undefined)
+  unsubscribeMaximize = window.api.onWindowMaximizeChanged((v) => {
+    isMaximized.value = Boolean(v)
+  })
+})
+
+onBeforeUnmount(() => {
+  if (unsubscribeMaximize) {
+    unsubscribeMaximize()
+    unsubscribeMaximize = null
+  }
+})
+</script>
+
+<template>
+  <header class="window-titlebar" data-window-titlebar="1">
+    <!-- 左侧固定品牌标识（紫霄星环简化矢量 + Cloudsidian，固定不随标签变） -->
+    <div class="titlebar-brand" title="Cloudsidian">
+      <svg class="brand-logo" viewBox="0 0 1024 1024" width="18" height="18" aria-hidden="true">
+        <defs>
+          <linearGradient id="wtb-ring-grad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#38BDF8" />
+            <stop offset="50%" stop-color="#FDE68A" />
+            <stop offset="100%" stop-color="#F472B6" />
+          </linearGradient>
+          <linearGradient id="wtb-cloud-grad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#FFFFFF" />
+            <stop offset="100%" stop-color="#DDD6FE" />
+          </linearGradient>
+        </defs>
+        <ellipse
+          cx="512"
+          cy="520"
+          rx="420"
+          ry="150"
+          transform="rotate(-18 512 520)"
+          fill="none"
+          stroke="url(#wtb-ring-grad)"
+          stroke-width="26"
+          opacity="0.5"
+        />
+        <path
+          d="M 276 736 C 166 736 96 664 96 582 C 96 502 156 442 234 434 C 250 340 328 272 422 272 C 468 210 548 184 624 202 C 714 224 770 302 770 396 C 860 406 928 476 928 566 C 928 668 846 736 736 736 Z"
+          transform="translate(20, 95) scale(0.9)"
+          fill="url(#wtb-cloud-grad)"
+        />
+        <path
+          d="M 115 670 C 210 780 690 700 925 405"
+          fill="none"
+          stroke="url(#wtb-ring-grad)"
+          stroke-width="30"
+          stroke-linecap="round"
+        />
+      </svg>
+      <span class="brand-name">Cloudsidian</span>
+    </div>
+
+    <!-- 多标签列表（自 EditorPane 平移；允许收缩横向滚动，不挤压右侧窗口按钮） -->
+    <div ref="tabsListRef" class="tabs-list" role="tablist" aria-label="已打开的笔记标签">
+      <div
+        v-for="tab in workspace.tabs"
+        :key="tab.id"
+        class="tab"
+        :class="{ active: isTabActive(tab) }"
+        :title="tab.fullPath"
+        role="tab"
+        :aria-selected="isTabActive(tab)"
+        @click="activateTabAction(tab.fullPath)"
+      >
+        <span class="tab-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none">
+            <path
+              d="M14 2.8H6.5c-.8 0-1.5.7-1.5 1.5v15.4c0 .8.7 1.5 1.5 1.5h11c.8 0 1.5-.7 1.5-1.5V8.3z"
+              fill="#60a5fa"
+              fill-opacity="0.12"
+              stroke="#60a5fa"
+              stroke-width="1.7"
+              stroke-linejoin="round"
+            />
+            <path
+              d="M14 2.8v5.5h5.5M8.2 12.8h7.6"
+              stroke="#60a5fa"
+              stroke-width="1.6"
+              stroke-linecap="round"
+            />
+          </svg>
+        </span>
+        <span class="tab-name">{{ tabDisplayName(tab) }}</span>
+        <span v-if="isTabDirty(tab)" class="dirty-dot" title="有未保存更改">●</span>
+        <button
+          class="tab-close"
+          type="button"
+          title="关闭标签（Ctrl+W）"
+          aria-label="关闭标签"
+          @click.stop="closeTabAction(tab.fullPath)"
+        >
+          ×
+        </button>
+      </div>
+    </div>
+
+    <!-- 弹性拖拽空白区（标签少时占据中间大空白；支持按住拖动窗口与双击最大化切换） -->
+    <div
+      class="titlebar-drag-space"
+      data-window-drag="1"
+      title="按住拖动窗口 · 双击切换最大化"
+    ></div>
+
+    <!-- F-40 铁律迁移：当面包屑副栏被设置隐藏时，模式切换胶囊挪到窗口按钮左侧固定显示，绝不丢入口 -->
+    <div v-if="!workspace.showBreadcrumb" class="tabs-bar-actions">
+      <button
+        class="mode-btn"
+        :class="{ active: workspace.livePreviewEnabled }"
+        type="button"
+        :title="
+          workspace.livePreviewEnabled
+            ? '当前为实时预览，点击切换为纯源码模式'
+            : '当前为纯源码模式，点击开启实时预览'
+        "
+        @click="toggleLivePreviewFromBar"
+      >
+        <span class="mode-dot"></span>{{ workspace.livePreviewEnabled ? '实时预览' : '源码模式' }}
+      </button>
+    </div>
+
+    <!-- 右侧自绘窗口三按钮（样式 1：经典直角贴边，关闭悬停红） -->
+    <div class="window-controls" data-window-controls="1">
+      <button
+        class="win-btn minimize-btn"
+        type="button"
+        title="最小化"
+        aria-label="最小化窗口"
+        data-win-action="minimize"
+        @click="onMinimizeClick"
+      >
+        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+          <path d="M0 5h10" stroke="currentColor" stroke-width="1.1" />
+        </svg>
+      </button>
+      <button
+        class="win-btn maximize-btn"
+        type="button"
+        :title="isMaximized ? '还原' : '最大化'"
+        :aria-label="isMaximized ? '还原窗口' : '最大化窗口'"
+        :data-maximized="isMaximized ? 'true' : 'false'"
+        data-win-action="maximize"
+        @click="onToggleMaximizeClick"
+      >
+        <svg v-if="!isMaximized" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+          <rect
+            x="0.6"
+            y="0.6"
+            width="8.8"
+            height="8.8"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.1"
+          />
+        </svg>
+        <svg v-else width="11" height="11" viewBox="0 0 11 11" aria-hidden="true">
+          <rect
+            x="3.1"
+            y="0.6"
+            width="7.3"
+            height="7.3"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.05"
+          />
+          <path d="M0.6 2.8v7.6h7.6" fill="none" stroke="currentColor" stroke-width="1.05" />
+        </svg>
+      </button>
+      <button
+        class="win-btn close-btn"
+        type="button"
+        title="关闭软件窗口（关闭标签请按 Ctrl+W）"
+        aria-label="关闭软件窗口"
+        data-win-action="close"
+        @click="onCloseWindowClick"
+      >
+        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+          <path d="M1 1l8 8M9 1l-8 8" stroke="currentColor" stroke-width="1.1" />
+        </svg>
+      </button>
+    </div>
+  </header>
+</template>
+
+<style scoped>
+/* 通栏本身默认 no-drag，只让指定拖拽空白区 drag，其余子控件全部显式 no-drag */
+.window-titlebar {
+  height: 38px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: stretch;
+  background-color: #19191d;
+  border-bottom: 1px solid #2c2c33;
+  -webkit-app-region: no-drag;
+  user-select: none;
+}
+
+.titlebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 12px 0 12px;
+  flex-shrink: 0;
+  -webkit-app-region: no-drag;
+  border-right: 1px solid #26252f;
+}
+
+.brand-logo {
+  display: block;
+  flex-shrink: 0;
+}
+
+.brand-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: #dcd6f2;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+}
+
+.tabs-list {
+  display: flex;
+  align-items: stretch;
+  gap: 3px;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-app-region: no-drag;
+}
+
+.tabs-list::-webkit-scrollbar {
+  display: none;
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  min-width: 120px;
+  max-width: 210px;
+  padding: 0 8px 0 11px;
+  color: #9b9aa6;
+  border-bottom: 2px solid transparent;
+  font-size: 12px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-app-region: no-drag;
+}
+
+.tab:hover {
+  background-color: rgba(255, 255, 255, 0.04);
+}
+
+.tab.active {
+  color: #f0f0f5;
+  background-color: #24242b;
+  border-bottom-color: #8b7cf6;
+}
+
+.tab-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.tab-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tab-close {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: #8c8a99;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+
+.tab-close:hover {
+  background-color: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.dirty-dot {
+  font-size: 10px;
+  color: #a88bfa;
+}
+
+.titlebar-drag-space {
+  flex: 1 1 auto;
+  min-width: 24px;
+  align-self: stretch;
+  -webkit-app-region: drag;
+}
+
+.tabs-bar-actions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 0 8px;
+  -webkit-app-region: no-drag;
+}
+
+.mode-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  font-size: 11px;
+  color: #a3a2ae;
+  background-color: #26262e;
+  border: 1px solid #34343e;
+  border-radius: 12px;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+
+.mode-btn:hover {
+  background-color: #2e2e38;
+  color: #e0dff0;
+}
+
+.mode-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: #6d6b78;
+}
+
+.mode-btn.active {
+  color: #d8d2fa;
+  border-color: #544894;
+  background-color: #2a263d;
+}
+
+.mode-btn.active .mode-dot {
+  background-color: #a88bfa;
+}
+
+/* 样式 1：经典直角贴边按钮 */
+.window-controls {
+  display: flex;
+  align-items: stretch;
+  height: 100%;
+  flex-shrink: 0;
+  -webkit-app-region: no-drag;
+}
+
+.win-btn {
+  width: 45px;
+  height: 100%;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: #d2cce6;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
+}
+
+.win-btn:hover {
+  background-color: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.win-btn.close-btn:hover {
+  background-color: #e81123;
+  color: #ffffff;
+}
+</style>

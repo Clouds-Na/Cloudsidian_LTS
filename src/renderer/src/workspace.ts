@@ -97,7 +97,7 @@ export const workspace = reactive({
   recentPaths: [] as string[],
   /** 左侧文件栏宽度（像素）：启动时从全局配置恢复，拖拽中仅改内存，松手才持久化 */
   sidebarWidth: 256,
-  // —— F-40 设置面板 9 项状态（启动从全局配置恢复并持久化，默认与旧固定行为一致）——
+  // —— F-40 设置面板 11 项状态（启动从全局配置恢复并持久化，默认与旧固定行为一致）——
   livePreviewEnabled: DEFAULT_SETTINGS.livePreviewEnabled,
   lineWrapEnabled: DEFAULT_SETTINGS.lineWrapEnabled,
   autosaveDelayMs: DEFAULT_SETTINGS.autosaveDelayMs,
@@ -483,7 +483,7 @@ export async function updateSettingAction(patch: Partial<AppSettings>): Promise<
   }
 }
 
-/** 恢复全部 9 项默认设置（只重置这 9 项，绝不触碰侧栏宽度、上次仓库、上次笔记与最近打开列表） */
+/** 恢复全部 11 项默认设置（只重置这 11 项，绝不触碰侧栏宽度、上次仓库、上次笔记与最近打开列表） */
 export async function resetSettingsAction(): Promise<boolean> {
   const ok = await updateSettingAction({ ...DEFAULT_SETTINGS })
   if (ok) showToast('已恢复默认设置（不影响侧栏宽度与最近打开记录）')

@@ -25,9 +25,10 @@ export const DEFAULT_WINDOW_HEIGHT = 860
 export const MIN_WINDOW_WIDTH = 1024
 export const MIN_WINDOW_HEIGHT = 680
 
-/** 标题栏可抓区判定：窗口顶部 40px 条带须完整在 workArea 内，且连续水平可见宽度至少 120px */
+/** 标题栏可抓区判定：窗口顶部 40px 条带须落在 workArea 内（兼容 Windows 无边框 7px 外框阴影，顶部允许多出 8px），且连续水平可见宽度至少 120px */
 export const TITLE_BAR_STRIP_HEIGHT = 40
 export const MIN_TITLE_VISIBLE_WIDTH = 120
+export const TITLE_BAR_TOP_FRAME_TOLERANCE = 8
 
 function isFiniteNum(n: unknown): n is number {
   return typeof n === 'number' && Number.isFinite(n)
@@ -72,7 +73,8 @@ export function isBoundsPositionSafe(
       continue
     }
     const verticalFits =
-      bounds.y >= area.y && bounds.y + TITLE_BAR_STRIP_HEIGHT <= area.y + area.height
+      bounds.y >= area.y - TITLE_BAR_TOP_FRAME_TOLERANCE &&
+      bounds.y + TITLE_BAR_STRIP_HEIGHT <= area.y + area.height
     if (!verticalFits) continue
     const overlapWidth =
       Math.min(bounds.x + bounds.width, area.x + area.width) - Math.max(bounds.x, area.x)

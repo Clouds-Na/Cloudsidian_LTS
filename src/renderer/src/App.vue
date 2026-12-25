@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import Sidebar from './components/Sidebar.vue'
 import EditorPane from './components/EditorPane.vue'
+import WindowTitleBar from './components/WindowTitleBar.vue'
 import PromptDialog from './components/PromptDialog.vue'
 import QuickOpen from './components/QuickOpen.vue'
 import SettingsModal from './components/SettingsModal.vue'
@@ -175,6 +176,7 @@ const saveStatusText = computed<string>(() => {
 
 <template>
   <div class="app-shell">
+    <WindowTitleBar />
     <div class="app-body">
       <Sidebar />
       <div
@@ -224,7 +226,7 @@ const saveStatusText = computed<string>(() => {
         <span v-if="workspace.activeFilePath" class="status-chars"
           >{{ workspace.draft.length }} 字</span
         >
-        <span class="status-version">Cloudsidian v2.6.0</span>
+        <span class="status-version">Cloudsidian v2.7.0</span>
         <button
           class="settings-gear-btn"
           type="button"

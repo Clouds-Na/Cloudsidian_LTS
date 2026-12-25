@@ -1,11 +1,9 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Compartment, EditorState, Transaction } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import {
-  activateTabAction,
-  closeTabAction,
   getActiveTab,
   getCachedEditorState,
   notifyTabEdited,
@@ -22,34 +20,11 @@ import { blockLivePreview } from '../editor/blockLivePreview'
 import { extraLivePreview } from '../editor/extraLivePreview'
 
 const hostRef = ref<HTMLDivElement | null>(null)
-const tabsListRef = ref<HTMLDivElement | null>(null)
 const editableCompartment = new Compartment()
 const livePreviewCompartment = new Compartment()
 let view: EditorView | null = null
 /** 程序性切换/外部同步写入编辑器时置 true，防止被当成用户敲字触发自动保存 */
 let isProgrammatic = false
-
-function tabDisplayName(tab: NoteTab): string {
-  return tab.fullPath.split(/[\\/]/).pop() ?? tab.fullPath
-}
-
-function isTabDirty(tab: NoteTab): boolean {
-  return tab.draft !== tab.savedContent
-}
-
-function isTabActive(tab: NoteTab): boolean {
-  return workspace.activeTabId === tab.id
-}
-
-// 切换/新增标签后让当前激活标签在横向标签栏中自动滚到可见位置
-watch(
-  () => [workspace.tabs.length, workspace.activeTabId],
-  async () => {
-    await nextTick()
-    const el = tabsListRef.value?.querySelector('.tab.active') as HTMLElement | null
-    el?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-  }
-)
 
 // 布局 2（F-38 用户拍板）：副栏左侧显示真实路径面包屑「仓库名 › 相对目录 › 文件名」
 const vaultDisplayName = computed<string>(() => {
@@ -281,68 +256,6 @@ function toggleLivePreview(): void {
 
 <template>
   <section class="editor-pane">
-    <!-- 多标签栏（F-46）：真实多标签渲染、点击切换、× 关闭；Ctrl+鼠标左键在左栏新标签打开 -->
-    <div class="tabs-bar">
-      <div ref="tabsListRef" class="tabs-list" role="tablist">
-        <div
-          v-for="tab in workspace.tabs"
-          :key="tab.id"
-          class="tab"
-          :class="{ active: isTabActive(tab) }"
-          :title="tab.fullPath"
-          role="tab"
-          :aria-selected="isTabActive(tab)"
-          @click="activateTabAction(tab.fullPath)"
-        >
-          <span class="tab-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none">
-              <path
-                d="M14 2.8H6.5c-.8 0-1.5.7-1.5 1.5v15.4c0 .8.7 1.5 1.5 1.5h11c.8 0 1.5-.7 1.5-1.5V8.3z"
-                fill="#60a5fa"
-                fill-opacity="0.12"
-                stroke="#60a5fa"
-                stroke-width="1.7"
-                stroke-linejoin="round"
-              />
-              <path
-                d="M14 2.8v5.5h5.5M8.2 12.8h7.6"
-                stroke="#60a5fa"
-                stroke-width="1.6"
-                stroke-linecap="round"
-              />
-            </svg>
-          </span>
-          <span class="tab-name">{{ tabDisplayName(tab) }}</span>
-          <span v-if="isTabDirty(tab)" class="dirty-dot" title="有未保存更改">●</span>
-          <button
-            class="tab-close"
-            type="button"
-            title="关闭标签（Ctrl+W）"
-            aria-label="关闭标签"
-            @click.stop="closeTabAction(tab.fullPath)"
-          >
-            ×
-          </button>
-        </div>
-      </div>
-      <!-- F-40 铁律：当面包屑副栏被设置隐藏时，模式切换胶囊自动挪到标签栏右侧固定显示，绝不丢入口 -->
-      <div v-if="!workspace.showBreadcrumb" class="tabs-bar-actions">
-        <button
-          class="mode-btn"
-          :class="{ active: workspace.livePreviewEnabled }"
-          type="button"
-          :title="
-            workspace.livePreviewEnabled
-              ? '当前为实时预览，点击切换为纯源码模式'
-              : '当前为纯源码模式，点击开启实时预览'
-          "
-          @click="toggleLivePreview"
-        >
-          <span class="mode-dot"></span>{{ workspace.livePreviewEnabled ? '实时预览' : '源码模式' }}
-        </button>
-      </div>
-    </div>
-
     <div v-if="workspace.showBreadcrumb" class="pane-header">
       <div
         class="breadcrumb"
@@ -392,117 +305,6 @@ function toggleLivePreview(): void {
   display: flex;
   flex-direction: column;
   background-color: #1e1e22;
-}
-
-.tabs-bar {
-  height: 38px;
-  flex-shrink: 0;
-  display: flex;
-  align-items: stretch;
-  padding: 0 6px;
-  background-color: #19191d;
-  border-bottom: 1px solid #2c2c33;
-}
-
-.tabs-list {
-  display: flex;
-  align-items: stretch;
-  gap: 3px;
-  flex: 1;
-  min-width: 0;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: thin;
-  scrollbar-color: #33313f transparent;
-}
-
-.tabs-list::-webkit-scrollbar {
-  height: 4px;
-}
-
-.tabs-list::-webkit-scrollbar-thumb {
-  background-color: #33313f;
-  border-radius: 4px;
-}
-
-.tab {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-  min-width: 120px;
-  max-width: 210px;
-  padding: 0 8px 0 11px;
-  color: #9b9aa6;
-  border-bottom: 2px solid transparent;
-  font-size: 12px;
-  cursor: pointer;
-  user-select: none;
-  border-top-left-radius: 5px;
-  border-top-right-radius: 5px;
-}
-
-.tab:hover {
-  background-color: rgba(255, 255, 255, 0.04);
-}
-
-.tab.active {
-  color: #f0f0f5;
-  background-color: #24242b;
-  border-bottom-color: #8b7cf6;
-}
-
-.tab-icon {
-  display: inline-flex;
-  flex-shrink: 0;
-}
-
-.tab-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.tab-close {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  padding: 0;
-  border: none;
-  border-radius: 4px;
-  background: transparent;
-  color: #8c8a99;
-  font-size: 14px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.tab-close:hover {
-  background-color: rgba(255, 255, 255, 0.12);
-  color: #ffffff;
-}
-
-.tab.active {
-  color: #f0f0f5;
-  background-color: #24242b;
-  border-bottom-color: #8b7cf6;
-}
-
-.dirty-dot {
-  font-size: 10px;
-  color: #a88bfa;
-}
-
-.tabs-bar-actions {
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-  padding: 0 6px 0 10px;
 }
 
 .pane-header {

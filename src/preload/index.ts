@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 import { NOTE_IPC, VAULT_IPC, VAULT_WATCH_CHANNEL } from '../shared/vault'
+import { WINDOW_IPC } from '../shared/window'
 import type { AppSettings } from '../shared/settings'
 import type { SearchInVaultResult } from '../shared/search'
 import type {
@@ -55,7 +56,20 @@ const api: VaultApi = {
     ipcRenderer.invoke(NOTE_IPC.revealInExplorer, fullPath),
   copyPath: (fullPath: string): Promise<string> => ipcRenderer.invoke(NOTE_IPC.copyPath, fullPath),
   searchInVault: (query: string, caseSensitive = false): Promise<SearchInVaultResult> =>
-    ipcRenderer.invoke(NOTE_IPC.searchInVault, query, caseSensitive)
+    ipcRenderer.invoke(NOTE_IPC.searchInVault, query, caseSensitive),
+  minimizeWindow: (): Promise<void> => ipcRenderer.invoke(WINDOW_IPC.minimize),
+  toggleMaximizeWindow: (): Promise<void> => ipcRenderer.invoke(WINDOW_IPC.toggleMaximize),
+  closeWindow: (): Promise<void> => ipcRenderer.invoke(WINDOW_IPC.close),
+  isWindowMaximized: (): Promise<boolean> => ipcRenderer.invoke(WINDOW_IPC.isMaximized),
+  onWindowMaximizeChanged: (callback: (isMaximized: boolean) => void): (() => void) => {
+    const listener = (_event: unknown, isMaximized: boolean): void => {
+      callback(Boolean(isMaximized))
+    }
+    ipcRenderer.on(WINDOW_IPC.maximizeChanged, listener)
+    return () => {
+      ipcRenderer.removeListener(WINDOW_IPC.maximizeChanged, listener)
+    }
+  }
 }
 
 if (process.contextIsolated) {

@@ -156,7 +156,7 @@
 <body>
 
 <header>
-      <h1>Cloudsidian 架构分层图（对应 v2.2.0 现状）</h1>
+      <h1>Cloudsidian 架构分层图（对应 v2.7.0 现状）</h1>
       <p class="principle">
         核心原则：<strong>单向依赖 —— 上层调用下层，下层不 import 上层</strong>（下层可通过约定 IPC 频道向桥推送事件，由上层订阅响应，不构成代码依赖）。
     本图配合《备忘录.md》第五章使用：图管全局结构，表管改代码时的具体落点。
@@ -178,7 +178,7 @@
     <div class="row">
       <span class="label">典型文件</span>
       <code>App.vue</code>、<code>workspace.ts</code>（多标签与界面共享状态）<br />
-      <code>components/*.vue</code>（Sidebar / SidebarSearchPanel / EditorPane / QuickOpen / SettingsModal 等）<br />
+      <code>components/*.vue</code>（WindowTitleBar[无边框自绘顶栏+多标签] / Sidebar / SidebarSearchPanel / EditorPane / QuickOpen / SettingsModal 等）<br />
       <code>editor/</code>（CM6 扩展：纯规则 + 薄封装）<br />
       <code>tabRules.ts</code>、<code>fileSearch.ts</code>、<code>dailyNote.ts</code>、<code>treeGuideRules.ts</code>、<code>treeExpandRules.ts</code>（纯规则模块）
     </div>
@@ -228,7 +228,7 @@
     </div>
     <div class="row">
       <span class="label">典型文件</span>
-      <code>vault.ipc.ts</code>、<code>note.ipc.ts</code>、<code>watch.ipc.ts</code>
+      <code>vault.ipc.ts</code>、<code>note.ipc.ts</code>、<code>watch.ipc.ts</code>、<code>window.ipc.ts</code>
     </div>
     <div class="ban">红线：不在 ipc handler 里堆复杂业务；index.ts 不堆功能逻辑。</div>
   </div>
@@ -251,7 +251,7 @@
     </div>
     <div class="row">
       <span class="label">典型文件 / 要求</span>
-      <code>vaultService.ts</code>、<code>noteService.ts</code>、<code>watchService.ts</code>、<code>searchService.ts</code>、<code>settingsRules.ts</code><br />
+      <code>vaultService.ts</code>、<code>noteService.ts</code>、<code>watchService.ts</code>、<code>searchService.ts</code>、<code>settingsRules.ts</code>、<code>windowStateRules.ts</code><br />
       纯 TypeScript，不 import Electron/Vue，编译后可直接在 Node 跑断言单测。
     </div>
     <div class="ban">红线：不知道 Vue 和窗口的存在；不直接散落 fs 调用（交给文件层）。</div>

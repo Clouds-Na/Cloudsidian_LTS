@@ -36,7 +36,7 @@ const items: SettingItem[] = [
     group: 'editor',
     kind: 'switch',
     name: '实时预览（Live Preview）',
-    desc: '开启为光标离开隐藏标记的实时预览，关闭为纯源码模式；与编辑区右上角模式按钮保持同步。'
+    desc: '开启为光标离开隐藏标记的实时预览，关闭为纯源码模式；与副栏（或顶栏右侧）模式按钮保持同步。'
   },
   {
     key: 'lineWrapEnabled',
@@ -93,7 +93,7 @@ const items: SettingItem[] = [
     group: 'appear',
     kind: 'switch',
     name: '显示路径面包屑副栏',
-    desc: '标签栏下方显示「仓库 › 目录 › 笔记.md」副栏；关闭后「实时预览/源码」按钮会自动挪到标签栏右侧，不会丢入口。'
+    desc: '标签栏下方显示「仓库 › 目录 › 笔记.md」副栏；关闭后「实时预览/源码」按钮会自动挪到顶栏右侧窗口按钮左边，不会丢入口。'
   },
   {
     key: 'treeArrowAnim',

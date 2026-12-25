@@ -4,6 +4,7 @@ import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { registerVaultIpc } from './ipc/vault.ipc'
 import { registerNoteIpc } from './ipc/note.ipc'
+import { registerWindowIpc, attachWindowMaximizePush } from './ipc/window.ipc'
 import { startVaultWatchForWindow, stopVaultWatchForApp } from './ipc/watch.ipc'
 import { restoreLastVault } from './services/vaultService'
 import { readAppState, updateAppState } from './fs/vaultFs'
@@ -62,6 +63,9 @@ async function createWindow(userDataDir: string): Promise<void> {
     ...(initial.x !== undefined && initial.y !== undefined ? { x: initial.x, y: initial.y } : {}),
     minWidth: MIN_WINDOW_WIDTH,
     minHeight: MIN_WINDOW_HEIGHT,
+    // F-57：无边框全自绘一体化顶栏（去掉系统白色标题栏，顶栏由界面 WindowTitleBar 绘制）
+    frame: false,
+    backgroundColor: '#1b1b22',
     show: false,
     autoHideMenuBar: true,
     // Windows 与 Linux 都显式指定窗口图标（脚手架原本只在 Linux 传，导致 Windows 任务栏一直用默认原子图标）
@@ -71,6 +75,8 @@ async function createWindow(userDataDir: string): Promise<void> {
       sandbox: false
     }
   })
+
+  attachWindowMaximizePush(mainWindow)
 
   // ---------- F-37 窗口位置/尺寸/最大化记忆（危险坐标不落盘，保证关掉重开必回安全位置） ----------
   const initNormal = mainWindow.getNormalBounds()
@@ -172,6 +178,7 @@ app.whenReady().then(async () => {
   const userDataDir = app.getPath('userData')
   registerVaultIpc(userDataDir)
   registerNoteIpc()
+  registerWindowIpc()
   await restoreLastVault(userDataDir)
 
   await createWindow(userDataDir)

@@ -1,6 +1,6 @@
 {
   "name": "cloudsdian",
-  "version": "2.6.0",
+  "version": "2.7.0",
   "description": "一个仿 Obsidian 风格的本地 Markdown 笔记桌面应用",
   "main": "./out/main/index.js",
   "author": "example.com",

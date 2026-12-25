@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>F-57 无边框自绘顶栏（方案 ③）候选预览</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 26px 30px 120px; background: #121218; color: #e8e6f2;
+    font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+  }
+  h1 { margin: 0 0 8px; font-size: 23px; color: #f3f0ff; }
+  .sub { color: #a39db8; font-size: 13px; line-height: 1.75; margin-bottom: 20px; max-width: 1240px; }
+  .sub b { color: #d8ccff; }
+  code { font-family: Consolas, monospace; background: #272535; color: #fbbf24; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+  h2 { font-size: 16px; margin: 22px 0 10px; color: #d9d2f7; display: flex; align-items: center; gap: 10px; }
+  h2 .num { background: rgba(124, 58, 237, 0.28); color: #d8b4fe; font-size: 12px; padding: 2px 9px; border-radius: 999px; }
+
+  .opts-row { display: flex; flex-wrap: wrap; gap: 18px; }
+  .opt-group { background: #1b1a23; border: 1px solid #2d2b3a; border-radius: 12px; padding: 14px 16px; flex: 1; min-width: 340px; }
+  .opt-group-title { font-size: 13.5px; font-weight: 700; color: #efeaff; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+  .opt-group-title span.tag { font-size: 10.5px; font-weight: 500; color: #b4a5f8; background: rgba(139,92,246,0.14); padding: 2px 8px; border-radius: 999px; }
+  .choice-list { display: flex; flex-direction: column; gap: 8px; }
+  .choice { background: #15141c; border: 1.5px solid #2e2c3b; border-radius: 9px; padding: 10px 12px; cursor: pointer; transition: all 0.12s; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .choice:hover { border-color: #5b4a8a; }
+  .choice.selected { border-color: #8b5cf6; background: rgba(124, 58, 237, 0.1); }
+  .choice-name { font-size: 13px; font-weight: 600; color: #f1edff; margin-bottom: 3px; }
+  .choice-desc { font-size: 11.5px; color: #a49dc0; line-height: 1.5; }
+  .choice-preview { flex-shrink: 0; display: flex; align-items: center; gap: 4px; padding-top: 2px; }
+
+  .switch-line { margin-top: 14px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .chk { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: #cfc8ea; cursor: pointer; user-select: none; }
+  .chk input { accent-color: #8b5cf6; width: 15px; height: 15px; cursor: pointer; }
+
+  /* ---------- 1:1 仿真窗口 ---------- */
+  .stage { background: radial-gradient(circle at 50% 0%, #242135 0%, #14131b 70%); border: 1px dashed #3c3654; border-radius: 14px; padding: 22px 18px; position: relative; }
+  .win {
+    margin: 0 auto; background: #1b1b22; border: 1px solid #3d3b4d; border-radius: 10px;
+    overflow: hidden; box-shadow: 0 20px 55px rgba(0,0,0,0.55);
+    width: min(1180px, 96%); transition: width 0.22s ease;
+    display: flex; flex-direction: column; position: relative;
+  }
+  .win.sim-max { width: 100%; border-radius: 4px; }
+
+  /* 顶栏 & 标签栏通用 */
+  .win-topbar {
+    height: 32px; background: #1d1c26; border-bottom: 1px solid #2c2b36;
+    display: flex; align-items: center; flex-shrink: 0; overflow: hidden;
+  }
+  .win-tabsbar {
+    height: 38px; background: #1b1b22; border-bottom: 1px solid #2a2933;
+    display: flex; align-items: center; flex-shrink: 0; overflow: hidden;
+  }
+  .win-tabsbar.b1-top { background: #1d1c26; height: 38px; }
+  .brand-left { display: flex; align-items: center; gap: 7px; padding: 0 11px; flex-shrink: 0; color: #d8d2f0; font-size: 12px; font-weight: 600; user-select: none; height: 100%; }
+  .brand-left img { width: 17px; height: 17px; display: block; }
+  .brand-text { white-space: nowrap; max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
+
+  .drag-spacer { flex: 1; align-self: stretch; min-width: 40px; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .drag-hint-text { font-size: 10px; color: rgba(196, 181, 253, 0.6); letter-spacing: 1px; pointer-events: none; user-select: none; }
+  .show-drag-zones .drag-spacer { background: repeating-linear-gradient(-45deg, rgba(139,92,246,0.12), rgba(139,92,246,0.12) 8px, rgba(139,92,246,0.04) 8px, rgba(139,92,246,0.04) 16px); outline: 1px dashed rgba(167,139,250,0.35); outline-offset: -2px; }
+  .win-topbar .brand-left, .win-tabsbar.b1-top .brand-left { cursor: default; }
+  .brand-drag-wrap { height: 100%; display: flex; align-items: center; }
+
+  .tabs-list { display: flex; align-items: center; height: 100%; overflow: hidden; flex-shrink: 0; }
+  .win-tabsbar:not(.b1-top) .tabs-list { flex: 1; }
+  .tab-item {
+    height: 100%; display: flex; align-items: center; gap: 7px; padding: 0 12px;
+    border-right: 1px solid #262530; font-size: 12px; color: #a9a3bd; cursor: pointer; user-select: none; position: relative; flex-shrink: 0;
+  }
+  .tab-item.active { background: #25232f; color: #f4efff; }
+  .tab-item.active::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: #a78bfa; }
+  .tab-item .dot-blue { width: 11px; height: 11px; border-radius: 2px; background: rgba(96,165,250,0.2); border: 1.2px solid #60a5fa; display: inline-block; }
+  .tab-close { font-size: 13px; color: #7d7794; margin-left: 3px; padding: 0 2px; border-radius: 3px; }
+  .tab-item:hover .tab-close { color: #fff; background: rgba(255,255,255,0.1); }
+  .tab-new { padding: 0 12px; color: #9c94b8; font-size: 14px; cursor: pointer; }
+
+  /* 三按钮样式 1：经典直角贴边（关闭悬停红） */
+  .wc { display: flex; align-items: center; height: 100%; flex-shrink: 0; margin-left: auto; }
+  .wc button { border: none; background: transparent; color: #d2cce6; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: background 0.12s, color 0.12s; padding: 0; }
+  .wc button svg { display: block; }
+  .wc.s1 button { width: 45px; height: 100%; border-radius: 0; }
+  .wc.s1 button:hover { background: rgba(255,255,255,0.1); color: #fff; }
+  .wc.s1 button.close:hover { background: #e81123; color: #ffffff; }
+
+  /* 三按钮样式 2：圆润小胶囊 */
+  .wc.s2 { gap: 6px; padding-right: 12px; }
+  .wc.s2 button { width: 30px; height: 22px; border-radius: 11px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.06); color: #cfc8e8; }
+  .wc.s2 button:hover { background: rgba(167,139,250,0.22); border-color: rgba(167,139,250,0.4); color: #fff; }
+  .wc.s2 button.close:hover { background: #e5484d; border-color: #e5484d; color: #fff; }
+
+  /* 三按钮样式 3：圆角留缝方钮 */
+  .wc.s3 { gap: 4px; padding-right: 10px; }
+  .wc.s3 button { width: 36px; height: 26px; border-radius: 6px; }
+  .wc.s3 button:hover { background: rgba(255,255,255,0.1); color: #fff; }
+  .wc.s3 button.close:hover { background: #e81123; color: #fff; }
+
+  /* 面包屑副栏与正文 */
+  .pane-sub { height: 32px; background: #1f1e27; border-bottom: 1px solid #2c2b36; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; font-size: 11.5px; color: #b5aecb; flex-shrink: 0; }
+  .crumb b { color: #f0ebff; font-weight: 600; }
+  .mode-pill { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #d8ccff; background: rgba(124,58,237,0.15); border: 1px solid rgba(139,92,246,0.3); border-radius: 999px; padding: 3px 10px; }
+  .mode-pill i { width: 6px; height: 6px; border-radius: 50%; background: #a78bfa; display: inline-block; }
+
+  .body-wrap { display: flex; min-height: 330px; }
+  .side { width: 256px; background: #181820; border-right: 1px solid #2a2934; flex-shrink: 0; padding: 10px; font-size: 12px; }
+  .side-title { color: #e8e4f5; font-weight: 700; margin-bottom: 10px; font-size: 13px; }
+  .side-row { padding: 5px 8px; border-radius: 5px; color: #c3bed4; display: flex; align-items: center; gap: 7px; margin-bottom: 1px; }
+  .side-row.active { background: rgba(124,58,237,0.28); color: #fff; }
+  .ed { flex: 1; padding: 16px 24px; font-size: 13.5px; line-height: 2; color: #d2cede; }
+  .ed h3 { color: #e58a94; font-size: 20px; margin: 2px 0 10px; }
+  .hl-demo { background: rgba(250,204,21,0.22); color: #fde68a; border-radius: 3px; }
+  .statusbar { height: 27px; background: #16161b; border-top: 1px solid #2b2a34; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; font-size: 11px; color: #9e99b0; }
+  .gear-dot { color: #c4b5fd; font-size: 13px; margin-left: 10px; }
+
+  .toast-sim { position: absolute; left: 50%; top: 16px; transform: translateX(-50%); background: rgba(40, 35, 62, 0.96); border: 1px solid rgba(139,92,246,0.45); color: #efeaff; font-size: 12px; padding: 9px 16px; border-radius: 9px; z-index: 20; box-shadow: 0 8px 24px rgba(0,0,0,0.4); max-width: 86%; line-height: 1.6; }
+  .toast-sim button { margin-left: 12px; background: #7c3aed; color: #fff; border: none; border-radius: 5px; padding: 3px 10px; cursor: pointer; font-size: 11px; }
+
+  .footer-bar { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(22, 21, 30, 0.97); backdrop-filter: blur(10px); border-top: 1px solid #3c3654; padding: 14px 30px; display: flex; align-items: center; justify-content: space-between; gap: 20px; z-index: 50; }
+  .footer-text { font-size: 13.5px; color: #e9e4ff; line-height: 1.5; }
+  .footer-text b { color: #c4b5fd; }
+  .copy-btn { flex-shrink: 0; background: #7c3aed; color: white; border: none; padding: 10px 20px; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .copy-btn:hover { background: #8b5cf6; }
+</style>
+</head>
+<body>
+
+<h1>F-57 · 无边框全自绘顶栏（方案 ③）选型预览</h1>
+<div class="sub">
+  去掉系统白色标题栏后，窗口最上面这一行将由我们自己的界面绘制。下面三个维度可以<strong>自由混搭</strong>，② 区的 1:1 仿真软件窗口会立即变成你选的样子。<br/>
+  你可以<strong>直接点击仿真窗口右上角的「— □ ×」</strong>试试效果（最大化按钮会在 <code>□</code> 和 <code>❐</code> 还原图标之间自动切换），也可以点击不同标签看顶栏文字和底部路径联动。
+</div>
+
+<div class="opts-row">
+  <div class="opt-group">
+    <div class="opt-group-title">① 顶栏怎么摆？ <span class="tag">影响整体高度与空间</span></div>
+    <div class="choice-list" id="layoutChoices">
+      <div class="choice selected" data-group="layout" data-val="B1">
+        <div>
+          <div class="choice-name">摆法 B1：与标签栏融合成一行（最像 Obsidian / VS Code）</div>
+          <div class="choice-desc">最顶行左边是小图标标识 + 标签页，中间留拖拽区，最右紧贴边缘放 — □ ×。<b>省掉一整行高度（多出约 32px 正文空间）</b>，彻底融为一体。</div>
+        </div>
+      </div>
+      <div class="choice" data-group="layout" data-val="B2">
+        <div>
+          <div class="choice-name">摆法 B2：标签栏上方独立一条 32px 细顶栏</div>
+          <div class="choice-desc">顶栏专门放标识 + 拖拽区 + 三个窗口按钮；下面保留现在完整的标签栏。<b>标签栏不被挤占、看着最熟悉</b>，但整体高度跟现在差不多。</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="opt-group">
+    <div class="opt-group-title">② 右侧三个窗口按钮样式 <span class="tag">— □ ×</span></div>
+    <div class="choice-list" id="btnChoices">
+      <div class="choice selected" data-group="btnStyle" data-val="s1">
+        <div>
+          <div class="choice-name">样式 1：经典直角贴边 · 关闭悬停变红（推荐）</div>
+          <div class="choice-desc">紧贴窗口最右上角，大小和位置跟 Windows 原生按钮一模一样，肌肉记忆零适应；关闭键悬停变醒目红。</div>
+        </div>
+        <div class="choice-preview" style="background:#1d1c26;border-radius:5px;">
+          <span style="width:34px;height:24px;display:inline-flex;align-items:center;justify-content:center;color:#d2cce6;"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M0 5h10" stroke="currentColor" stroke-width="1.1"/></svg></span>
+          <span style="width:34px;height:24px;display:inline-flex;align-items:center;justify-content:center;color:#d2cce6;"><svg width="10" height="10" viewBox="0 0 10 10"><rect x="0.6" y="0.6" width="8.8" height="8.8" fill="none" stroke="currentColor" stroke-width="1.1"/></svg></span>
+          <span style="width:34px;height:24px;display:inline-flex;align-items:center;justify-content:center;background:#e81123;color:#fff;border-radius:3px;"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M1 1l8 8M9 1l-8 8" stroke="currentColor" stroke-width="1.1"/></svg></span>
+        </div>
+      </div>
+      <div class="choice" data-group="btnStyle" data-val="s2">
+        <div>
+          <div class="choice-name">样式 2：圆润小胶囊按钮</div>
+          <div class="choice-desc">三个圆滚滚的小胶囊排在右上角（不贴边、留一点缝），半透明底，悬停淡紫/柔红，跟我们圆角 UI 风格很搭。</div>
+        </div>
+        <div class="choice-preview" style="gap:4px;">
+          <span style="width:26px;height:20px;border-radius:10px;background:rgba(255,255,255,0.07);display:inline-flex;align-items:center;justify-content:center;color:#cfc8e8;"><svg width="9" height="9" viewBox="0 0 10 10"><path d="M0 5h10" stroke="currentColor" stroke-width="1.2"/></svg></span>
+          <span style="width:26px;height:20px;border-radius:10px;background:rgba(255,255,255,0.07);display:inline-flex;align-items:center;justify-content:center;color:#cfc8e8;"><svg width="9" height="9" viewBox="0 0 10 10"><rect x="0.8" y="0.8" width="8.4" height="8.4" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></span>
+          <span style="width:26px;height:20px;border-radius:10px;background:#e5484d;display:inline-flex;align-items:center;justify-content:center;color:#fff;"><svg width="9" height="9" viewBox="0 0 10 10"><path d="M1 1l8 8M9 1l-8 8" stroke="currentColor" stroke-width="1.2"/></svg></span>
+        </div>
+      </div>
+      <div class="choice" data-group="btnStyle" data-val="s3">
+        <div>
+          <div class="choice-name">样式 3：圆角留缝方钮</div>
+          <div class="choice-desc">介于 1 和 2 之间：还是方形的符号按钮，但带圆角、彼此留一点间距，关闭悬停变红，精致又克制。</div>
+        </div>
+        <div class="choice-preview" style="gap:4px;">
+          <span style="width:26px;height:20px;border-radius:5px;border:1px solid #38354a;display:inline-flex;align-items:center;justify-content:center;color:#d2cce6;"><svg width="9" height="9" viewBox="0 0 10 10"><path d="M0 5h10" stroke="currentColor" stroke-width="1.1"/></svg></span>
+          <span style="width:26px;height:20px;border-radius:5px;border:1px solid #38354a;display:inline-flex;align-items:center;justify-content:center;color:#d2cce6;"><svg width="9" height="9" viewBox="0 0 10 10"><rect x="0.8" y="0.8" width="8.4" height="8.4" fill="none" stroke="currentColor" stroke-width="1.1"/></svg></span>
+          <span style="width:26px;height:20px;border-radius:5px;background:#e81123;display:inline-flex;align-items:center;justify-content:center;color:#fff;"><svg width="9" height="9" viewBox="0 0 10 10"><path d="M1 1l8 8M9 1l-8 8" stroke="currentColor" stroke-width="1.1"/></svg></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="opt-group">
+    <div class="opt-group-title">③ 顶栏左边放什么标识？ <span class="tag">Logo 用紫霄星环</span></div>
+    <div class="choice-list" id="brandChoices">
+      <div class="choice" data-group="brand" data-val="app">
+        <div>
+          <div class="choice-name">紫霄星环小图标 + Cloudsidian</div>
+          <div class="choice-desc">固定显示软件名（跟 VS Code 左上角放产品名一样），品牌感强。</div>
+        </div>
+      </div>
+      <div class="choice selected" data-group="brand" data-val="file">
+        <div>
+          <div class="choice-name">紫霄星环小图标 + 当前笔记名（随切换标签变化）</div>
+          <div class="choice-desc">比如打开 S4.md 就显示「S4.md」，切到别的标签文字跟着变（跟原系统标题栏显示文件名的习惯一致）。</div>
+        </div>
+      </div>
+      <div class="choice" data-group="brand" data-val="logoOnly">
+        <div>
+          <div class="choice-name">只放紫霄星环小图标（不放文字）</div>
+          <div class="choice-desc">最干净最省空间，把位置全留给标签页和拖动区域，小图标鼠标停上去提示 Cloudsidian。</div>
+        </div>
+      </div>
+    </div>
+    <div class="switch-line">
+      <label class="chk"><input type="checkbox" id="chkDragZones" checked /> 用紫色斜纹标出「可拖动窗口的空白区」</label>
+    </div>
+  </div>
+</div>
+
+<h2><span class="num">④</span>1:1 仿真窗口效果（可直接点击右侧 — □ × 和切换标签试手感）</h2>
+<div class="stage" id="stage">
+  <div class="win" id="simWin">
+    <div id="topRegion"></div>
+    <div class="pane-sub">
+      <div class="crumb" id="crumbText">dev-test-vault › <b>S4.md</b></div>
+      <div class="mode-pill"><i></i>实时预览</div>
+    </div>
+    <div class="body-wrap">
+      <div class="side">
+        <div class="side-title">dev-test-vault</div>
+        <div class="side-row">📁 空文件夹</div>
+        <div class="side-row">📁 子目录</div>
+        <div class="side-row active" id="sideActiveRow">📄 S4.md</div>
+        <div class="side-row">📄 防漏功能体验.md</div>
+        <div class="side-row">📄 欢迎.md</div>
+        <div class="side-row">📄 2026-12-25.md</div>
+      </div>
+      <div class="ed">
+        <h3># <span id="editorTitle">S4 Markdown 全量样式测试集</span></h3>
+        <div>正文区域现在往上延伸到了紫色标注的拖拽区下方，<span class="hl-demo">这就是 ==高亮== 荧光笔效果</span>，整体跟深紫黑窗口浑然一体。</div>
+        <div style="color:#9d96b5;font-size:12.5px;margin-top:8px;">提示：紫色斜纹区域就是将来可以用鼠标按住拖动整个软件窗口的空白区（关闭「斜纹标注」开关可看纯净效果）。</div>
+      </div>
+    </div>
+    <div class="statusbar">
+      <span id="statusPath">当前笔记路径：D:\Thrid_D\dev-test-vault\S4.md</span>
+      <span>● 已保存 &nbsp; 3689 字 &nbsp; Cloudsidian v2.6.0 <span class="gear-dot">⚙</span></span>
+    </div>
+    <div id="simToastSlot"></div>
+  </div>
+</div>
+
+<div class="footer-bar">
+  <div class="footer-text" id="finalText"></div>
+  <button type="button" class="copy-btn" id="copyBtn">复制定稿组合发给我</button>
+</div>
+
+<script>
+  const params = new URLSearchParams(location.search);
+  const state = {
+    layout: params.get('layout') || 'B1',
+    btnStyle: params.get('btn') || 's1',
+    brand: params.get('brand') || 'file',
+    showDrag: params.get('drag') !== '0',
+    simMax: false
+  };
+
+  const tabs = [
+    { name: 'S4.md', title: 'S4 Markdown 全量样式测试集' },
+    { name: '防漏功能体验.md', title: 'Markdown 防漏功能体验笔记' },
+    { name: '2026-12-25.md', title: '2026-12-25 今日日记' }
+  ];
+  let activeTab = 0;
+
+  function icoMin() {
+    return `<svg width="10" height="10" viewBox="0 0 10 10"><path d="M0 5h10" stroke="currentColor" stroke-width="1.1"/></svg>`;
+  }
+  function icoMax(isMax) {
+    if (isMax) {
+      return `<svg width="11" height="11" viewBox="0 0 11 11"><rect x="3.1" y="0.6" width="7.3" height="7.3" fill="none" stroke="currentColor" stroke-width="1.05"/><path d="M0.6 2.8v7.6h7.6" fill="none" stroke="currentColor" stroke-width="1.05"/></svg>`;
+    }
+    return `<svg width="10" height="10" viewBox="0 0 10 10"><rect x="0.6" y="0.6" width="8.8" height="8.8" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>`;
+  }
+  function icoClose() {
+    return `<svg width="10" height="10" viewBox="0 0 10 10"><path d="M1 1l8 8M9 1l-8 8" stroke="currentColor" stroke-width="1.1"/></svg>`;
+  }
+
+  function brandHtml() {
+    const t = tabs[activeTab];
+    const txt = state.brand === 'app' ? 'Cloudsidian' : state.brand === 'file' ? t.name : '';
+    return `<img src="icon-previews/icon-E.svg" alt="" />${txt ? `<span class="brand-text" title="${txt}">${txt}</span>` : ''}`;
+  }
+
+  function tabsHtml() {
+    return tabs.map((t, i) => `<div class="tab-item ${i === activeTab ? 'active' : ''}" data-tab="${i}"><span class="dot-blue"></span>${t.name}<span class="tab-close" title="关闭当前标签">×</span></div>`).join('') + `<div class="tab-new" title="新建标签（预览仅示意）">+</div>`;
+  }
+
+  function controlsHtml() {
+    return `<div class="wc ${state.btnStyle}">
+      <button type="button" data-win="min" title="最小化">${icoMin()}</button>
+      <button type="button" data-win="max" title="${state.simMax ? '还原' : '最大化'}">${icoMax(state.simMax)}</button>
+      <button type="button" class="close" data-win="close" title="关闭">${icoClose()}</button>
+    </div>`;
+  }
+
+  function render() {
+    document.querySelectorAll('.choice').forEach(el => {
+      const g = el.dataset.group, v = el.dataset.val;
+      el.classList.toggle('selected', state[g] === v);
+    });
+    document.getElementById('chkDragZones').checked = state.showDrag;
+    const win = document.getElementById('simWin');
+    win.classList.toggle('show-drag-zones', state.showDrag);
+    win.classList.toggle('sim-max', state.simMax);
+
+    const dragInner = `<span class="drag-hint-text">${state.showDrag ? '← 此处按住可拖动窗口 →' : ''}</span>`;
+    const topEl = document.getElementById('topRegion');
+
+    if (state.layout === 'B1') {
+      topEl.innerHTML = `<div class="win-tabsbar b1-top">
+        <div class="brand-left" title="Cloudsidian">${brandHtml()}</div>
+        <div class="tabs-list">${tabsHtml()}</div>
+        <div class="drag-spacer">${dragInner}</div>
+        ${controlsHtml()}
+      </div>`;
+    } else {
+      topEl.innerHTML = `<div class="win-topbar">
+        <div class="brand-left" title="Cloudsidian">${brandHtml()}</div>
+        <div class="drag-spacer">${dragInner}</div>
+        ${controlsHtml()}
+      </div>
+      <div class="win-tabsbar">
+        <div class="tabs-list">${tabsHtml()}</div>
+      </div>`;
+    }
+
+    const t = tabs[activeTab];
+    document.getElementById('crumbText').innerHTML = `dev-test-vault › <b>${t.name}</b>`;
+    document.getElementById('editorTitle').textContent = t.title;
+    document.getElementById('sideActiveRow').textContent = '📄 ' + t.name;
+    document.getElementById('statusPath').textContent = '当前笔记路径：D:\\Thrid_D\\dev-test-vault\\' + t.name;
+
+    const layoutName = state.layout === 'B1' ? '摆法 B1（顶栏与标签栏融合成一行）' : '摆法 B2（标签栏上方独立 32px 细顶栏）';
+    const btnName = state.btnStyle === 's1' ? '样式 1（经典直角贴边，关闭悬停红）' : state.btnStyle === 's2' ? '样式 2（圆润小胶囊）' : '样式 3（圆角留缝方钮）';
+    const brandName = state.brand === 'app' ? '紫霄星环小图标 + Cloudsidian' : state.brand === 'file' ? '紫霄星环小图标 + 当前笔记名（随标签变化）' : '只放紫霄星环小图标';
+    document.getElementById('finalText').innerHTML =
+      `F-57 无边框自绘顶栏定稿：<b>摆法 = ${layoutName}</b> ＋ <b>按钮样式 = ${btnName}</b> ＋ <b>左侧标识 = ${brandName}</b>（窗口三按钮真实控制最小化/最大化切换/关闭整个软件，最大化时图标自动切为双框还原；Ctrl+W 仍只关标签；沿用 F-37 窗口记忆保护）`;
+  }
+
+  document.querySelectorAll('.choice').forEach(el => {
+    el.addEventListener('click', () => {
+      state[el.dataset.group] = el.dataset.val;
+      render();
+    });
+  });
+  document.getElementById('chkDragZones').addEventListener('change', e => {
+    state.showDrag = e.target.checked;
+    render();
+  });
+
+  function showToast(html, sticky = false) {
+    const slot = document.getElementById('simToastSlot');
+    slot.innerHTML = `<div class="toast-sim">${html}${sticky ? '<button type="button" id="closeToastBtn">知道了</button>' : ''}</div>`;
+    if (sticky) {
+      document.getElementById('closeToastBtn').onclick = () => { slot.innerHTML = ''; };
+    } else {
+      setTimeout(() => { slot.innerHTML = ''; }, 2400);
+    }
+  }
+
+  document.getElementById('topRegion').addEventListener('click', e => {
+    const tabEl = e.target.closest('.tab-item');
+    if (tabEl) {
+      // 点标签上的 × 只在预览里提示，不切整个窗口
+      if (e.target.classList.contains('tab-close')) {
+        showToast('在真实软件里：点标签上的 <b>×</b>（或按 Ctrl+W）只关闭这一个笔记标签，绝不退出整个软件。');
+        return;
+      }
+      activeTab = Number(tabEl.dataset.tab);
+      render();
+      return;
+    }
+    const btn = e.target.closest('[data-win]');
+    if (!btn) return;
+    const action = btn.dataset.win;
+    if (action === 'min') {
+      showToast('已模拟「最小化」：真实软件里窗口会收进 Windows 任务栏，点任务栏图标即可恢复。');
+    } else if (action === 'max') {
+      state.simMax = !state.simMax;
+      render();
+      showToast(state.simMax
+        ? '已模拟「最大化」：中间按钮图标已自动切换为<b>双框还原图标 ❐</b>，再点一次即可还原窗口。'
+        : '已模拟「还原」：窗口回到普通大小，中间按钮图标恢复为单框 □。');
+    } else if (action === 'close') {
+      showToast('这是右上角的「关闭整个软件窗口」按钮（跟原系统 × 一样）：点它会关闭整个软件并保存安全窗口尺寸位置（F-37）。<br/>只想关掉当前笔记的话，请用标签上的 × 或 Ctrl+W。', true);
+    }
+  });
+
+  document.getElementById('copyBtn').addEventListener('click', async () => {
+    const text = document.getElementById('finalText').innerText;
+    try { await navigator.clipboard.writeText(text); } catch {
+      const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+    }
+    const btn = document.getElementById('copyBtn');
+    btn.textContent = '✓ 已复制，直接粘贴发给我';
+    setTimeout(() => { btn.textContent = '复制定稿组合发给我'; }, 1800);
+  });
+
+  render();
+</script>
+</body>
+</html>

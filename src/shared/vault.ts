@@ -1,6 +1,7 @@
 // 共享契约层：只放纯类型与字符串常量，禁止 import Node / Electron 运行时模块
 import type { AppSettings } from './settings'
 import type { SearchInVaultResult } from './search'
+import type { WindowControlApi } from './window'
 
 export const VAULT_IPC = {
   pickDirectory: 'vault:pickDirectory',
@@ -50,7 +51,7 @@ export interface VaultState {
   lastNotePath?: string | null
   /** 已持久化的左侧栏宽度（合法像素值） */
   sidebarWidth?: number
-  /** 已校验规范化的应用设置（当前共 10 项，见 shared/settings.ts） */
+  /** 已校验规范化的应用设置（当前共 11 项，见 shared/settings.ts） */
   settings: AppSettings
 }
 
@@ -78,7 +79,7 @@ export interface PasteClipboardResult {
 }
 
 /** window.api 的类型契约：preload 实现和渲染端 Window 声明共用这一份 */
-export interface VaultApi {
+export interface VaultApi extends WindowControlApi {
   /** 两段式第一步：仅弹出系统选目录框返回选中路径（取消返回 null），不修改当前仓库状态 */
   pickVaultDirectory: () => Promise<string | null>
   /** 两段式第二步：确认旧仓库草稿已保存后，正式切换当前仓库并返回新仓库状态 */
