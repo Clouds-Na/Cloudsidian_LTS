@@ -150,7 +150,7 @@ const extraStyles = EditorView.baseTheme({
     color: DEFAULT_SYNTAX_TOKEN_COLORS.codeBlockLangBadge,
     lineHeight: '1.4'
   },
-  // F-59 / F-61 代码语法高亮占位配色（Python 与 C 系五语言共用）（集中定义在 syntaxTheme.ts，V4 主题系统可整体替换色表）
+  // 代码语法高亮占位配色（当前全部 15 种语言共用 .lp-code-* 类；集中定义在 syntaxTheme.ts，V4 主题系统可整体替换色表）
   '& .lp-code-kw': {
     color: DEFAULT_SYNTAX_TOKEN_COLORS.keyword
   },

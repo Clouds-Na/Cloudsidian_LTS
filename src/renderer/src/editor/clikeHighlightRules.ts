@@ -1,8 +1,10 @@
-// 界面层 · C 系花括号语言代码块高亮纯规则（F-61：JS / TS / Java / C++ / C）
-// 设计：1 套通用配置驱动词法引擎 + 5 份语言参数配置表（关键字、常量、特殊变量、是否预处理、是否反引号模板串），
-// 避免为 5 种同族语言复制 5 份重复扫描代码。零 Vue / DOM / Electron 运行时依赖，可在纯 Node 直接编译单测。
+// 界面层 · C 系花括号语言代码块高亮纯规则（F-61：JS / TS / Java / C++ / C；F-62：C# / Go / Kotlin / Dart）
+// 设计：1 套通用配置驱动词法引擎 + 9 份语言参数配置表（关键字、常量、特殊变量、预处理与字符串特性开关），
+// 避免为同族语言复制多份扫描代码。新增特性开关均为可选缺省关闭，保证 F-61 已上线语言行为零变化。
+// 零 Vue / DOM / Electron 运行时依赖，可在纯 Node 直接编译单测。
 
-export type CLikeLanguageKind = 'javascript' | 'typescript' | 'java' | 'cpp' | 'c'
+export type CLikeLanguageKind =
+  'javascript' | 'typescript' | 'java' | 'cpp' | 'c' | 'csharp' | 'go' | 'kotlin' | 'dart'
 
 export type CLikeTokenRole = 'keyword' | 'string' | 'comment' | 'number' | 'constant' | 'special'
 
@@ -16,10 +18,20 @@ interface CLikeLanguageConfig {
   keywords: ReadonlySet<string>
   constants: ReadonlySet<string>
   specials: ReadonlySet<string>
-  /** 是否支持行首 # 预处理指令（仅 C/C++ 开启；JS/Java 无此概念） */
+  /** 是否支持行首 # 预处理指令（C/C++/C# 开启（仅 C/C++ 带尖括号头文件特判）） */
   hasPreprocessor: boolean
-  /** 是否支持反引号跨行模板字符串（JS/TS 开启） */
+  /** 是否支持反引号跨行模板字符串（JS/TS 开启；Go 开启原始反引号并配 backtickEscapes=false） */
   hasBacktickTemplate: boolean
+  /** 反引号内是否把反斜杠视为转义符（JS/TS 缺省为 true；Go 原始反引号传 false） */
+  backtickEscapes?: boolean
+  /** 三引号多行字符串定界符列表（Kotlin/Dart 开启；先于普通引号判断） */
+  tripleQuoteMarks?: readonly string[]
+  /** C# 逐字字符串 @ 双引号形式（含 $ 组合前缀）：允许跨行、反斜杠不转义、连续两个双引号不闭合 */
+  hasVerbatimString?: boolean
+  /** C# 插值字符串 $ 前缀双引号形式（整段字符串色，$ 前缀一起收入） */
+  hasDollarString?: boolean
+  /** Dart 原始字符串 r 前缀加引号形式（仅 r 后紧跟引号触发，反斜杠不转义） */
+  hasRawPrefix?: boolean
 }
 
 function toSet(words: string): ReadonlySet<string> {
@@ -74,13 +86,56 @@ const C_LIKE_CONFIGS: Record<CLikeLanguageKind, CLikeLanguageConfig> = {
     specials: toSet(''),
     hasPreprocessor: true,
     hasBacktickTemplate: false
+  },
+  csharp: {
+    keywords: toSet(
+      'abstract as base bool break byte case catch char checked class const continue decimal default delegate do double else enum event explicit extern finally fixed float for foreach goto if implicit in int interface internal is lock long namespace new object operator out override params private protected public readonly ref return sbyte sealed short sizeof stackalloc static string struct switch throw try typeof uint ulong unchecked unsafe ushort using virtual void volatile while async await dynamic var get set'
+    ),
+    constants: toSet('true false null'),
+    specials: toSet('this'),
+    hasPreprocessor: true,
+    hasBacktickTemplate: false,
+    hasVerbatimString: true,
+    hasDollarString: true
+  },
+  go: {
+    // Go 官方 25 个硬关键字全集
+    keywords: toSet(
+      'break default func interface select case defer go map struct chan else goto package switch const fallthrough if range type continue for import return var'
+    ),
+    constants: toSet('true false nil'),
+    specials: toSet(''),
+    hasPreprocessor: false,
+    hasBacktickTemplate: true,
+    backtickEscapes: false
+  },
+  kotlin: {
+    keywords: toSet(
+      'as break catch class companion const constructor continue data do else enum final finally for fun if import in init inline interface internal is lateinit object open operator out override package private protected public return sealed super throw try typealias val var when where while'
+    ),
+    constants: toSet('true false null'),
+    specials: toSet('this'),
+    hasPreprocessor: false,
+    hasBacktickTemplate: false,
+    tripleQuoteMarks: ['"""']
+  },
+  dart: {
+    keywords: toSet(
+      'abstract as assert async await break case catch class const continue covariant default do dynamic else enum export extends extension external factory final finally for get if implements import in interface is late library mixin new on operator part required rethrow return set show static super switch throw try typedef var void while with yield int double num bool String'
+    ),
+    constants: toSet('true false null'),
+    specials: toSet('this'),
+    hasPreprocessor: false,
+    hasBacktickTemplate: false,
+    tripleQuoteMarks: ['"""', "'''"],
+    hasRawPrefix: true
   }
 }
 
 /**
  * 通用 C 系词法扫描：
  * - 输入必须是单个代码块正文的完整文本（不要按视口从半截截断，确保开头在视口上方的跨行块注释或模板串状态完整）；
- * - 优先级顺序：空白换行 → // 行注释 / /* *\/ 块注释 → 行首预处理（仅 C/C++）→ 双/单引号字符串与反引号模板 → 标识符查表 → 数字 → 其它标点跳过；
+ * - 优先级顺序：空白换行 → // 行注释 / /* *\/ 块注释 → 行首预处理（仅 C/C++）→ 三引号/逐字/前缀/普通引号/反引号字符串 → 标识符查表 → 数字 → 其它标点跳过；
  * - 字符串与注释优先于关键字，注释内的 // 或引号、字符串内的 // 或注释符均不会串状态。
  */
 export function computeCLikeTokens(kind: CLikeLanguageKind, codeText: string): CLikeTokenRange[] {
@@ -130,7 +185,7 @@ export function computeCLikeTokens(kind: CLikeLanguageKind, codeText: string): C
       continue
     }
 
-    // 2. C/C++ 行首预处理指令（# 不是注释！只认行首 #，指令头染 special，#include <...> 头文件名染 string）
+    // 2. 行首 # 预处理指令（# 不是注释！只认行首 #，指令头染 special，#include <...> 头文件名染 string）
     if (cfg.hasPreprocessor && ch === '#' && atLineStart) {
       const start = i
       i++ // 跳过 #
@@ -138,7 +193,7 @@ export function computeCLikeTokens(kind: CLikeLanguageKind, codeText: string): C
       push(start, i, 'special')
       const directiveWord = codeText.slice(start + 1, i).toLowerCase()
 
-      if (directiveWord === 'include') {
+      if (directiveWord === 'include' && (kind === 'cpp' || kind === 'c')) {
         let j = i
         while (j < n && (codeText[j] === ' ' || codeText[j] === '\t')) j++
         if (codeText[j] === '<') {
@@ -155,7 +210,95 @@ export function computeCLikeTokens(kind: CLikeLanguageKind, codeText: string): C
       continue
     }
 
-    // 3. 字符串 / 字符字面量 / JS 模板字符串（\ 转义跳过下一字符；非反引号遇裸换行停止防漏引号吞代码）
+    // 3a. 三引号多行字符串（F-62 Kotlin/Dart）：必须先于普通单双引号识别
+    if (cfg.tripleQuoteMarks && (ch === '"' || ch === "'")) {
+      let matchedDelim: string | null = null
+      for (const delim of cfg.tripleQuoteMarks) {
+        if (codeText.startsWith(delim, i)) {
+          matchedDelim = delim
+          break
+        }
+      }
+      if (matchedDelim) {
+        const start = i
+        i += 3
+        while (i < n) {
+          if (codeText[i] === '\\') {
+            i = i + 1 < n ? i + 2 : i + 1
+            continue
+          }
+          if (codeText.startsWith(matchedDelim, i)) {
+            i += 3
+            break
+          }
+          i++
+        }
+        push(start, i, 'string')
+        atLineStart = false
+        continue
+      }
+    }
+
+    // 3b. C# 逐字字符串（@ 前缀双引号，含 $@ 与 @$ 组合）：允许跨行、反斜杠不转义、两个连续双引号不闭合
+    if (cfg.hasVerbatimString && (ch === '@' || ch === '$')) {
+      let prefixLen = 0
+      if (ch === '@' && codeText[i + 1] === '"') prefixLen = 2
+      else if (
+        (ch === '$' && codeText[i + 1] === '@' && codeText[i + 2] === '"') ||
+        (ch === '@' && codeText[i + 1] === '$' && codeText[i + 2] === '"')
+      ) {
+        prefixLen = 3
+      }
+      if (prefixLen > 0) {
+        const start = i
+        i += prefixLen
+        while (i < n) {
+          if (codeText[i] === '"') {
+            if (codeText[i + 1] === '"') {
+              i += 2
+              continue
+            }
+            i++
+            break
+          }
+          i++
+        }
+        push(start, i, 'string')
+        atLineStart = false
+        continue
+      }
+    }
+
+    // 3c. 单字符前缀字符串：C# $ 双引号串（含转义）或 Dart r 原始串（反斜杠不转义，仅 r 紧跟引号触发不误吞 result）
+    if (
+      (cfg.hasDollarString && ch === '$' && codeText[i + 1] === '"') ||
+      (cfg.hasRawPrefix &&
+        (ch === 'r' || ch === 'R') &&
+        (codeText[i + 1] === '"' || codeText[i + 1] === "'"))
+    ) {
+      const isRaw = ch === 'r' || ch === 'R'
+      const q = codeText[i + 1]
+      const start = i
+      i += 2
+      while (i < n) {
+        const c = codeText[i]
+        if (!isRaw && c === '\\') {
+          i = i + 1 < n ? i + 2 : i + 1
+          continue
+        }
+        if (c === '\n' || c === '\r') break
+        if (c === q) {
+          i++
+          break
+        }
+        i++
+      }
+      push(start, i, 'string')
+      atLineStart = false
+      continue
+    }
+
+    // 3d. 普通字符串 / 字符字面量（\ 转义跳过下一字符；遇裸换行停止防漏引号吞代码）
     if (ch === '"' || ch === "'") {
       const q = ch
       const start = i
@@ -183,7 +326,8 @@ export function computeCLikeTokens(kind: CLikeLanguageKind, codeText: string): C
       i++
       while (i < n) {
         const c = codeText[i]
-        if (c === '\\') {
+        // Go 原始反引号 backtickEscapes=false 时反斜杠不当转义，见到反引号立即闭合；JS/TS 缺省转义保持原行为
+        if (c === '\\' && cfg.backtickEscapes !== false) {
           i = i + 1 < n ? i + 2 : i + 1
           continue
         }

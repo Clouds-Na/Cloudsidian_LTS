@@ -15,7 +15,7 @@ export interface AppSettings {
   autosaveDelayMs: number
   /** 文件树缩进引导竖线显示开关 */
   showTreeGuides: boolean
-  /** 路径面包屑副栏显示开关（隐藏时模式按钮自动挪到标签栏右侧） */
+  /** 路径面包屑副栏显示开关（隐藏时模式按钮自动挪到顶栏右侧窗口按钮左边） */
   showBreadcrumb: boolean
   /** 文件树小箭头展开/收起旋转过渡动画开关 */
   treeArrowAnim: boolean

@@ -5,8 +5,13 @@
 
 import { computeCLikeTokens } from './clikeHighlightRules'
 import type { CLikeLanguageKind } from './clikeHighlightRules'
+import { computeMarkupTokens } from './markupHighlightRules'
+import type { MarkupLanguageKind } from './markupHighlightRules'
+import { computeCssTokens, computeJsonTokens } from './styleDataHighlightRules'
+import type { StyleDataLanguageKind } from './styleDataHighlightRules'
 
-export type CodeHighlightKind = 'python' | CLikeLanguageKind
+export type CodeHighlightKind =
+  'python' | CLikeLanguageKind | MarkupLanguageKind | StyleDataLanguageKind
 
 export interface ResolvedCodeBlockLanguage {
   /** 围栏首行取出的原始首个语言词（去空白、未转小写） */
@@ -20,7 +25,7 @@ export interface ResolvedCodeBlockLanguage {
 /** Python 围栏标签别名表（保留导出供外部参考） */
 export const PYTHON_LANG_ALIASES = ['python', 'py', 'python3', 'py3'] as const
 
-/** 六语言标签别名注册表（别名统一小写；加新语言在此追加一行配置即可） */
+/** 代码块高亮语言别名注册表（别名统一小写；当前支持 15 种语言；加新语言在此追加配置即可） */
 const CODE_LANGUAGE_ALIAS_GROUPS: ReadonlyArray<{
   kind: CodeHighlightKind
   badge: string
@@ -31,7 +36,16 @@ const CODE_LANGUAGE_ALIAS_GROUPS: ReadonlyArray<{
   { kind: 'typescript', badge: 'TypeScript', aliases: ['ts', 'typescript'] },
   { kind: 'java', badge: 'Java', aliases: ['java'] },
   { kind: 'cpp', badge: 'C++', aliases: ['cpp', 'c++', 'cc', 'cxx', 'hpp'] },
-  { kind: 'c', badge: 'C', aliases: ['c', 'h'] }
+  { kind: 'c', badge: 'C', aliases: ['c', 'h'] },
+  { kind: 'csharp', badge: 'C#', aliases: ['cs', 'csharp', 'c#'] },
+  { kind: 'go', badge: 'Go', aliases: ['go', 'golang'] },
+  { kind: 'kotlin', badge: 'Kotlin', aliases: ['kt', 'kotlin'] },
+  { kind: 'dart', badge: 'Dart', aliases: ['dart'] },
+  { kind: 'html', badge: 'HTML', aliases: ['html', 'htm'] },
+  { kind: 'xml', badge: 'XML', aliases: ['xml'] },
+  { kind: 'vue', badge: 'Vue', aliases: ['vue'] },
+  { kind: 'css', badge: 'CSS', aliases: ['css'] },
+  { kind: 'json', badge: 'JSON', aliases: ['json', 'jsonc'] }
 ]
 
 const ALIAS_LOOKUP = new Map<string, { kind: CodeHighlightKind; badge: string }>()
@@ -44,7 +58,7 @@ for (const group of CODE_LANGUAGE_ALIAS_GROUPS) {
 /**
  * 解析代码块首行语言信息串（CodeInfo 文本）：
  * - 取 trim 后第一个空白分隔词作为语言词（自动剥离 `js {1,3}` 之类的附加参数尾巴，'+' 号原样保留）；
- * - 命中六语言别名（忽略大小写）时返回对应 highlightKind 与规范角标（如 C++ / c++ / Cpp 都识别为 cpp、角标统一 'C++'）；
+ * - 命中已支持语言别名（忽略大小写，当前共 15 种语言）时返回对应 highlightKind 与规范角标（如 C++ / c++ / Cpp 都识别为 cpp、角标统一 'C++'）；
  * - 空标签（或以 `{` 开头的纯参数首词）角标为 `code`、不着色；其它未知标签角标显示原文首词、正文不着色。
  */
 export function resolveCodeBlockLanguage(
@@ -72,7 +86,7 @@ export interface PythonTokenRange {
   role: PythonTokenRole
 }
 
-/** 代码语法高亮角色到 CodeMirror 装饰类名的映射（Python 与 C 系六语言共用同一组颜色类，颜色统一取自 syntaxTheme.ts） */
+/** 代码语法高亮角色到 CodeMirror 装饰类名的映射（当前全部 15 种语言共用同一组颜色类，颜色统一取自 syntaxTheme.ts） */
 export const CODE_ROLE_CLASS_NAMES: Record<PythonTokenRole, string> = {
   keyword: 'lp-code-kw',
   string: 'lp-code-str',
@@ -274,12 +288,17 @@ export function computePythonTokens(codeText: string): PythonTokenRange[] {
 }
 
 /**
- * 按识别出的代码语言分发到对应词法扫描器（F-59 Python 与 F-61 五种 C 系语言统一入口）
+ * 按识别出的代码语言分发到对应词法扫描器（Python / 9 种 C 系 / HTML、XML、Vue 标记 / CSS、JSON 样式与数据统一入口，共 15 种）
  */
 export function computeLanguageCodeTokens(
   kind: CodeHighlightKind,
   codeText: string
 ): PythonTokenRange[] {
   if (kind === 'python') return computePythonTokens(codeText)
+  if (kind === 'html' || kind === 'xml' || kind === 'vue') {
+    return computeMarkupTokens(kind, codeText)
+  }
+  if (kind === 'css') return computeCssTokens(codeText)
+  if (kind === 'json') return computeJsonTokens(codeText)
   return computeCLikeTokens(kind, codeText)
 }
