@@ -1,7 +1,7 @@
 // 界面层 · CodeMirror 6 扩展组合工厂（纯 TS，不 import Vue、不碰 window.api）
 // S1 阶段：只做源码模式（行号、语法高亮、撤销历史、快捷键），不做任何符号隐藏装饰。
 import type { Extension } from '@codemirror/state'
-import { Prec } from '@codemirror/state'
+import { Compartment, Prec } from '@codemirror/state'
 import {
   EditorView,
   ViewPlugin,
@@ -20,6 +20,9 @@ import { GFM } from '@lezer/markdown'
 import { oneDark } from '@codemirror/theme-one-dark'
 import { searchSetup } from './searchSetup'
 import { smartEnterContinue } from './enterContinue'
+
+/** 软换行动态开关 Compartment（F-40）：EditorPane 在设置变化或切标签恢复缓存后统一 reconfigure 对齐 */
+export const lineWrapCompartment = new Compartment()
 
 export interface EditorExtensionHandlers {
   /** 用户在编辑器内产生真实文档变更时回调（切换文件 setState 不触发 updateListener 的 docChanged） */
@@ -128,7 +131,10 @@ function preserveSelectionOnExternalFocus(): Extension {
   )
 }
 
-export function createEditorExtensions(handlers: EditorExtensionHandlers): Extension[] {
+export function createEditorExtensions(
+  handlers: EditorExtensionHandlers,
+  lineWrapEnabled = true
+): Extension[] {
   return [
     preserveSelectionOnExternalFocus(),
     // 最高优先级绑定保存：保证 100% 拦截，不触发浏览器/系统「另存为」
@@ -152,8 +158,8 @@ export function createEditorExtensions(handlers: EditorExtensionHandlers): Exten
     dropCursor(),
     bracketMatching(),
     highlightActiveLine(),
-    // 软换行（显示层折行，不在磁盘 Markdown 里插入换行符）
-    EditorView.lineWrapping,
+    // 软换行（显示层折行，不在磁盘 Markdown 里插入换行符；用 Compartment 支持设置热切）
+    lineWrapCompartment.of(lineWrapEnabled ? EditorView.lineWrapping : []),
     // Ctrl+F 查找替换面板、中文短语与深色主题（自带 searchKeymap）
     searchSetup(),
     // 智能回车：markdown() 默认会用 Prec.high 挂载官方 markdownKeymap（会盖过普通 keymap），

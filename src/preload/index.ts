@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 import { NOTE_IPC, VAULT_IPC, VAULT_WATCH_CHANNEL } from '../shared/vault'
+import type { AppSettings } from '../shared/settings'
 import type {
   ExternalVaultEvent,
   NoteContentResult,
@@ -21,6 +22,8 @@ const api: VaultApi = {
     ipcRenderer.invoke(VAULT_IPC.rememberNote, fullPath),
   saveSidebarWidth: (width: number): Promise<number> =>
     ipcRenderer.invoke(VAULT_IPC.saveSidebarWidth, width),
+  saveSettings: (patch: Partial<AppSettings>): Promise<AppSettings> =>
+    ipcRenderer.invoke(VAULT_IPC.saveSettings, patch),
   onVaultExternalEvent: (callback: (event: ExternalVaultEvent) => void): (() => void) => {
     const listener = (_event: unknown, data: ExternalVaultEvent): void => {
       callback(data)

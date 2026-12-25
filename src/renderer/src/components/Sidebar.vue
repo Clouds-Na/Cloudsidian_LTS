@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import type { VaultNode } from '../../../shared/vault'
+import { computeRowGuideOffsets } from '../treeGuideRules'
 import {
   chooseVaultAction,
   createFolderAction,
@@ -19,6 +20,8 @@ import {
 interface FlatRow {
   node: VaultNode
   depth: number
+  /** 该行应显示的缩进引导竖线中心 X 坐标（相对 li 左边缘像素，F-50 方案 A） */
+  guides: number[]
 }
 
 // 当前激活文件变化时（含快速打开深层文件自动展开后），确保左侧高亮项在可视区域内
@@ -31,20 +34,27 @@ watch(
   }
 )
 
-// 树按展开状态压扁成带深度的列表，避免写递归组件
+// 树按展开状态压扁成带深度的列表（并算出各行归属竖线位置），避免写递归组件
 const visibleRows = computed<FlatRow[]>(() => {
-  const result: FlatRow[] = []
+  const base: Array<{ node: VaultNode; depth: number; isDirectory: boolean; isExpanded: boolean }> =
+    []
   const expanded = new Set(workspace.expandedPaths)
   const walk = (list: VaultNode[], depth: number): void => {
     for (const node of list) {
-      result.push({ node, depth })
-      if (node.isDirectory && node.children && expanded.has(node.fullPath)) {
+      const isExpanded = Boolean(node.isDirectory && expanded.has(node.fullPath))
+      base.push({ node, depth, isDirectory: node.isDirectory, isExpanded })
+      if (node.isDirectory && node.children && isExpanded) {
         walk(node.children, depth + 1)
       }
     }
   }
   walk(workspace.nodes, 0)
-  return result
+  const guideOffsets = computeRowGuideOffsets(base, { show: workspace.showTreeGuides })
+  return base.map((row, i) => ({
+    node: row.node,
+    depth: row.depth,
+    guides: guideOffsets[i] ?? []
+  }))
 })
 
 const vaultName = computed<string>(() => {
@@ -181,7 +191,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <aside class="sidebar" :style="{ width: workspace.sidebarWidth + 'px' }">
+  <aside
+    class="sidebar"
+    :class="{ 'no-arrow-anim': !workspace.treeArrowAnim }"
+    :style="{ width: workspace.sidebarWidth + 'px' }"
+  >
     <div class="vault-bar">
       <span class="vault-name" :title="workspace.rootPath ?? ''">{{ vaultName }}</span>
       <button
@@ -320,6 +334,13 @@ onBeforeUnmount(() => {
           @click="handleRowClick(row.node, $event)"
           @contextmenu.stop="openContextMenu(row.node, $event)"
         >
+          <span
+            v-for="gx in row.guides"
+            :key="gx"
+            class="tree-guide-line"
+            :style="{ left: gx + 'px' }"
+            aria-hidden="true"
+          ></span>
           <span
             class="tree-arrow"
             :class="{
@@ -593,6 +614,7 @@ onBeforeUnmount(() => {
 }
 
 .file-item {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -606,6 +628,16 @@ onBeforeUnmount(() => {
   overflow: hidden;
   cursor: pointer;
   user-select: none;
+}
+
+/* F-50 方案 A 缩进引导竖线：绝对定位不占 flex 宽度、不挡点击，跨行紧贴无缝相连 */
+.tree-guide-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 1px solid rgba(167, 139, 250, 0.22);
+  pointer-events: none;
 }
 
 .tree-svg-icon {
@@ -649,6 +681,11 @@ onBeforeUnmount(() => {
   transition:
     transform 0.16s ease,
     color 0.12s ease;
+}
+
+/* F-40 设置开关关闭小箭头旋转动画时立即变向、无过渡 */
+.sidebar.no-arrow-anim .tree-arrow svg {
+  transition: none;
 }
 
 .file-item:hover .tree-arrow {

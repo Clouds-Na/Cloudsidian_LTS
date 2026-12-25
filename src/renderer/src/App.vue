@@ -4,6 +4,7 @@ import Sidebar from './components/Sidebar.vue'
 import EditorPane from './components/EditorPane.vue'
 import PromptDialog from './components/PromptDialog.vue'
 import QuickOpen from './components/QuickOpen.vue'
+import SettingsModal from './components/SettingsModal.vue'
 import {
   closeTabAction,
   cycleTabAction,
@@ -15,11 +16,12 @@ import {
   saveActiveNote,
   toastState,
   toggleQuickOpen,
+  toggleSettings,
   workspace
 } from './workspace'
 
 function onGlobalKeydown(e: KeyboardEvent): void {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+  if (!workspace.settingsOpen && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
     e.preventDefault()
     void saveActiveNote()
   }
@@ -29,31 +31,41 @@ function onGlobalKeydown(e: KeyboardEvent): void {
   }
 }
 
-// 捕获阶段拦截 Ctrl/Cmd+P（防浏览器打印），以及多标签快捷键 Ctrl+W / Ctrl+Tab（防默认关闭整个窗口）
+// 捕获阶段拦截 Ctrl+,（设置）、Ctrl/Cmd+P（防打印）以及 Ctrl+W / Ctrl+Tab（防默认关闭整个窗口）
 function onCaptureKeydown(e: KeyboardEvent): void {
+  // Ctrl+,：开关设置面板（设置开着时也能用它直接关闭）
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key === ',') {
+    e.preventDefault()
+    e.stopPropagation()
+    toggleSettings()
+    return
+  }
+
+  // Ctrl+P：设置弹窗打开期间忽略，不叠快速找浮层
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'p') {
     e.preventDefault()
     e.stopPropagation()
-    toggleQuickOpen()
+    if (!workspace.settingsOpen) toggleQuickOpen()
     return
   }
 
-  // 弹窗或快速找文件浮层打开时不劫持 Ctrl+W / Ctrl+Tab，避免误关底下标签或焦点异常
-  if (dialogState.visible || quickOpenState.visible) return
-
-  // Ctrl+W：只关闭当前标签页，绝不能把 Electron 软件窗口关掉退出
+  // Ctrl+W：任何弹窗状态下都拦截默认「关闭整个窗口」行为；仅在无弹窗时关闭当前标签
   if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'w') {
     e.preventDefault()
     e.stopPropagation()
-    void closeTabAction(workspace.activeFilePath)
+    if (!dialogState.visible && !quickOpenState.visible && !workspace.settingsOpen) {
+      void closeTabAction(workspace.activeFilePath)
+    }
     return
   }
 
-  // Ctrl+Tab / Ctrl+Shift+Tab：在已打开标签间循环切换
+  // Ctrl+Tab / Ctrl+Shift+Tab：同样先拦截默认再按弹窗状态决定是否循环切标签
   if (e.ctrlKey && !e.altKey && e.key === 'Tab') {
     e.preventDefault()
     e.stopPropagation()
-    cycleTabAction(e.shiftKey ? -1 : 1)
+    if (!dialogState.visible && !quickOpenState.visible && !workspace.settingsOpen) {
+      cycleTabAction(e.shiftKey ? -1 : 1)
+    }
   }
 }
 
@@ -145,7 +157,9 @@ const saveStatusText = computed<string>(() => {
   if (!workspace.activeFilePath) return '未打开笔记'
   if (workspace.loadingNote) return '正在读取…'
   if (workspace.saving) return '保存中…'
-  if (isDirty.value) return '未保存 · 1 秒后自动保存（或 Ctrl+S）'
+  if (isDirty.value) {
+    return `未保存 · ${workspace.autosaveDelayMs / 1000} 秒后自动保存（或 Ctrl+S）`
+  }
   return '已保存'
 })
 </script>
@@ -191,12 +205,44 @@ const saveStatusText = computed<string>(() => {
         <span v-if="workspace.activeFilePath" class="status-chars"
           >{{ workspace.draft.length }} 字</span
         >
-        <span class="status-version">Cloudsidian v2.2.1</span>
+        <span class="status-version">Cloudsidian v2.3.0</span>
+        <button
+          class="settings-gear-btn"
+          type="button"
+          title="设置 (Ctrl+,)"
+          aria-label="打开设置"
+          @click="toggleSettings"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="15"
+            height="15"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path
+              d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"
+            />
+            <circle
+              cx="12"
+              cy="12"
+              r="3.3"
+              stroke="#a78bfa"
+              stroke-width="2.5"
+              fill="rgba(167, 139, 250, 0.22)"
+            />
+          </svg>
+        </button>
       </div>
     </footer>
 
     <PromptDialog />
     <QuickOpen />
+    <SettingsModal />
     <div v-if="toastState.visible" class="app-toast" role="status">{{ toastState.text }}</div>
   </div>
 </template>
@@ -286,8 +332,31 @@ const saveStatusText = computed<string>(() => {
 .status-right {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   flex-shrink: 0;
+}
+
+.settings-gear-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: #b8b4c8;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
+}
+
+.settings-gear-btn:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: #f0ebff;
 }
 
 .status-save-item {

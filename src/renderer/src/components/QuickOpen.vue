@@ -27,6 +27,11 @@ const displayItems = computed<DisplayItem[]>(() => {
       .map((f) => ({ ...f, isRecent: false }))
   }
 
+  // 设置开关关闭「优先显示最近打开」时：直接按常规文件名排序展示，不插最近列表
+  if (!workspace.quickOpenRecent) {
+    return allFiles.value.slice(0, MAX_DISPLAY).map((f) => ({ ...f, isRecent: false }))
+  }
+
   // 空查询：最近打开过的排前面，其余文件按名称排在后
   const fileMap = new Map(allFiles.value.map((f) => [f.fullPath, f]))
   const used = new Set<string>()

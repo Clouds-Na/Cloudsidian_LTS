@@ -2,6 +2,7 @@
 import { promises as fs, constants as fsConstants } from 'fs'
 import { dirname, join } from 'path'
 import type { VaultNode } from '../../shared/vault'
+import type { AppSettings } from '../../shared/settings'
 
 /**
  * 递归读取目录树（只读）。
@@ -146,6 +147,8 @@ export interface AppStateFile {
   lastNotePath?: string | null
   /** 左侧栏宽度（像素，用户拖拽松手时持久化） */
   sidebarWidth?: number
+  /** 应用设置（F-40 9 项，独立子对象存储，合并写不触碰兄弟顶层字段） */
+  settings?: Partial<AppSettings>
 }
 
 /** 读取全局状态 JSON（自动剥 BOM；文件不存在或损坏时安全回退空对象） */
@@ -166,13 +169,30 @@ export async function readAppState(stateFilePath: string): Promise<AppStateFile>
   }
 }
 
-/** 合并式更新全局配置字段：先读旧对象合并 patch 再原子写入，避免不同字段互相覆盖 */
-export async function updateAppState(
+// 串行写队列（与 clipboardFs 同模式）：保证「读旧 JSON → 合并 → 原子写」严格一个接一个执行，
+// 防止并发保存设置、lastNotePath、sidebarWidth 时两次同时读到旧 JSON 后写者覆盖先写者字段。
+let appStateQueue: Promise<unknown> = Promise.resolve()
+
+/**
+ * 合并式更新全局配置字段：串行执行读旧 → 合并 patch → 原子写入。
+ * 若传入 patch.settings 子对象，则与磁盘现有 settings 再做一层浅合并，绝不丢掉未传的兄弟设置项。
+ */
+export function updateAppState(stateFilePath: string, patch: Partial<AppStateFile>): Promise<void> {
+  const run = (): Promise<void> => doUpdateAppState(stateFilePath, patch)
+  const next = appStateQueue.then(run, run)
+  appStateQueue = next.catch(() => undefined)
+  return next
+}
+
+async function doUpdateAppState(
   stateFilePath: string,
   patch: Partial<AppStateFile>
 ): Promise<void> {
   const current = await readAppState(stateFilePath)
   const next: AppStateFile = { ...current, ...patch }
+  if (patch.settings) {
+    next.settings = { ...current.settings, ...patch.settings }
+  }
   await fs.mkdir(dirname(stateFilePath), { recursive: true })
   const tmpPath = createTmpPath(stateFilePath)
   try {

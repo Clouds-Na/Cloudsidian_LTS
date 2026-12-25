@@ -1,0 +1,41 @@
+// 共享契约层 · 设置项类型与纯常量（F-40）：禁止 import Node / Electron / Vue 运行时模块
+
+export type DefaultExpandMode = 'level1' | 'level2' | 'all' | 'none'
+
+/** 设置面板基础版首批 9 项（扁平结构，默认值与软件此前固定行为完全一致） */
+export interface AppSettings {
+  /** 实时预览（Live Preview）开关；false 为源码模式，与副栏模式按钮同步 */
+  livePreviewEnabled: boolean
+  /** 编辑器自动软换行 */
+  lineWrapEnabled: boolean
+  /** 自动保存延迟（毫秒）：500 / 1000 / 2000 / 3000 */
+  autosaveDelayMs: number
+  /** 文件树缩进引导竖线显示开关 */
+  showTreeGuides: boolean
+  /** 路径面包屑副栏显示开关（隐藏时模式按钮自动挪到标签栏右侧） */
+  showBreadcrumb: boolean
+  /** 文件树小箭头展开/收起旋转过渡动画开关 */
+  treeArrowAnim: boolean
+  /** 目录树默认展开层数（仅启动与正式切仓库时生效） */
+  defaultExpandMode: DefaultExpandMode
+  /** 重启软件时是否自动恢复上次最后激活的笔记 */
+  restoreLastNote: boolean
+  /** Ctrl+P 空输入时是否优先显示最近打开列表 */
+  quickOpenRecent: boolean
+}
+
+export const DEFAULT_SETTINGS: AppSettings = {
+  livePreviewEnabled: true,
+  lineWrapEnabled: true,
+  autosaveDelayMs: 1000,
+  showTreeGuides: true,
+  showBreadcrumb: true,
+  treeArrowAnim: true,
+  defaultExpandMode: 'level1',
+  restoreLastNote: true,
+  quickOpenRecent: true
+}
+
+export const AUTOSAVE_DELAY_CHOICES_MS = [500, 1000, 2000, 3000] as const
+
+export const DEFAULT_EXPAND_MODES = ['level1', 'level2', 'all', 'none'] as const

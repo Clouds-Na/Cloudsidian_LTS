@@ -3,7 +3,10 @@
 import { reactive } from 'vue'
 import type { EditorState } from '@codemirror/state'
 import type { ExternalVaultEvent, VaultNode, VaultState } from '../../shared/vault'
+import { DEFAULT_SETTINGS } from '../../shared/settings'
+import type { AppSettings, DefaultExpandMode } from '../../shared/settings'
 import { dailyNoteFileName } from './dailyNote'
+import { collectDefaultExpandedPaths } from './treeExpandRules'
 import {
   decideOpenMode,
   isSameOrInside,
@@ -86,6 +89,18 @@ export const workspace = reactive({
   recentPaths: [] as string[],
   /** 左侧文件栏宽度（像素）：启动时从全局配置恢复，拖拽中仅改内存，松手才持久化 */
   sidebarWidth: 256,
+  // —— F-40 设置面板 9 项状态（启动从全局配置恢复并持久化，默认与旧固定行为一致）——
+  livePreviewEnabled: DEFAULT_SETTINGS.livePreviewEnabled,
+  lineWrapEnabled: DEFAULT_SETTINGS.lineWrapEnabled,
+  autosaveDelayMs: DEFAULT_SETTINGS.autosaveDelayMs,
+  showTreeGuides: DEFAULT_SETTINGS.showTreeGuides,
+  showBreadcrumb: DEFAULT_SETTINGS.showBreadcrumb,
+  treeArrowAnim: DEFAULT_SETTINGS.treeArrowAnim,
+  defaultExpandMode: DEFAULT_SETTINGS.defaultExpandMode as DefaultExpandMode,
+  restoreLastNote: DEFAULT_SETTINGS.restoreLastNote,
+  quickOpenRecent: DEFAULT_SETTINGS.quickOpenRecent,
+  /** 设置面板弹窗是否打开（供全局快捷键隔离守卫使用） */
+  settingsOpen: false,
 
   // —— 以下兼容属性自动映射到「当前激活标签」的对应字段，老界面组件与状态栏无需改动 ——
   get draft(): string {
@@ -221,7 +236,7 @@ function clearAllTabAutosaves(): void {
   tabAutosaveTimers.clear()
 }
 
-function scheduleTabAutosave(tab: NoteTab, delayMs = 1000): void {
+function scheduleTabAutosave(tab: NoteTab, delayMs: number = workspace.autosaveDelayMs): void {
   clearTabAutosave(tab.fullPath)
   if (!workspace.tabs.includes(tab) || tab.conflictPaused || tab.draft === tab.savedContent) return
   const pathSnapshot = tab.fullPath
@@ -313,8 +328,8 @@ function applyVaultState(state: VaultState, resetExpansion = false): void {
   workspace.nodes = state.nodes
 
   if (resetExpansion || prevRoot !== state.rootPath) {
-    // 默认只展开第一层文件夹，避免大仓库全部铺开太长
-    workspace.expandedPaths = state.nodes.filter((n) => n.isDirectory).map((n) => n.fullPath)
+    // 默认展开层数按 F-40 设置项（level1 默认只展开第 1 层），只在启动/切仓库/树结构重置时生效
+    workspace.expandedPaths = collectDefaultExpandedPaths(state.nodes, workspace.defaultExpandMode)
   } else {
     const allDirPaths = new Set<string>()
     const collect = (list: VaultNode[]): void => {
@@ -371,17 +386,106 @@ function setActiveTabInternal(tab: NoteTab | null): void {
 export async function loadWorkspace(): Promise<void> {
   try {
     const state = await window.api.getCurrentVault()
+    // 先恢复持久化设置（影响默认展开层数、重启恢复开关等启动行为），再按设置初始化界面树
+    if (state.settings) applySettingsToWorkspace(state.settings)
     applyVaultState(state, true)
     if (typeof state.sidebarWidth === 'number' && Number.isFinite(state.sidebarWidth)) {
       workspace.sidebarWidth = Math.max(160, Math.min(600, Math.round(state.sidebarWidth)))
     }
-    // 第一阶段重启恢复：只恢复最后激活的 1 篇笔记作为首个标签
-    if (state.lastNotePath) {
+    // 第一阶段重启恢复：只恢复最后激活的 1 篇笔记作为首个标签（受 restoreLastNote 开关控制）
+    if (state.lastNotePath && workspace.restoreLastNote) {
       await openNoteAction(state.lastNotePath)
     }
   } catch (e) {
     workspace.errorText = errMsg(e)
   }
+}
+
+// ---------- F-40 设置面板：状态读写、即时生效、乐观更新失败回滚与持久化 ----------
+
+function snapshotSettings(): AppSettings {
+  return {
+    livePreviewEnabled: workspace.livePreviewEnabled,
+    lineWrapEnabled: workspace.lineWrapEnabled,
+    autosaveDelayMs: workspace.autosaveDelayMs,
+    showTreeGuides: workspace.showTreeGuides,
+    showBreadcrumb: workspace.showBreadcrumb,
+    treeArrowAnim: workspace.treeArrowAnim,
+    defaultExpandMode: workspace.defaultExpandMode,
+    restoreLastNote: workspace.restoreLastNote,
+    quickOpenRecent: workspace.quickOpenRecent
+  }
+}
+
+function applySettingsToWorkspace(s: AppSettings): void {
+  workspace.livePreviewEnabled = s.livePreviewEnabled
+  workspace.lineWrapEnabled = s.lineWrapEnabled
+  workspace.autosaveDelayMs = s.autosaveDelayMs
+  workspace.showTreeGuides = s.showTreeGuides
+  workspace.showBreadcrumb = s.showBreadcrumb
+  workspace.treeArrowAnim = s.treeArrowAnim
+  workspace.defaultExpandMode = s.defaultExpandMode
+  workspace.restoreLastNote = s.restoreLastNote
+  workspace.quickOpenRecent = s.quickOpenRecent
+}
+
+/** 延迟变更时立即按新延迟重排所有脏标签的自动保存定时器（conflictPaused 仍会被 schedule 自动跳过） */
+function rescheduleDirtyAutosaves(): void {
+  for (const t of workspace.tabs) {
+    if (t.draft !== t.savedContent) scheduleTabAutosave(t)
+  }
+}
+
+/**
+ * 更新一项或多项设置（即改即生效 + 自动持久化）：
+ * 先同步应用到本地界面立即生效，再异步落盘；落盘失败时仅回滚「未被用户随后继续改动」的键。
+ */
+export async function updateSettingAction(patch: Partial<AppSettings>): Promise<boolean> {
+  const prev = snapshotSettings()
+  const delayChanged =
+    patch.autosaveDelayMs !== undefined && patch.autosaveDelayMs !== prev.autosaveDelayMs
+  applySettingsToWorkspace({ ...prev, ...patch })
+  if (delayChanged) rescheduleDirtyAutosaves()
+
+  try {
+    await window.api.saveSettings(patch)
+    return true
+  } catch (e) {
+    const cur = snapshotSettings()
+    const rollback: Partial<AppSettings> = {}
+    for (const k of Object.keys(patch) as Array<keyof AppSettings>) {
+      if (cur[k] === patch[k]) {
+        ;(rollback as Record<string, unknown>)[k] = prev[k]
+      }
+    }
+    applySettingsToWorkspace({ ...cur, ...rollback })
+    if (rollback.autosaveDelayMs !== undefined) rescheduleDirtyAutosaves()
+    workspace.errorText = '设置保存失败：' + errMsg(e)
+    return false
+  }
+}
+
+/** 恢复全部 9 项默认设置（只重置这 9 项，绝不触碰侧栏宽度、上次仓库、上次笔记与最近打开列表） */
+export async function resetSettingsAction(): Promise<boolean> {
+  const ok = await updateSettingAction({ ...DEFAULT_SETTINGS })
+  if (ok) showToast('已恢复默认设置（不影响侧栏宽度与最近打开记录）')
+  return ok
+}
+
+export function openSettings(): void {
+  quickOpenState.visible = false // 不与快速找浮层叠罗汉
+  workspace.settingsOpen = true
+}
+
+export function closeSettings(): void {
+  if (!workspace.settingsOpen) return
+  workspace.settingsOpen = false
+  focusEditor()
+}
+
+export function toggleSettings(): void {
+  if (workspace.settingsOpen) closeSettings()
+  else openSettings()
 }
 
 /**

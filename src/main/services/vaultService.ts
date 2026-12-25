@@ -1,7 +1,9 @@
 // 业务层：管「当前打开哪个仓库、怎么保存与恢复」，不 import Electron / Vue，也不直接用 fs
 import { join, relative, resolve, isAbsolute } from 'path'
 import type { VaultState } from '../../shared/vault'
+import type { AppSettings } from '../../shared/settings'
 import { isDirectory, isFile, readAppState, readVaultTree, updateAppState } from '../fs/vaultFs'
+import { normalizeSettings, sanitizeSettingsPatch } from './settingsRules'
 
 const STATE_FILE_NAME = 'vault-state.json'
 
@@ -84,47 +86,76 @@ export async function rememberSidebarWidth(width: number, userDataDir: string): 
 }
 
 /**
+ * 合并规范化并持久化设置 patch（供控制层 IPC 调用）：返回写入后的完整最新设置。
+ * 只把本次校验后的部分 patch 交给串行队列合并，并发写不同键不会互相携带旧快照覆盖。
+ */
+export async function saveSettingsInState(
+  patch: unknown,
+  userDataDir: string
+): Promise<AppSettings> {
+  const stateFile = join(userDataDir, STATE_FILE_NAME)
+  currentStateFilePath = stateFile
+  const cleanPatch = sanitizeSettingsPatch(patch)
+  if (Object.keys(cleanPatch).length === 0) {
+    const current = await readAppState(stateFile)
+    return normalizeSettings(current.settings)
+  }
+  await updateAppState(stateFile, { settings: cleanPatch })
+  const after = await readAppState(stateFile)
+  return normalizeSettings(after.settings)
+}
+
+/**
  * 获取当前仓库最新文件树；若磁盘上的仓库已被移走/改名，优雅退回未打开状态。
- * 顺带返回校验过的 lastNotePath（仅供启动恢复读取；不存在或越界则清配置返回 null，绝不产生报错）。
+ * 顺带返回校验过的 lastNotePath、侧栏宽度与应用设置 settings。
  */
 export async function getCurrentVaultState(): Promise<VaultState> {
-  let savedSidebarWidth = 256
-  if (currentStateFilePath) {
-    const rawState = await readAppState(currentStateFilePath)
-    savedSidebarWidth = normalizeSidebarWidth(rawState.sidebarWidth)
-  }
+  const appState = currentStateFilePath ? await readAppState(currentStateFilePath) : {}
+  const savedSidebarWidth = normalizeSidebarWidth(appState.sidebarWidth)
+  const settings = normalizeSettings(appState.settings)
+
   if (!currentRootPath) {
-    return { rootPath: null, nodes: [], lastNotePath: null, sidebarWidth: savedSidebarWidth }
+    return {
+      rootPath: null,
+      nodes: [],
+      lastNotePath: null,
+      sidebarWidth: savedSidebarWidth,
+      settings
+    }
   }
   if (!(await isDirectory(currentRootPath))) {
     currentRootPath = null
-    return { rootPath: null, nodes: [], lastNotePath: null, sidebarWidth: savedSidebarWidth }
+    return {
+      rootPath: null,
+      nodes: [],
+      lastNotePath: null,
+      sidebarWidth: savedSidebarWidth,
+      settings
+    }
   }
   const nodes = await readVaultTree(currentRootPath)
 
   let validLastNote: string | null = null
-  if (currentStateFilePath) {
-    const saved = await readAppState(currentStateFilePath)
-    const candidate = saved.lastNotePath
-    if (
-      typeof candidate === 'string' &&
-      candidate.length > 0 &&
-      isPathInside(currentRootPath, candidate) &&
-      candidate.toLowerCase().endsWith('.md') &&
-      (await isFile(candidate))
-    ) {
-      validLastNote = candidate
-    } else if (typeof candidate === 'string' && candidate.length > 0) {
-      // 上次笔记已被删除/移动：静默清除失效记忆，不打扰用户
-      await updateAppState(currentStateFilePath, { lastNotePath: null }).catch(() => undefined)
-    }
+  const candidate = appState.lastNotePath
+  if (
+    typeof candidate === 'string' &&
+    candidate.length > 0 &&
+    isPathInside(currentRootPath, candidate) &&
+    candidate.toLowerCase().endsWith('.md') &&
+    (await isFile(candidate))
+  ) {
+    validLastNote = candidate
+  } else if (typeof candidate === 'string' && candidate.length > 0 && currentStateFilePath) {
+    // 上次笔记已被删除/移动：静默清除失效记忆，不打扰用户
+    await updateAppState(currentStateFilePath, { lastNotePath: null }).catch(() => undefined)
   }
 
   return {
     rootPath: currentRootPath,
     nodes,
     lastNotePath: validLastNote,
-    sidebarWidth: savedSidebarWidth
+    sidebarWidth: savedSidebarWidth,
+    settings
   }
 }
 

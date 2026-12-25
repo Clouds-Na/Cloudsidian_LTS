@@ -12,10 +12,11 @@ import {
   registerEditorFocusHandler,
   saveActiveNote,
   setCachedEditorState,
+  updateSettingAction,
   workspace
 } from '../workspace'
 import type { NoteTab } from '../workspace'
-import { createEditorExtensions } from '../editor/baseExtensions'
+import { createEditorExtensions, lineWrapCompartment } from '../editor/baseExtensions'
 import { inlineLivePreview } from '../editor/inlineLivePreview'
 import { blockLivePreview } from '../editor/blockLivePreview'
 import { extraLivePreview } from '../editor/extraLivePreview'
@@ -24,7 +25,6 @@ const hostRef = ref<HTMLDivElement | null>(null)
 const tabsListRef = ref<HTMLDivElement | null>(null)
 const editableCompartment = new Compartment()
 const livePreviewCompartment = new Compartment()
-const livePreviewEnabled = ref<boolean>(true)
 let view: EditorView | null = null
 /** 程序性切换/外部同步写入编辑器时置 true，防止被当成用户敲字触发自动保存 */
 let isProgrammatic = false
@@ -76,23 +76,46 @@ function buildLivePreviewExtensions(): Extension {
   return [inlineLivePreview(), blockLivePreview(), extraLivePreview()]
 }
 
+/** 一次性对齐实时预览与软换行两个 Compartment（切标签恢复缓存与设置热切换共用，不污染脏标记与撤销栈） */
+function reconfigureModeAndWrap(): void {
+  if (!view) return
+  isProgrammatic = true
+  try {
+    view.dispatch({
+      effects: [
+        livePreviewCompartment.reconfigure(
+          workspace.livePreviewEnabled ? buildLivePreviewExtensions() : []
+        ),
+        lineWrapCompartment.reconfigure(workspace.lineWrapEnabled ? EditorView.lineWrapping : [])
+      ]
+    })
+  } finally {
+    isProgrammatic = false
+  }
+  const active = getActiveTab()
+  if (active) setCachedEditorState(active.id, view.state)
+}
+
 function createState(tab: NoteTab | null): EditorState {
   return EditorState.create({
     doc: tab ? tab.draft : '',
     extensions: [
       editableCompartment.of(EditorView.editable.of(Boolean(tab))),
-      livePreviewCompartment.of(livePreviewEnabled.value ? buildLivePreviewExtensions() : []),
-      ...createEditorExtensions({
-        onUserChange: (text) => {
-          // 闭包直接绑定所属 NoteTab：无论从哪个标签状态写入，只会写它自己那份草稿，绝不串台
-          if (isProgrammatic || !tab) return
-          tab.draft = text
-          notifyTabEdited(tab)
+      livePreviewCompartment.of(workspace.livePreviewEnabled ? buildLivePreviewExtensions() : []),
+      ...createEditorExtensions(
+        {
+          onUserChange: (text) => {
+            // 闭包直接绑定所属 NoteTab：无论从哪个标签状态写入，只会写它自己那份草稿，绝不串台
+            if (isProgrammatic || !tab) return
+            tab.draft = text
+            notifyTabEdited(tab)
+          },
+          onSave: () => {
+            void saveActiveNote()
+          }
         },
-        onSave: () => {
-          void saveActiveNote()
-        }
-      })
+        workspace.lineWrapEnabled
+      )
     ]
   })
 }
@@ -133,6 +156,7 @@ watch(
       if (!newTab) {
         if (view.state.doc.length > 0 || view.state.facet(EditorView.editable)) {
           view.setState(createState(null))
+          reconfigureModeAndWrap()
         }
         return
       }
@@ -145,15 +169,11 @@ watch(
       const cached = getCachedEditorState(newTab.id)
       if (cached) {
         view.setState(cached)
-        // 缓存的 EditorState 内可能留着切走前的 Live Preview 开关状态，必须对齐当前全局开关
-        view.dispatch({
-          effects: livePreviewCompartment.reconfigure(
-            livePreviewEnabled.value ? buildLivePreviewExtensions() : []
-          )
-        })
       } else {
         view.setState(createState(newTab))
       }
+      // 无论缓存恢复还是新建状态，setState 后都统一对齐当前全局模式与软换行设置
+      reconfigureModeAndWrap()
       setCachedEditorState(newTab.id, view.state)
     } finally {
       isProgrammatic = false
@@ -187,24 +207,19 @@ watch(
   }
 )
 
-function toggleLivePreview(): void {
-  livePreviewEnabled.value = !livePreviewEnabled.value
-  if (view) {
-    isProgrammatic = true
-    try {
-      view.dispatch({
-        effects: livePreviewCompartment.reconfigure(
-          livePreviewEnabled.value ? buildLivePreviewExtensions() : []
-        )
-      })
-    } finally {
-      isProgrammatic = false
-    }
-    const active = getActiveTab()
-    if (active) setCachedEditorState(active.id, view.state)
-    // 切换后焦点还给编辑器，可直接接着敲字（光标由 preserveSelectionOnExternalFocus 保持原位）
-    view.focus()
+// 设置面板或副栏按钮改动实时预览/软换行时，统一热切对齐（不强抢设置弹窗焦点）
+watch(
+  () => [workspace.livePreviewEnabled, workspace.lineWrapEnabled],
+  () => {
+    reconfigureModeAndWrap()
   }
+)
+
+function toggleLivePreview(): void {
+  // 副栏/标签栏模式按钮点击同样走设置持久化（与设置面板双向同步、重启记忆）
+  void updateSettingAction({ livePreviewEnabled: !workspace.livePreviewEnabled })
+  // 从工具栏按钮点击时把焦点还给编辑器；设置弹窗内改开关不经过这里，焦点留在弹窗内
+  view?.focus()
 }
 </script>
 
@@ -254,9 +269,25 @@ function toggleLivePreview(): void {
           </button>
         </div>
       </div>
+      <!-- F-40 铁律：当面包屑副栏被设置隐藏时，模式切换胶囊自动挪到标签栏右侧固定显示，绝不丢入口 -->
+      <div v-if="!workspace.showBreadcrumb" class="tabs-bar-actions">
+        <button
+          class="mode-btn"
+          :class="{ active: workspace.livePreviewEnabled }"
+          type="button"
+          :title="
+            workspace.livePreviewEnabled
+              ? '当前为实时预览，点击切换为纯源码模式'
+              : '当前为纯源码模式，点击开启实时预览'
+          "
+          @click="toggleLivePreview"
+        >
+          <span class="mode-dot"></span>{{ workspace.livePreviewEnabled ? '实时预览' : '源码模式' }}
+        </button>
+      </div>
     </div>
 
-    <div class="pane-header">
+    <div v-if="workspace.showBreadcrumb" class="pane-header">
       <div
         class="breadcrumb"
         :title="workspace.activeFilePath || workspace.rootPath || '未打开仓库'"
@@ -276,16 +307,16 @@ function toggleLivePreview(): void {
       </div>
       <button
         class="mode-btn"
-        :class="{ active: livePreviewEnabled }"
+        :class="{ active: workspace.livePreviewEnabled }"
         type="button"
         :title="
-          livePreviewEnabled
+          workspace.livePreviewEnabled
             ? '当前为实时预览，点击切换为纯源码模式'
             : '当前为纯源码模式，点击开启实时预览'
         "
         @click="toggleLivePreview"
       >
-        <span class="mode-dot"></span>{{ livePreviewEnabled ? '实时预览' : '源码模式' }}
+        <span class="mode-dot"></span>{{ workspace.livePreviewEnabled ? '实时预览' : '源码模式' }}
       </button>
     </div>
 
@@ -409,6 +440,13 @@ function toggleLivePreview(): void {
 .dirty-dot {
   font-size: 10px;
   color: #a88bfa;
+}
+
+.tabs-bar-actions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 0 6px 0 10px;
 }
 
 .pane-header {

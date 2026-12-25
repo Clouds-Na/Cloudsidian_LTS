@@ -1,0 +1,931 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>设置面板：位置 / 图标 / UI / 选项 搭配预览（F-40）</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 28px 130px;
+      background: #141418;
+      color: #e4e4ec;
+      font-family: system-ui, -apple-system, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    header { max-width: 1500px; margin: 0 auto 20px; }
+    h1 { margin: 0 0 8px; font-size: 22px; color: #f4f3fa; }
+    .intro { margin: 0; color: #a8a5b8; font-size: 13px; }
+    .intro strong { color: #d6c8ff; }
+    section.block { max-width: 1500px; margin: 0 auto 32px; }
+    .block-title {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .block-title h2 { margin: 0; font-size: 17px; color: #efeaff; }
+    .block-title .hint { font-size: 12px; color: #9b96b0; }
+
+    .grid-4 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+    @media (max-width: 980px) { .grid-4 { grid-template-columns: 1fr; } }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    @media (max-width: 1080px) { .grid-3 { grid-template-columns: 1fr; } }
+
+    .pick-card {
+      background: #1b1b21;
+      border: 2px solid #2f2d3c;
+      border-radius: 12px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: border-color 0.12s ease, background-color 0.12s ease;
+    }
+    .pick-card:hover { border-color: #4b436c; }
+    .pick-card.selected { border-color: #8b7cf6; background: #1f1d2b; }
+    .pick-head {
+      padding: 12px 15px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.02);
+      border-bottom: 1px solid #2a2836;
+    }
+    .pick-head h3 { margin: 0; font-size: 14px; color: #f2f0fa; }
+    .sel-pill {
+      font-size: 11px;
+      padding: 1px 8px;
+      border-radius: 999px;
+      background: #383050;
+      color: #cfc4ff;
+      border: 1px solid #574892;
+      white-space: nowrap;
+    }
+    .sel-pill.off {
+      background: transparent;
+      color: #88859b;
+      border-color: #353242;
+    }
+    .pick-body { padding: 12px 14px 14px; }
+    .pick-desc { margin: 0 0 8px; font-size: 12px; color: #bcb8cc; }
+    .pick-note { margin: 0; font-size: 12px; color: #8f8ba3; }
+    .pick-note b { color: #d3ccef; }
+
+    /* ===== 高保真缩略窗口骨架 ===== */
+    .mock-win {
+      border: 1px solid #34323f;
+      border-radius: 8px;
+      background: #1e1e22;
+      overflow: hidden;
+      height: 255px;
+      display: flex;
+      flex-direction: column;
+      font-size: 11px;
+      user-select: none;
+    }
+    .mock-main { flex: 1; display: flex; min-height: 0; position: relative; }
+    .mock-side {
+      width: 156px;
+      background: #19191d;
+      border-right: 1px solid #2c2c33;
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+    .mock-vault-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 8px 8px 10px;
+      border-bottom: 1px solid #28282e;
+      gap: 5px;
+    }
+    .mock-vault-name { font-weight: 600; font-size: 11px; color: #e8e8ee; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .mock-switch-btn {
+      font-size: 9px; padding: 2px 5px; color: #b9adff;
+      background: #252332; border: 1px solid #3d3856; border-radius: 3px;
+      display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; flex-shrink: 0;
+    }
+    .mock-toolbar { display: flex; gap: 5px; padding: 7px 8px 4px; align-items: center; }
+    .mock-tool-ico {
+      width: 20px; height: 20px; border-radius: 4px;
+      background: #22212b; border: 1px solid #302d3f;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 11px;
+    }
+    .mock-tree { padding: 4px 6px; font-size: 10.5px; color: #c6c6ce; }
+    .mock-trow {
+      display: flex; align-items: center; gap: 4px; height: 22px;
+      border-radius: 4px; padding-left: 4px; position: relative; white-space: nowrap; overflow: hidden;
+    }
+    .mock-trow.hl { background: rgba(139, 124, 246, 0.28); color: #fff; }
+    .mock-chev { width: 10px; text-align: center; color: #c3aef5; font-size: 10px; display: inline-block; flex-shrink: 0; }
+
+    .mock-editor { flex: 1; display: flex; flex-direction: column; min-width: 0; position: relative; }
+    .mock-tabs {
+      height: 30px; background: #19191d; border-bottom: 1px solid #2c2c33;
+      display: flex; align-items: stretch; padding: 0 6px; gap: 4px; flex-shrink: 0;
+    }
+    .mock-tab {
+      display: flex; align-items: center; gap: 5px; padding: 0 9px;
+      font-size: 10.5px; color: #f0f0f5; background: #24242b;
+      border-bottom: 2px solid #8b7cf6; border-radius: 4px 4px 0 0; white-space: nowrap;
+    }
+    .mock-tab.dim { background: transparent; color: #9b9aa6; border-bottom-color: transparent; }
+    .mock-tabs-right { margin-left: auto; display: flex; align-items: center; gap: 5px; }
+
+    .mock-crumb {
+      height: 26px; background: #212126; border-bottom: 1px solid #2a2a31;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 12px; font-size: 10px; color: #8d8b9c; flex-shrink: 0;
+    }
+    .mock-crumb b { color: #dcdae8; font-weight: 600; }
+    .mock-mode-pill {
+      font-size: 9.5px; padding: 1px 8px; border-radius: 10px;
+      color: #d8d2fa; background: #2a263d; border: 1px solid #544894;
+      display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+    }
+    .mock-mode-dot { width: 5px; height: 5px; border-radius: 50%; background: #a88bfa; }
+
+    .mock-lines { padding: 12px 16px; font-size: 11px; color: #b8b5c8; line-height: 1.85; flex: 1; }
+    .mock-lines .h { font-size: 14px; font-weight: 700; color: #f4f4fa; }
+
+    .mock-status {
+      height: 24px; flex-shrink: 0; background: #18181c; border-top: 1px solid #2c2c33;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 8px; font-size: 10px; color: #8d8c98; gap: 6px;
+    }
+    .mock-status-l, .mock-status-r { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .mock-status .ver { color: #666473; white-space: nowrap; }
+
+    /* 齿轮按钮样式（用于预览演示） */
+    .gear-btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #b8b4c8;
+      border-radius: 6px;
+      cursor: pointer;
+      padding: 0;
+      flex-shrink: 0;
+      transition: background-color 0.12s ease, color 0.12s ease;
+    }
+    .gear-btn:hover { background: rgba(255, 255, 255, 0.09); color: #f0ebff; }
+    .gear-btn.in-status { width: 21px; height: 20px; }
+    .gear-btn.in-tabs { width: 25px; height: 24px; }
+    .gear-btn.in-vault { width: 22px; height: 22px; border-color: #343044; background: #242230; }
+    .pos-tag {
+      position: absolute; background: #7c5cff; color: #fff;
+      font-size: 10px; padding: 1px 6px; border-radius: 4px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.4); pointer-events: none; z-index: 5;
+    }
+
+    /* 图标候选展示 */
+    .icon-row { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
+    @media (max-width: 720px) { .icon-row { grid-template-columns: 1fr; } }
+    .icon-card {
+      border: 2px solid #2f2d3c; border-radius: 11px; background: #1b1b21;
+      padding: 13px 15px; cursor: pointer;
+    }
+    .icon-card.selected { border-color: #8b7cf6; background: #201e2d; }
+    .icon-samples {
+      display: flex; align-items: center; gap: 18px;
+      padding: 10px 4px; margin: 8px 0;
+    }
+    .sample-box {
+      display: flex; flex-direction: column; align-items: center; gap: 5px;
+      font-size: 10px; color: #8d8a9e;
+    }
+    .sample-btn-real {
+      width: 30px; height: 28px; border-radius: 6px;
+      background: #18181c; border: 1px solid #2c2c33;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .sample-btn-hover {
+      width: 30px; height: 28px; border-radius: 6px;
+      background: rgba(255,255,255,0.09); border: 1px solid #2c2c33;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .sample-zoom {
+      width: 52px; height: 52px; border-radius: 10px;
+      background: #19191d; border: 1px dashed #3d3854;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    /* 面板缩略示意 */
+    .layout-thumb-wrap { display: flex; gap: 10px; align-items: stretch; }
+    .layout-thumb {
+      width: 100%; height: 190px; border-radius: 8px;
+      background: rgba(0,0,0,0.42); border: 1px dashed #3b374e;
+      position: relative; overflow: hidden; margin-bottom: 10px;
+    }
+    .th-modal-center {
+      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      width: 82%; height: 86%; background: #232229; border: 1px solid #454159;
+      border-radius: 8px; display: flex; overflow: hidden;
+    }
+    .th-side { width: 29%; background: #1d1c24; border-right: 1px solid #343140; padding: 8px 5px; font-size: 9px; color: #a7a3ba; }
+    .th-side div { padding: 4px 6px; border-radius: 4px; margin-bottom: 2px; }
+    .th-side div.on { background: #383052; color: #fff; }
+    .th-body { flex: 1; padding: 8px 10px; font-size: 9px; }
+    .th-row { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; border-bottom: 1px solid #2d2c38; color: #cfcbe0; }
+    .th-toggle { width: 20px; height: 11px; border-radius: 6px; background: #7c68ee; position: relative; }
+    .th-toggle::after { content: ''; position: absolute; right: 2px; top: 2px; width: 7px; height: 7px; background: #fff; border-radius: 50%; }
+    .th-toggle.off { background: #3d3b4a; }
+    .th-toggle.off::after { left: 2px; right: auto; }
+
+    .layout-btn-open {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 12px; padding: 5px 12px; border-radius: 6px;
+      background: #332b54; color: #efeaff; border: 1px solid #6d5bd0; cursor: pointer;
+    }
+    .layout-btn-open:hover { background: #42376d; }
+
+    /* ===== 选项勾选列表 ===== */
+    .opt-groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    @media (max-width: 1080px) { .opt-groups { grid-template-columns: 1fr; } }
+    .opt-group-box {
+      background: #1b1b21; border: 1px solid #2e2c3b; border-radius: 10px; padding: 12px 13px;
+    }
+    .opt-group-box h3 { margin: 0 0 8px; font-size: 13.5px; color: #d8cdfa; }
+    .opt-check {
+      display: flex; align-items: flex-start; gap: 8px; padding: 7px 6px;
+      border-radius: 6px; cursor: pointer; user-select: none;
+    }
+    .opt-check:hover { background: rgba(255,255,255,0.03); }
+    .opt-check input { accent-color: #8b7cf6; margin-top: 3px; flex-shrink: 0; }
+    .opt-check-title { font-size: 12.5px; color: #ece9f8; }
+    .opt-check-sub { font-size: 11px; color: #8e8aa2; line-height: 1.45; margin-top: 1px; }
+    .extra-box { margin-top: 14px; background: #1a1922; border: 1px dashed #3f3857; border-radius: 10px; padding: 12px 14px; }
+    .extra-box h3 { margin: 0 0 6px; font-size: 13px; color: #c7bddf; }
+
+    /* ===== 真实大小设置弹窗演示 ===== */
+    .demo-overlay {
+      position: fixed; inset: 0; z-index: 1000;
+      background: rgba(0, 0, 0, 0.52);
+      display: none;
+    }
+    .demo-overlay.show { display: block; }
+    .s-modal {
+      position: absolute; background: #232229; border: 1px solid #454159;
+      box-shadow: 0 22px 64px rgba(0,0,0,0.55); color: #e6e3f2;
+      display: flex; flex-direction: column; overflow: hidden;
+      font-family: system-ui, -apple-system, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+    }
+    .s-modal.center { left: 50%; top: 50%; transform: translate(-50%, -50%); border-radius: 12px; }
+    .s-modal.layout1 { width: 780px; max-width: 94vw; height: 550px; max-height: 88vh; flex-direction: row; }
+    .s-modal.layout2 { width: 620px; max-width: 94vw; max-height: 88vh; }
+    .s-modal.drawer3 {
+      right: 0; top: 0; bottom: 0; width: 410px; max-width: 92vw;
+      border-top: none; border-right: none; border-bottom: none;
+      animation: drawerIn 0.18s ease-out;
+    }
+    @keyframes drawerIn { from { transform: translateX(30px); opacity: 0.5; } to { transform: translateX(0); opacity: 1; } }
+
+    .s-left-nav {
+      width: 178px; flex-shrink: 0; background: #1d1c24;
+      border-right: 1px solid #33303f; padding: 16px 10px;
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .s-nav-title { font-size: 15px; font-weight: 700; color: #f3f1fc; padding: 0 10px 14px; }
+    .s-nav-item {
+      padding: 8px 11px; border-radius: 7px; font-size: 12.5px;
+      color: #b7b3c8; cursor: pointer; margin-bottom: 3px; user-select: none;
+    }
+    .s-nav-item:hover { background: rgba(255,255,255,0.04); color: #eae6ff; }
+    .s-nav-item.active { background: rgba(139, 124, 246, 0.2); color: #ffffff; font-weight: 600; }
+    .s-nav-foot { font-size: 10.5px; color: #6f6c80; padding: 10px 10px 0; border-top: 1px solid #2b2936; line-height: 1.6; }
+
+    .s-main-col { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    .s-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 20px; border-bottom: 1px solid #32303d; flex-shrink: 0;
+    }
+    .s-header h3 { margin: 0; font-size: 15px; font-weight: 700; color: #f3f1fc; }
+    .s-close {
+      width: 28px; height: 28px; border-radius: 6px; border: none;
+      background: transparent; color: #a8a4bc; font-size: 20px; cursor: pointer; line-height: 1;
+    }
+    .s-close:hover { background: rgba(255,255,255,0.08); color: #fff; }
+    .s-body { flex: 1; overflow-y: auto; padding: 8px 20px 16px; }
+    .s-body::-webkit-scrollbar { width: 8px; }
+    .s-body::-webkit-scrollbar-thumb { background: #3d3b4e; border-radius: 4px; }
+    .s-group-title { font-size: 12px; font-weight: 700; color: #a992ff; margin: 16px 0 4px; letter-spacing: 0.4px; }
+    .s-opt-row {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 18px; padding: 13px 0; border-bottom: 1px solid #2e2c38;
+    }
+    .s-opt-row:last-child { border-bottom: none; }
+    .s-opt-name { font-size: 13px; font-weight: 600; color: #ece9f8; }
+    .s-opt-desc { font-size: 11.5px; color: #9490a6; margin-top: 3px; line-height: 1.5; }
+    .s-switch {
+      position: relative; width: 36px; height: 20px; border-radius: 999px;
+      background: #3d3b4a; border: none; cursor: pointer; flex-shrink: 0;
+      transition: background-color 0.15s ease; padding: 0;
+    }
+    .s-switch::after {
+      content: ''; position: absolute; left: 3px; top: 3px;
+      width: 14px; height: 14px; border-radius: 50%; background: #fff;
+      transition: transform 0.15s ease;
+    }
+    .s-switch.on { background: #7c68ee; }
+    .s-switch.on::after { transform: translateX(16px); }
+    .s-select {
+      background: #19191e; color: #ece9f8; border: 1px solid #47435c;
+      border-radius: 6px; padding: 5px 10px; font-size: 12px; outline: none;
+      cursor: pointer; flex-shrink: 0; min-width: 138px;
+    }
+    .s-select:focus { border-color: #8b7cf6; }
+    .s-footer {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 20px; border-top: 1px solid #32303d; flex-shrink: 0; background: #202027;
+      gap: 10px;
+    }
+    .s-btn-reset {
+      font-size: 12px; padding: 6px 12px; border-radius: 6px;
+      background: #2c2938; color: #d5c9f5; border: 1px solid #47405f; cursor: pointer;
+    }
+    .s-btn-reset:hover { border-color: #8b7cf6; background: #363049; }
+    .s-foot-r { display: flex; align-items: center; gap: 14px; }
+    .s-saved-hint { font-size: 11px; color: #86d69d; display: inline-flex; align-items: center; gap: 5px; }
+    .s-saved-hint::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #4ade80; display: inline-block; }
+    .s-btn-done {
+      font-size: 12px; padding: 6px 16px; border-radius: 6px;
+      background: #7c68ee; color: #fff; border: none; cursor: pointer; font-weight: 600;
+    }
+    .s-btn-done:hover { background: #8d7cf5; }
+    .s-drawer-banner {
+      margin: 12px 0 4px; padding: 8px 11px; border-radius: 7px;
+      background: rgba(139,124,246,0.1); border: 1px solid rgba(139,124,246,0.28);
+      font-size: 11px; color: #cfc3ff; line-height: 1.5;
+    }
+
+    /* 底部定稿汇总条 */
+    .summary-bar {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 500;
+      background: #1f1d2b; border-top: 2px solid #6d5bd0;
+      padding: 10px 24px; box-shadow: 0 -8px 28px rgba(0,0,0,0.4);
+    }
+    .summary-inner { max-width: 1500px; margin: 0 auto; display: flex; align-items: center; gap: 14px; }
+    .summary-label { font-size: 12px; color: #c4b5fd; font-weight: 700; white-space: nowrap; }
+    .summary-text {
+      flex: 1; min-width: 0; font-size: 12px; color: #f2efff;
+      background: #15141d; border: 1px solid #3e3759; border-radius: 7px;
+      padding: 7px 11px; overflow-x: auto; white-space: nowrap;
+    }
+    .summary-copy {
+      font-size: 12px; padding: 7px 14px; border-radius: 7px;
+      background: #7c68ee; color: #fff; border: none; cursor: pointer; white-space: nowrap; font-weight: 600;
+    }
+    .summary-copy:hover { background: #8e7dff; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>设置面板（F-40）· 位置 / 图标 / UI / 首批选项 搭配预览</h1>
+    <p class="intro">
+      这页专门用来做<strong>「套餐式自选」</strong>：四块分别点选你喜欢的，底部黑条会<strong>实时拼出一句完整的定稿说明</strong>，你复制发给我就行（或者直接把四个编号告诉我，如「位置 1 + 图标 2 + 面板 1 + 默认 9 项」）。<br />
+      第三块的卡片按钮可以<strong>打开 1:1 真实大小的设置弹窗体验</strong>（开关、下拉、「恢复默认」都能真点）。<strong>本轮只出预览，未改任何软件代码。</strong>
+    </p>
+  </header>
+
+  <!-- 模块一：入口位置 -->
+  <section class="block">
+    <div class="block-title">
+      <h2>① 设置入口放在哪里？</h2>
+      <span class="hint">默认统一用当前选中的图标展示；点卡片空白处只选位置，点齿轮图标会直接按当前选中的面板样式弹出设置给你试</span>
+    </div>
+    <div class="grid-4" id="pos-grid"></div>
+  </section>
+
+  <!-- 模块二：图标款式 -->
+  <section class="block">
+    <div class="block-title">
+      <h2>② 齿轮 / 入口图标用哪一款？</h2>
+      <span class="hint">左起依次是：状态栏实际像素效果、悬停变亮效果、放大 4 倍看轮廓细节</span>
+    </div>
+    <div class="icon-row" id="icon-grid"></div>
+  </section>
+
+  <!-- 模块三：设置面板 UI -->
+  <section class="block">
+    <div class="block-title">
+      <h2>③ 点开设置后，面板本身长什么样？</h2>
+      <span class="hint">三款的交互规则一致：即改即生效并自动保存（不用点保存）、支持 Esc / × / 点外部遮罩关闭、底部有「恢复默认设置」</span>
+    </div>
+    <div class="grid-3" id="layout-grid"></div>
+  </section>
+
+  <!-- 模块四：包含哪些选项 -->
+  <section class="block">
+    <div class="block-title">
+      <h2>④ 第一批包含哪些设置选项？</h2>
+      <span class="hint">勾选状态会实时同步到第③块弹出的设置面板里；默认帮你挑了 9 个「低风险、高感知、现成可接」的选项</span>
+    </div>
+    <div class="opt-groups" id="opt-groups"></div>
+    <div class="extra-box">
+      <h3>可选加餐（默认不选，怕基础版太杂或逻辑牵连多；你勾上就会加进弹窗）</h3>
+      <div id="extra-opts"></div>
+      <label class="opt-check" style="border-top:1px solid #2e2c3b; margin-top:6px; padding-top:10px">
+        <input type="checkbox" id="ck-ctrlcomma" checked />
+        <div>
+          <div class="opt-check-title">同时绑定快捷键 <code>Ctrl + ,</code> 打开 / 关闭设置面板（推荐）</div>
+          <div class="opt-check-sub">VS Code 与 Obsidian 同款「设置」快捷键，目前项目里完全没占用（<code>Ctrl+Shift+P</code> 仍留给未来命令面板）。</div>
+        </div>
+      </label>
+    </div>
+  </section>
+
+  <!-- 真实大小弹窗容器 -->
+  <div class="demo-overlay" id="demo-overlay">
+    <div id="modal-host"></div>
+  </div>
+
+  <!-- 底部汇总条 -->
+  <div class="summary-bar">
+    <div class="summary-inner">
+      <span class="summary-label">我的定稿组合</span>
+      <div class="summary-text" id="summary-text"></div>
+      <button class="summary-copy" id="summary-copy" type="button">复制这段发给我</button>
+    </div>
+  </div>
+
+<script>
+  // ---------- 图标 SVG 定义（全部 24 viewBox 矢量图标） ----------
+  function gearIconSvg(id, size, colorOverride) {
+    const sz = size || 15;
+    const colorAttr = colorOverride ? `style="color:${colorOverride}"` : '';
+    if (id === 'ico1') {
+      // 1 经典线性八齿齿轮（Lucide settings 风）
+      return `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ${colorAttr}><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>`;
+    }
+    if (id === 'ico2') {
+      // 2 紫芯双色齿轮（与图标 1 同干净外框，中心紫芯）
+      return `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ${colorAttr}><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3.3" stroke="#a78bfa" stroke-width="2.5" fill="rgba(167,139,250,0.22)"/></svg>`;
+    }
+    if (id === 'ico3') {
+      // 3 三滑杆调节图标（Sliders）
+      return `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" ${colorAttr}><line x1="4" y1="6.5" x2="20" y2="6.5"/><circle cx="9" cy="6.5" r="2.2" fill="#232229"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2.2" fill="#232229"/><line x1="4" y1="17.5" x2="20" y2="17.5"/><circle cx="8" cy="17.5" r="2.2" fill="#232229"/></svg>`;
+    }
+    // ico4 经典 Feather 尖齿设置齿轮（轮廓分明、stroke-width 1.9）
+    return `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" ${colorAttr}><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>`;
+  }
+
+  const ICONS = [
+    { id: 'ico1', name: '图标 1：经典线性齿轮（细线八齿）', desc: '最通用、最耐看的设置图标（VS Code / Obsidian / Notion 设置类同源风格）。细线条与现有文件夹、文档 SVG 是同一套语言，安安静静待在角落里不抢戏。' },
+    { id: 'ico2', name: '图标 2：紫芯双色齿轮', desc: '外圈是简洁线框、正中心一颗亮紫色圆环，呼应工具栏「彩色点缀方案 2」的紫色调，比纯灰白齿轮多一点辨识度。' },
+    { id: 'ico3', name: '图标 3：三条滑杆调节图标（Sliders）', desc: '不用齿轮、用「三条滑块」，气质更像「偏好调节」而不是机械维修（Notion、Linear 等现代工具常用）。侧面看清爽、线条少。' },
+    { id: 'ico4', name: '图标 4：经典尖齿齿轮（Feather 风）', desc: '齿轮齿尖轮廓更硬朗分明、圆角更少，线条粗细适中，比图标 1 的圆润方块齿更有「机械齿轮」感。' }
+  ];
+
+  const POSITIONS = [
+    { id: 'pos1', short: '位置1（右下角状态栏）', name: '位置 1：右下角状态栏末尾（推荐）', desc: '放在底部状态栏最右端，版本号 Cloudsidian v2.2.1 的右边紧挨右下角。', note: '<b>优点</b>：「设置属于整个软件，放在状态栏角落」心智最清晰（VS Code 右下角/左下角管理齿轮同类）；绝不挤占文件树工具栏，左侧栏拉到最窄 180px 也丝毫不受影响。<b>快捷键</b>：Ctrl+,。' },
+    { id: 'pos2', short: '位置2（左下角状态栏）', name: '位置 2：左下角状态栏（最像 Obsidian）', desc: '放在底部状态栏最左边，「仓库：xxx」文字的左侧（或紧邻左边），跟 Obsidian 左下角齿轮位置一模一样。', note: '<b>优点</b>：Obsidian 老用户伸手就能找到，左侧肌肉记忆一致。<b>注意</b>：跟仓库名挨得近一点，窄窗口下左侧「仓库：xxx」会稍微让出 24px。' },
+    { id: 'pos3', short: '位置3（顶部标签栏右端）', name: '位置 3：顶部标签栏最右端', desc: '固定在顶部多标签栏的最右端（标签横向滚动也绝不会把齿轮滚走）。', note: '<b>优点</b>：视线最上方一眼就能看到，不依赖底部状态栏。<b>注意</b>：若以后在设置里关掉「路径面包屑副栏」，「实时预览」模式胶囊按钮也会挪到标签栏右侧——会跟齿轮并排出现（胶囊在左、齿轮固定最右，空间完全够，但顶部元素会稍多一点）。' },
+    { id: 'pos4', short: '位置4（左栏顶部切换仓库旁）', name: '位置 4：左栏顶部「切换仓库」按钮旁', desc: '放在左侧栏最顶部仓库名那一行，放在「切换仓库」按钮左边（或右边）。', note: '<b>优点</b>：靠近「仓库 / 切换仓库」这一层全局管理入口，离文件操作图标有一点距离。<b>注意</b>：顶部仓库名较长时空间略紧（仓库名会更快触发省略号），且左栏拉到 180px 最小宽度时顶部一行要塞「仓库名 + 切换仓库 + 齿轮」会略挤。' }
+  ];
+
+  const LAYOUTS = [
+    { id: 'layout1', short: '面板1（左分类+右列表居中弹窗）', name: '面板样式 1：左侧分类栏 + 右侧设置列表（推荐）', tag: 'Obsidian / VS Code 经典风' },
+    { id: 'layout2', short: '面板2（单栏平铺居中弹窗）', name: '面板样式 2：单栏平铺居中弹窗', tag: '最简洁 · 一眼扫完' },
+    { id: 'layout3', short: '面板3（右侧滑出抽屉）', name: '面板样式 3：右侧滑出抽屉', tag: '边调边看左边效果' }
+  ];
+
+  // 选项定义（真实候选清单中的项；default 为设置面板的默认值）
+  const GROUPS = [
+    {
+      id: 'g-editor', title: '编辑器', options: [
+        { id: 'livePreview', name: '实时预览（Live Preview）', desc: '开启为光标离开隐藏标记的实时预览，关闭为纯源码模式；与编辑区右上角模式按钮保持同步。', type: 'switch', def: true },
+        { id: 'lineWrap', name: '自动软换行', desc: '长段落超宽时自动视觉折行（不在磁盘文件里插入换行符）；关闭后长行横向滚动。', type: 'switch', def: true },
+        { id: 'autosaveDelay', name: '自动保存延迟', desc: '停止打字后多久自动写入磁盘（手动 Ctrl+S 任何时候都立即保存）。', type: 'select', def: '1 秒', choices: ['0.5 秒', '1 秒', '2 秒', '3 秒'] }
+      ]
+    },
+    {
+      id: 'g-appear', title: '外观与侧栏', options: [
+        { id: 'treeGuides', name: '显示缩进引导竖线', desc: '在展开的文件夹小箭头下方显示参考竖线，方便看清文件属于哪个文件夹（F-50 你点名的开关）。', type: 'switch', def: true },
+        { id: 'breadcrumbBar', name: '显示路径面包屑副栏', desc: '标签栏下方显示「仓库 › 目录 › 笔记.md」副栏；关闭后「实时预览/源码」按钮会自动挪到标签栏右侧，不会丢入口。', type: 'switch', def: true },
+        { id: 'arrowAnim', name: '文件树小箭头旋转动画', desc: '展开/收起文件夹时，方案 D 小箭头是否播放 0.16 秒旋转过渡（关闭则立即切换方向）。', type: 'switch', def: true }
+      ]
+    },
+    {
+      id: 'g-vault', title: '文件与仓库', options: [
+        { id: 'defaultExpand', name: '目录树默认展开层数', desc: '打开软件或切换仓库时默认展开的文件夹层数（你在使用中的手动展开/收起不会被实时改动）。', type: 'select', def: '仅展开第 1 层', choices: ['仅展开第 1 层', '展开前 2 层', '全部展开', '全部收起'] },
+        { id: 'restoreLastNote', name: '重启自动恢复上次笔记', desc: '完全关闭软件再打开时，自动打开上次最后正在看的那篇笔记；关闭则启动后停在未选笔记的空白工作台。', type: 'switch', def: true },
+        { id: 'quickOpenRecent', name: 'Ctrl+P 优先显示最近打开', desc: '快速找文件浮层刚打开还没输入文字时，列表顶部优先列出最近打开的最多 8 篇笔记。', type: 'switch', def: true }
+      ]
+    }
+  ];
+
+  const EXTRAS = [
+    { id: 'titleColor', group: 'g-appear', name: '加餐 A：标题颜色预设', desc: '下拉选编辑器标题颜色：浅白（默认）/ 暖黄 / 淡紫 / 珊瑚红。改动很小、安全好看。', type: 'select', def: '浅白', choices: ['浅白', '暖黄', '淡紫', '珊瑚红'] },
+    { id: 'quoteScope', group: 'g-editor', name: '加餐 B：引用块符号显形范围', desc: '光标进入引用块时，是整块引用都露出 `>`（默认）还是只在当前行露出。纯规则加参数即可。', type: 'select', def: '整块引用', choices: ['整块引用', '仅当前行'] },
+    { id: 'autosaveEnabled', group: 'g-editor', name: '加餐 C：自动保存总开关（默认开）', desc: '若允许关掉自动保存，要连带改「关掉后切换标签/关闭标签时是否还自动保存」的策略和底部状态栏提示文案，否则容易出反直觉行为——要做需要多一步规则梳理。', type: 'switch', def: true },
+    { id: 'restoreAllTabs', group: 'g-vault', name: '加餐 D：重启恢复全部已打开标签', desc: '启动时恢复上次开着的全部标签而不是只恢复最后 1 篇（需新开发 openTabPaths 持久化与启动批量恢复，工作量中等）。', type: 'switch', def: false }
+  ];
+
+  const ALL_OPTS = {};
+  GROUPS.forEach(g => g.options.forEach(o => { ALL_OPTS[o.id] = { ...o, group: g.id, groupTitle: g.title, recommended: true }; }));
+  EXTRAS.forEach(o => {
+    const g = GROUPS.find(x => x.id === o.group);
+    ALL_OPTS[o.id] = { ...o, group: o.group, groupTitle: g.title, recommended: false };
+  });
+
+  const state = {
+    pos: 'pos1',
+    icon: 'ico1',
+    layout: 'layout1',
+    ctrlComma: true,
+    checked: new Set(GROUPS.flatMap(g => g.options.map(o => o.id))),
+    values: {}
+  };
+  for (const id in ALL_OPTS) state.values[id] = ALL_OPTS[id].def;
+  let modalOpen = false;
+  let activeCategory = null; // null = 全部分类（布局 2/3 用），布局 1 默认第一个有选项的分类
+
+  // ---------- 渲染位置卡片 ----------
+  function miniWindowHtml(posId) {
+    const gear = (cls) => `<button class="gear-btn ${cls}" data-gear-pos="${posId}" type="button" title="设置 (Ctrl+,)">${gearIconSvg(state.icon, posId === 'pos3' ? 15 : 13)}</button>`;
+    const arrow = (open) => `<span class="mock-chev">${open ? '⌄' : '›'}</span>`;
+    const side = `
+      <div class="mock-side">
+        <div class="mock-vault-bar">
+          <span class="mock-vault-name">我的笔记库</span>
+          <span style="display:flex;gap:3px;align-items:center;flex-shrink:0">
+            ${posId === 'pos4' ? gear('in-vault') : ''}
+            <span class="mock-switch-btn">切换仓库</span>
+          </span>
+        </div>
+        <div class="mock-toolbar">
+          <span class="mock-tool-ico" style="color:#a78bfa">＋</span>
+          <span class="mock-tool-ico" style="color:#38bdf8">▢</span>
+          <span class="mock-tool-ico" style="color:#fbbf24">✎</span>
+          <span class="mock-tool-ico" style="color:#f87171">♲</span>
+        </div>
+        <div class="mock-tree">
+          <div class="mock-trow">${arrow(true)}📁 子目录</div>
+          <div class="mock-trow" style="padding-left:18px">└ 📄 子目录笔记</div>
+          <div class="mock-trow hl" style="padding-left:18px">└ 📄 当前笔记.md</div>
+          <div class="mock-trow">${arrow(false)}📁 adadawd</div>
+          <div class="mock-trow">📄 第二篇笔记.md</div>
+        </div>
+      </div>`;
+    const tabsRight = posId === 'pos3' ? gear('in-tabs') : '';
+    const leftGear = posId === 'pos2' ? gear('in-status') : '';
+    const rightGear = posId === 'pos1' ? gear('in-status') : '';
+    return `
+      <div class="mock-win">
+        <div class="mock-main">
+          ${side}
+          <div class="mock-editor">
+            <div class="mock-tabs">
+              <div class="mock-tab">📄 当前笔记.md</div>
+              <div class="mock-tab dim">📄 子目录笔记</div>
+              <div class="mock-tabs-right">${tabsRight}</div>
+            </div>
+            <div class="mock-crumb">
+              <span>我的笔记库 › 子目录 › <b>当前笔记.md</b></span>
+              <span class="mock-mode-pill"><span class="mock-mode-dot"></span>实时预览</span>
+            </div>
+            <div class="mock-lines">
+              <div class="h">欢迎使用 Cloudsidian</div>
+              <div>这是一段带 <b>粗体</b> 和 <i>斜体</i> 的正文效果…</div>
+              <div style="color:#8f8ba3">点击紫色高亮齿轮试试打开设置弹窗 →</div>
+            </div>
+          </div>
+        </div>
+        <div class="mock-status">
+          <div class="mock-status-l">${leftGear}<span>仓库：我的笔记库</span></div>
+          <div class="mock-status-r"><span style="color:#8fd6a4">● 已保存</span><span>1,280 字</span><span class="ver">v2.2.1</span>${rightGear}</div>
+        </div>
+      </div>`;
+  }
+
+  function renderPositions() {
+    const grid = document.getElementById('pos-grid');
+    grid.innerHTML = '';
+    POSITIONS.forEach((p) => {
+      const selected = state.pos === p.id;
+      const card = document.createElement('div');
+      card.className = 'pick-card' + (selected ? ' selected' : '');
+      card.innerHTML = `
+        <div class="pick-head">
+          <h3>${p.name}</h3>
+          <span class="sel-pill ${selected ? '' : 'off'}">${selected ? '✓ 当前已选' : '点我选这个位置'}</span>
+        </div>
+        <div class="pick-body">
+          <p class="pick-desc">${p.desc}</p>
+          ${miniWindowHtml(p.id).replace('class="gear-btn ', 'style="border-color:#7c68ee;background:rgba(124,104,238,0.16);color:#e4d8ff" class="gear-btn ')}
+          <p class="pick-note" style="margin-top:9px">${p.note}</p>
+        </div>
+      `;
+      card.addEventListener('click', (e) => {
+        const gearBtn = e.target.closest('[data-gear-pos]');
+        if (gearBtn) {
+          e.stopPropagation();
+          state.pos = gearBtn.dataset.gearPos;
+          renderAll();
+          openModal();
+          return;
+        }
+        state.pos = p.id;
+        renderAll();
+      });
+      grid.appendChild(card);
+    });
+  }
+
+  // ---------- 渲染图标卡片 ----------
+  function renderIcons() {
+    const grid = document.getElementById('icon-grid');
+    grid.innerHTML = '';
+    ICONS.forEach((ic) => {
+      const selected = state.icon === ic.id;
+      const card = document.createElement('div');
+      card.className = 'icon-card' + (selected ? ' selected' : '');
+      card.innerHTML = `
+        <div class="card-title-row" style="display:flex;justify-content:space-between;align-items:center">
+          <h3 style="margin:0;font-size:13.5px;color:#f0eef8">${ic.name}</h3>
+          <span class="sel-pill ${selected ? '' : 'off'}">${selected ? '✓ 已选' : '点选这款'}</span>
+        </div>
+        <div class="icon-samples">
+          <div class="sample-box"><div class="sample-btn-real">${gearIconSvg(ic.id, 15)}</div><span>状态栏常态</span></div>
+          <div class="sample-box"><div class="sample-btn-hover" style="color:#f0ebff">${gearIconSvg(ic.id, 15)}</div><span>悬停变亮</span></div>
+          <div class="sample-box"><div class="sample-zoom">${gearIconSvg(ic.id, 42)}</div><span>放大细节</span></div>
+        </div>
+        <p class="pick-note">${ic.desc}</p>
+      `;
+      card.addEventListener('click', () => { state.icon = ic.id; renderAll(); });
+      grid.appendChild(card);
+    });
+  }
+
+  // ---------- 渲染面板样式卡片 ----------
+  function thumbHtml(layoutId) {
+    const rows = `
+      <div class="th-row"><span>实时预览</span><span class="th-toggle"></span></div>
+      <div class="th-row"><span>自动软换行</span><span class="th-toggle"></span></div>
+      <div class="th-row"><span>显示缩进引导竖线</span><span class="th-toggle"></span></div>
+      <div class="th-row"><span>自动保存延迟</span><span style="background:#19191e;border:1px solid #47435c;border-radius:3px;padding:0 6px;color:#ccc;font-size:8px">1 秒</span></div>
+    `;
+    if (layoutId === 'layout1') {
+      return `<div class="layout-thumb"><div class="th-modal-center"><div class="th-side"><div style="color:#fff;font-weight:700;margin-bottom:6px">设置</div><div class="on">编辑器</div><div>外观与侧栏</div><div>文件与仓库</div></div><div class="th-body">${rows}</div></div></div>`;
+    }
+    if (layoutId === 'layout2') {
+      return `<div class="layout-thumb"><div class="th-modal-center" style="flex-direction:column;width:68%"><div style="padding:6px 9px;border-bottom:1px solid #343140;color:#fff;font-weight:700;font-size:9px">设置 ×</div><div style="padding:2px 10px;flex:1">${rows}</div></div></div>`;
+    }
+    return `<div class="layout-thumb"><div style="position:absolute;left:6px;top:32%;width:38%;font-size:10px;color:#b8abeb;background:rgba(30,28,44,0.92);border:1px solid #3f375e;padding:6px 8px;border-radius:6px;line-height:1.45;text-align:center">左边侧栏仍然露在外面<br/>可以边看边调效果 →</div><div style="position:absolute;right:0;top:0;bottom:0;width:52%;background:#232229;border-left:1px solid #454159;display:flex;flex-direction:column"><div style="padding:6px 9px;border-bottom:1px solid #343140;color:#fff;font-weight:700;font-size:9px">设置 ×</div><div style="padding:2px 9px;flex:1">${rows}</div></div></div>`;
+  }
+
+  function renderLayouts() {
+    const grid = document.getElementById('layout-grid');
+    grid.innerHTML = '';
+    LAYOUTS.forEach((l) => {
+      const selected = state.layout === l.id;
+      const card = document.createElement('div');
+      card.className = 'pick-card' + (selected ? ' selected' : '');
+      card.innerHTML = `
+        <div class="pick-head">
+          <h3>${l.name}</h3>
+          <span class="sel-pill ${selected ? '' : 'off'}">${selected ? '✓ 当前已选' : '点选这款布局'}</span>
+        </div>
+        <div class="pick-body">
+          ${thumbHtml(l.id)}
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+            <button class="layout-btn-open" type="button">打开 1:1 真实弹窗体验 →</button>
+            <span style="font-size:11px;color:#8f8ba3">${l.tag}</span>
+          </div>
+        </div>
+      `;
+      card.querySelector('.layout-btn-open').addEventListener('click', (e) => {
+        e.stopPropagation();
+        state.layout = l.id;
+        renderAll();
+        openModal();
+      });
+      card.addEventListener('click', () => { state.layout = l.id; renderAll(); });
+      grid.appendChild(card);
+    });
+  }
+
+  // ---------- 渲染选项勾选区 ----------
+  function optionCheckHtml(o) {
+    const checked = state.checked.has(o.id);
+    const badge = o.type === 'switch' ? (o.def ? '默认开' : '默认关') : `默认「${o.def}」`;
+    return `<label class="opt-check" data-opt-id="${o.id}" data-kind="check">
+      <input type="checkbox" ${checked ? 'checked' : ''} />
+      <div>
+        <div class="opt-check-title">${o.name} <span style="font-size:10px;color:#a992ff;margin-left:4px">[${badge}]</span></div>
+        <div class="opt-check-sub">${o.desc}</div>
+      </div>
+    </label>`;
+  }
+
+  function renderOptions() {
+    const host = document.getElementById('opt-groups');
+    host.innerHTML = '';
+    GROUPS.forEach((g) => {
+      const box = document.createElement('div');
+      box.className = 'opt-group-box';
+      box.innerHTML = `<h3>${g.title}（推荐 ${g.options.filter(o => state.checked.has(o.id)).length}/${g.options.length}）</h3>` + g.options.map(optionCheckHtml).join('');
+      box.querySelectorAll('[data-kind="check"]').forEach(lbl => {
+        lbl.addEventListener('click', (e) => {
+          e.preventDefault();
+          const id = lbl.dataset.optId;
+          if (state.checked.has(id)) state.checked.delete(id); else state.checked.add(id);
+          renderAll();
+        });
+      });
+      host.appendChild(box);
+    });
+
+    const ex = document.getElementById('extra-opts');
+    ex.innerHTML = `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 18px" class="extra-grid">${EXTRAS.map(optionCheckHtml).join('')}</div>`;
+    ex.querySelectorAll('[data-kind="check"]').forEach(lbl => {
+      lbl.addEventListener('click', (e) => {
+        e.preventDefault();
+        const id = lbl.dataset.optId;
+        if (state.checked.has(id)) state.checked.delete(id); else state.checked.add(id);
+        renderAll();
+      });
+    });
+    const ck = document.getElementById('ck-ctrlcomma');
+    ck.checked = state.ctrlComma;
+  }
+
+  document.getElementById('ck-ctrlcomma').addEventListener('change', (e) => {
+    state.ctrlComma = e.target.checked;
+    updateSummary();
+  });
+
+  // ---------- 真实大小设置弹窗 ----------
+  function groupsWithChecked() {
+    const out = [];
+    GROUPS.forEach(g => {
+      const opts = g.options.filter(o => state.checked.has(o.id));
+      EXTRAS.filter(x => x.group === g.id && state.checked.has(x.id)).forEach(x => opts.push(ALL_OPTS[x.id]));
+      if (opts.length) out.push({ id: g.id, title: g.title, opts });
+    });
+    return out;
+  }
+
+  function optRowHtml(o) {
+    const v = state.values[o.id];
+    const right = o.type === 'switch'
+      ? `<button class="s-switch ${v ? 'on' : ''}" data-switch-id="${o.id}" type="button" role="switch" aria-checked="${v}"></button>`
+      : `<select class="s-select" data-select-id="${o.id}">${o.choices.map(c => `<option value="${c}" ${c === v ? 'selected' : ''}>${c}</option>`).join('')}</select>`;
+    return `<div class="s-opt-row"><div><div class="s-opt-name">${o.name.replace(/^加餐 [A-D]：/, '')}</div><div class="s-opt-desc">${o.desc}</div></div>${right}</div>`;
+  }
+
+  function renderModal() {
+    if (!modalOpen) return;
+    const groups = groupsWithChecked();
+    const layout = state.layout;
+    let bodyHtml = '';
+
+    if (layout === 'layout1') {
+      if (!activeCategory || !groups.some(g => g.id === activeCategory)) {
+        activeCategory = groups[0] ? groups[0].id : null;
+      }
+      const cur = groups.find(g => g.id === activeCategory);
+      bodyHtml = `
+        <div class="s-left-nav">
+          <div>
+            <div class="s-nav-title">设置</div>
+            ${groups.map(g => `<div class="s-nav-item ${g.id === activeCategory ? 'active' : ''}" data-cat-id="${g.id}">${g.title}</div>`).join('')}
+          </div>
+          <div class="s-nav-foot">快捷键：Ctrl + , 开关设置<br/>Esc 关闭并回到编辑器<br/>Cloudsidian v2.2.1</div>
+        </div>
+        <div class="s-main-col">
+          <div class="s-header"><h3>${cur ? cur.title : '设置'}</h3><button class="s-close" data-close-modal="1" type="button" title="关闭 (Esc)">×</button></div>
+          <div class="s-body">
+            ${groups.length === 0 ? '<p style="color:#8e8aa2;padding:20px 0">你还没有勾选任何设置项——回预览页第④块勾选即可看到效果。</p>' : (cur ? cur.opts.map(optRowHtml).join('') : '')}
+          </div>
+          ${footerHtml()}
+        </div>`;
+    } else {
+      const titleHtml = `<div class="s-header"><h3>设置</h3><button class="s-close" data-close-modal="1" type="button" title="关闭 (Esc)">×</button></div>`;
+      const rows = groups.length === 0
+        ? '<p style="color:#8e8aa2;padding:20px 0">你还没有勾选任何设置项。</p>'
+        : groups.map(g => `<div class="s-group-title">${g.title}</div>${g.opts.map(optRowHtml).join('')}`).join('');
+      const banner = layout === 'layout3'
+        ? `<div class="s-drawer-banner">右侧抽屉的好处：调节左侧文件树的外观（比如竖线、箭头动画）时，左边的侧栏完全露在外面，可以<b>边看边调</b>。</div>`
+        : '';
+      bodyHtml = `
+        <div class="s-main-col" style="height:100%">
+          ${titleHtml}
+          <div class="s-body">${banner}${rows}</div>
+          ${footerHtml()}
+        </div>`;
+    }
+
+    const cls = layout === 'layout1' ? 's-modal center layout1' : layout === 'layout2' ? 's-modal center layout2' : 's-modal drawer3';
+    document.getElementById('modal-host').innerHTML = `<div class="${cls}" role="dialog" aria-label="设置预览">${bodyHtml}</div>`;
+  }
+
+  function footerHtml() {
+    return `<div class="s-footer">
+      <button class="s-btn-reset" data-reset-all="1" type="button">恢复默认设置</button>
+      <div class="s-foot-r">
+        <span class="s-saved-hint">所有更改已自动保存（预览模拟）</span>
+        <button class="s-btn-done" data-close-modal="1" type="button">完成</button>
+      </div>
+    </div>`;
+  }
+
+  function openModal() {
+    modalOpen = true;
+    document.getElementById('demo-overlay').classList.add('show');
+    renderModal();
+  }
+  function closeModal() {
+    modalOpen = false;
+    document.getElementById('demo-overlay').classList.remove('show');
+  }
+
+  document.getElementById('demo-overlay').addEventListener('click', (e) => {
+    if (e.target.id === 'demo-overlay') { closeModal(); return; }
+    const closeBtn = e.target.closest('[data-close-modal]');
+    if (closeBtn) { closeModal(); return; }
+    const resetBtn = e.target.closest('[data-reset-all]');
+    if (resetBtn) {
+      for (const id in ALL_OPTS) state.values[id] = ALL_OPTS[id].def;
+      renderModal();
+      const hint = document.querySelector('.s-saved-hint');
+      if (hint) hint.textContent = '已在预览中恢复全部默认设置';
+      return;
+    }
+    const sw = e.target.closest('[data-switch-id]');
+    if (sw) {
+      const id = sw.dataset.switchId;
+      state.values[id] = !state.values[id];
+      renderModal();
+      return;
+    }
+    const cat = e.target.closest('[data-cat-id]');
+    if (cat) { activeCategory = cat.dataset.catId; renderModal(); }
+  });
+  document.getElementById('demo-overlay').addEventListener('change', (e) => {
+    const sel = e.target.closest('[data-select-id]');
+    if (sel) state.values[sel.dataset.selectId] = sel.value;
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modalOpen) { e.preventDefault(); closeModal(); }
+  });
+
+  // ---------- 底部汇总 ----------
+  function updateSummary() {
+    const p = POSITIONS.find(x => x.id === state.pos);
+    const ic = ICONS.find(x => x.id === state.icon);
+    const l = LAYOUTS.find(x => x.id === state.layout);
+    const chosenNames = GROUPS.map(g => {
+      const ns = g.options.filter(o => state.checked.has(o.id)).map(o => o.name.replace('（Live Preview）', ''));
+      return ns.length ? `${g.title}【${ns.join('、')}】` : null;
+    }).filter(Boolean);
+    const chosenExtras = EXTRAS.filter(x => state.checked.has(x.id)).map(x => x.name.replace(/^加餐 [A-D]：/, '').replace('（默认开）', ''));
+    const extraStr = chosenExtras.length ? ` + 额外加入加餐：【${chosenExtras.join('、')}】` : '';
+    const text = `F-40 设置面板定稿：入口位置=${p.short}；图标=${ic.name.split('：')[1]}；面板布局=${l.short}；快捷键 Ctrl+, ${state.ctrlComma ? '绑定（开启）' : '不绑定'}；首批包含选项（共 ${state.checked.size} 项）=${chosenNames.join('；') || '（无）'}${extraStr}；规则=即改即生效并自动持久化到 vault-state.json + 恢复默认按钮。`;
+    document.getElementById('summary-text').textContent = text;
+    return text;
+  }
+
+  document.getElementById('summary-copy').addEventListener('click', async () => {
+    const text = updateSummary();
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(text);
+      ok = true;
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { ok = document.execCommand('copy'); } catch {}
+      document.body.removeChild(ta);
+    }
+    const btn = document.getElementById('summary-copy');
+    btn.textContent = ok ? '已复制！直接粘贴发给我' : '复制受限，请手动选中文字复制';
+    setTimeout(() => { btn.textContent = '复制这段发给我'; }, 2200);
+  });
+
+  function renderAll() {
+    renderPositions();
+    renderIcons();
+    renderLayouts();
+    renderOptions();
+    updateSummary();
+  }
+  renderAll();
+
+  // 供自检截图用：支持 URL 带 ?modal=1 自动打开弹窗、?dprcheck=1 无需额外处理
+  if (location.search.includes('modal=1')) {
+    if (location.search.includes('layout=2')) state.layout = 'layout2';
+    if (location.search.includes('layout=3')) state.layout = 'layout3';
+    renderAll();
+    openModal();
+  }
+</script>
+</body>
+</html>

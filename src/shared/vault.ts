@@ -1,11 +1,13 @@
 // 共享契约层：只放纯类型与字符串常量，禁止 import Node / Electron 运行时模块
+import type { AppSettings } from './settings'
 
 export const VAULT_IPC = {
   pickDirectory: 'vault:pickDirectory',
   switchTo: 'vault:switchTo',
   getCurrent: 'vault:getCurrent',
   rememberNote: 'vault:rememberNote',
-  saveSidebarWidth: 'vault:saveSidebarWidth'
+  saveSidebarWidth: 'vault:saveSidebarWidth',
+  saveSettings: 'vault:saveSettings'
 } as const
 
 export const VAULT_WATCH_CHANNEL = 'vault:external-event'
@@ -45,6 +47,8 @@ export interface VaultState {
   lastNotePath?: string | null
   /** 已持久化的左侧栏宽度（合法像素值） */
   sidebarWidth?: number
+  /** 已校验规范化的应用设置（9 项） */
+  settings: AppSettings
 }
 
 export interface NoteContentResult {
@@ -79,6 +83,8 @@ export interface VaultApi {
   getCurrentVault: () => Promise<VaultState>
   rememberLastNote: (fullPath: string | null) => Promise<void>
   saveSidebarWidth: (width: number) => Promise<number>
+  /** 合并保存设置 patch 并返回规范化后的完整最新设置 */
+  saveSettings: (patch: Partial<AppSettings>) => Promise<AppSettings>
   onVaultExternalEvent: (callback: (event: ExternalVaultEvent) => void) => () => void
   readNote: (fullPath: string) => Promise<NoteContentResult>
   saveNote: (fullPath: string, content: string) => Promise<SaveNoteResult>

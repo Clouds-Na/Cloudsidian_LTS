@@ -3,11 +3,13 @@ import { BrowserWindow, dialog, ipcMain } from 'electron'
 import type { OpenDialogOptions, WebContents } from 'electron'
 import { VAULT_IPC, VAULT_WATCH_CHANNEL } from '../../shared/vault'
 import type { ExternalVaultEvent, VaultState } from '../../shared/vault'
+import type { AppSettings } from '../../shared/settings'
 import {
   getCurrentVaultState,
   openVault,
   rememberLastNote,
-  rememberSidebarWidth
+  rememberSidebarWidth,
+  saveSettingsInState
 } from '../services/vaultService'
 import { startWatchService } from '../services/watchService'
 
@@ -63,5 +65,10 @@ export function registerVaultIpc(userDataDir: string): void {
       throw new Error('sidebarWidth 参数必须是数字')
     }
     return rememberSidebarWidth(width, userDataDir)
+  })
+
+  // 通用设置合并保存：具体内容校验在业务层 settingsRules / saveSettingsInState 完成，返回完整最新设置
+  ipcMain.handle(VAULT_IPC.saveSettings, async (_event, patch: unknown): Promise<AppSettings> => {
+    return saveSettingsInState(patch, userDataDir)
   })
 }
