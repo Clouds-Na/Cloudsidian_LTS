@@ -1,6 +1,11 @@
 // 界面层 · 格式防漏补充包纯规则（任务列表复选框 / 分割线横线 / 代码块外观）
 // 只使用 import type，编译后运行时零依赖、不碰 DOM / CM6 实例，可在纯 Node 中单测
 import type { Tree, SyntaxNode } from '@lezer/common'
+import {
+  computeLanguageCodeTokens,
+  resolveCodeBlockLanguage,
+  CODE_ROLE_CLASS_NAMES
+} from './pythonHighlightRules'
 
 export interface SelectionRangeLike {
   from: number
@@ -21,11 +26,19 @@ export interface ExtraLineItem {
   className: string
 }
 
+export interface ExtraMarkItem {
+  from: number
+  to: number
+  className: string
+}
+
 export interface ExtraDecorationPlan {
   /** 非空、去重、按 from 升序、互不重叠 */
   replaces: ExtraReplaceItem[]
   /** 按行聚合类名，lineFrom 唯一升序 */
   lines: ExtraLineItem[]
+  /** F-59：代码块正文语法高亮颜色 mark 区间（仅上色不隐藏，绝不加入 atomicRanges；两两不重叠且与 replaces 无交集） */
+  marks: ExtraMarkItem[]
 }
 
 export interface ExtraComputeInput {
@@ -78,6 +91,7 @@ function firstChildByName(node: SyntaxNode, name: string): SyntaxNode | null {
 export function computeExtraDecorations(input: ExtraComputeInput): ExtraDecorationPlan {
   const { docText, selections } = input
   const rawReplaces: ExtraReplaceItem[] = []
+  const rawMarks: ExtraMarkItem[] = []
   const lineClassMap = new Map<number, Set<string>>()
 
   function addLineClass(lineFrom: number, cls: string): void {
@@ -129,11 +143,21 @@ export function computeExtraDecorations(input: ExtraComputeInput): ExtraDecorati
       if (ref.type.name === 'FencedCode') {
         const codeMarks: SyntaxNode[] = []
         let infoNode: SyntaxNode | null = null
+        let codeTextNode: SyntaxNode | null = null
         for (let child = ref.node.firstChild; child; child = child.nextSibling) {
           if (child.type.name === 'CodeMark') codeMarks.push(child)
           else if (child.type.name === 'CodeInfo') infoNode = child
+          else if (child.type.name === 'CodeText') codeTextNode = child
         }
         if (codeMarks.length === 0) return
+
+        const firstMark = codeMarks[0]
+        const lastMark = codeMarks[codeMarks.length - 1]
+        const firstLineEnd = lineEndAt(docText, firstMark.from)
+
+        // F-59 / F-61 外壳标签解析（忽略大小写 + 别名）：已支持语言统一规范角标，其它非空标签取首词（剥离参数尾巴），空标签 code
+        const infoRawText = infoNode ? docText.slice(infoNode.from, infoNode.to) : ''
+        const resolvedLang = resolveCodeBlockLanguage(infoRawText)
 
         // 灰底行样式无论激活与否都保留（形成连续圆角代码框）
         const allLineStarts = lineStartsInRange(docText, ref.node.from, ref.node.to)
@@ -145,23 +169,41 @@ export function computeExtraDecorations(input: ExtraComputeInput): ExtraDecorati
           addLineClass(allLineStarts[allLineStarts.length - 1], 'lp-codeblock-last')
         }
 
+        // F-59 / F-61 代码正文语法上色：未闭合代码块与光标进入块内（激活态）也照常上色，只放颜色 mark 不藏任何代码字符。
+        // 扫描区间严格限定在 CodeText 正文（不含首尾围栏行，与下方 replace 区间零交集），且整块从头扫到尾防跨行注释/模板串丢状态。
+        if (resolvedLang.highlightKind) {
+          let bodyFrom = -1
+          let bodyTo = -1
+          if (codeTextNode) {
+            bodyFrom = codeTextNode.from
+            bodyTo = codeTextNode.to
+          } else if (codeMarks.length >= 2) {
+            bodyFrom = firstLineEnd + 1
+            bodyTo = lineStartAt(docText, lastMark.from)
+          }
+          if (bodyFrom >= 0 && bodyTo > bodyFrom) {
+            const bodySlice = docText.slice(bodyFrom, bodyTo)
+            const tokens = computeLanguageCodeTokens(resolvedLang.highlightKind, bodySlice)
+            for (const tk of tokens) {
+              rawMarks.push({
+                from: bodyFrom + tk.from,
+                to: bodyFrom + tk.to,
+                className: CODE_ROLE_CLASS_NAMES[tk.role]
+              })
+            }
+          }
+        }
+
         const active = isRangeActive(ref.node.from, ref.node.to, selections)
         // 未闭合（首尾围栏 < 2）或激活态：不隐藏/替换围栏，保持源码可见
         if (active || codeMarks.length < 2) return
 
-        const firstMark = codeMarks[0]
-        const lastMark = codeMarks[codeMarks.length - 1]
-
         // 首行：保留前导缩进，将 [firstMark.from, 首行行尾] 替换为语言角标（绝不包含换行符）
-        const firstLineEnd = lineEndAt(docText, firstMark.from)
-        const langText = infoNode
-          ? docText.slice(infoNode.from, infoNode.to).trim() || 'code'
-          : 'code'
         rawReplaces.push({
           from: firstMark.from,
           to: firstLineEnd,
           kind: 'lang',
-          lang: langText
+          lang: resolvedLang.badgeText
         })
 
         // 末行：将 [lastMark.from, 末行行尾] 隐藏为空；保留正常行高圆角背景行作底部留白（不改行高以保证行号对齐）
@@ -200,5 +242,13 @@ export function computeExtraDecorations(input: ExtraComputeInput): ExtraDecorati
     .map(([lineFrom, set]) => ({ lineFrom, className: Array.from(set).join(' ') }))
     .sort((a, b) => a.lineFrom - b.lineFrom)
 
-  return { replaces, lines }
+  const marks: ExtraMarkItem[] = []
+  const sortedMarks = [...rawMarks].sort((a, b) => a.from - b.from || b.to - a.to)
+  for (const m of sortedMarks) {
+    if (m.to <= m.from) continue
+    const prev = marks[marks.length - 1]
+    if (!prev || m.from >= prev.to) marks.push(m)
+  }
+
+  return { replaces, lines, marks }
 }

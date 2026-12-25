@@ -5,6 +5,7 @@ import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view
 import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 import { syntaxTree } from '@codemirror/language'
 import { computeExtraDecorations } from './extraRules'
+import { DEFAULT_SYNTAX_TOKEN_COLORS } from './syntaxTheme'
 
 /**
  * 点击复选框切换任务状态：只改写当前行方括号 3 个字符（[ ] ↔ [x]），走标准事务进撤销栈与自动保存
@@ -146,8 +147,27 @@ const extraStyles = EditorView.baseTheme({
     display: 'inline-block',
     fontFamily: "Consolas, 'JetBrains Mono', monospace",
     fontSize: '11px',
-    color: '#9b98b5',
+    color: DEFAULT_SYNTAX_TOKEN_COLORS.codeBlockLangBadge,
     lineHeight: '1.4'
+  },
+  // F-59 / F-61 代码语法高亮占位配色（Python 与 C 系五语言共用）（集中定义在 syntaxTheme.ts，V4 主题系统可整体替换色表）
+  '& .lp-code-kw': {
+    color: DEFAULT_SYNTAX_TOKEN_COLORS.keyword
+  },
+  '& .lp-code-str': {
+    color: DEFAULT_SYNTAX_TOKEN_COLORS.string
+  },
+  '& .lp-code-cmt': {
+    color: DEFAULT_SYNTAX_TOKEN_COLORS.comment
+  },
+  '& .lp-code-num': {
+    color: DEFAULT_SYNTAX_TOKEN_COLORS.number
+  },
+  '& .lp-code-const': {
+    color: DEFAULT_SYNTAX_TOKEN_COLORS.constant
+  },
+  '& .lp-code-special': {
+    color: DEFAULT_SYNTAX_TOKEN_COLORS.special
   }
 })
 
@@ -181,6 +201,11 @@ function buildPlanSets(view: EditorView): {
     }
     ranges.push(deco.range(r.from, r.to))
     atomicRangesList.push(Decoration.replace({}).range(r.from, r.to))
+  }
+
+  // F-59：正文语法颜色只用 Decoration.mark，绝不放入 atomicRangesList（防止光标被颜色区间弹开）
+  for (const m of plan.marks) {
+    ranges.push(Decoration.mark({ class: m.className }).range(m.from, m.to))
   }
 
   for (const line of plan.lines) {

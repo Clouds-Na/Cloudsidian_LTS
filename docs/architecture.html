@@ -179,7 +179,7 @@
       <span class="label">典型文件</span>
       <code>App.vue</code>、<code>workspace.ts</code>（多标签与界面共享状态）<br />
       <code>components/*.vue</code>（WindowTitleBar[无边框自绘顶栏+多标签] / Sidebar / SidebarSearchPanel / EditorPane / QuickOpen / SettingsModal 等）<br />
-      <code>editor/</code>（CM6 扩展：纯规则 + 薄封装）<br />
+      <code>editor/</code>（CM6 扩展：纯规则 + 薄封装；代码高亮扫描与分发在 <code>pythonHighlightRules.ts</code> / <code>clikeHighlightRules.ts</code>，占位色表在 <code>syntaxTheme.ts</code>）<br />
       <code>tabRules.ts</code>、<code>fileSearch.ts</code>、<code>dailyNote.ts</code>、<code>treeGuideRules.ts</code>、<code>treeExpandRules.ts</code>（纯规则模块）
     </div>
     <div class="ban">红线：禁止 import fs 直接读写硬盘；复杂业务规则不堆进 .vue 组件。</div>

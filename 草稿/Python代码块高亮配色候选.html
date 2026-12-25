@@ -1,0 +1,890 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>F-59 Python 代码块关键字高亮 · 配色定稿预览稿</title>
+<style>
+  :root {
+    --bg: #141418;
+    --panel: #1d1c24;
+    --panel-2: #23222c;
+    --border: #353246;
+    --text: #eceaf4;
+    --muted: #a29eb8;
+    --accent: #8b7cf6;
+    --accent-2: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 26px 30px 60px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  header { max-width: 1280px; margin: 0 auto 18px; }
+  h1 { margin: 0 0 8px; font-size: 22px; color: #f4f2ff; }
+  .sub { color: var(--muted); margin: 0; font-size: 13px; }
+  .sub code { background: #2b2938; color: #d8ccff; padding: 1px 6px; border-radius: 4px; font-size: 12px; }
+
+  .control-bar {
+    max-width: 1280px;
+    margin: 0 auto 20px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 18px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px 24px;
+    align-items: center;
+  }
+  .ctrl-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .ctrl-label { color: var(--muted); font-size: 12px; font-weight: 600; margin-right: 4px; }
+  .pill-btn {
+    background: #292736;
+    color: #d8d4e8;
+    border: 1px solid #3f3b54;
+    border-radius: 999px;
+    padding: 5px 13px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all .12s ease;
+  }
+  .pill-btn:hover { border-color: var(--accent); color: #fff; }
+  .pill-btn.active { background: rgba(139, 124, 246, 0.22); border-color: var(--accent); color: #f2eeff; font-weight: 600; }
+
+  .section-title {
+    max-width: 1280px;
+    margin: 22px auto 10px;
+    font-size: 15px;
+    font-weight: 700;
+    color: #e8e4fa;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .section-title small { font-size: 12px; color: var(--muted); font-weight: 400; }
+
+  /* 预设方案卡片 */
+  .presets-grid {
+    max-width: 1280px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  @media (max-width: 960px) { .presets-grid { grid-template-columns: 1fr; } }
+  .preset-card {
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    cursor: pointer;
+    transition: border-color .15s ease, transform .15s ease;
+  }
+  .preset-card:hover { border-color: #5b5282; }
+  .preset-card.chosen { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(139,124,246,.14); }
+  .preset-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    background: #201f29;
+    border-bottom: 1px solid var(--border);
+  }
+  .preset-name { font-weight: 700; font-size: 14px; color: #f0edff; }
+  .preset-tag { font-size: 11px; color: #b8abff; background: rgba(139,124,246,.14); padding: 2px 8px; border-radius: 999px; }
+  .preset-desc { font-size: 11.5px; color: var(--muted); padding: 8px 16px 0; background: #201f29; }
+  .preset-apply-btn {
+    margin: 8px 16px 10px;
+    background: #2f2b42;
+    color: #e5deff;
+    border: 1px solid #4d4470;
+    border-radius: 6px;
+    padding: 4px 12px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .preset-apply-btn:hover { background: #3d365a; border-color: var(--accent); }
+
+  /* 模拟产品代码块外观 */
+  .code-wrap { padding: 12px 14px 14px; background: #1e1e22; }
+  .code-block {
+    position: relative;
+    background: #25252e;
+    border-radius: 6px;
+    font-family: Consolas, 'JetBrains Mono', 'Microsoft YaHei', monospace;
+    font-size: 13px;
+    line-height: 1.72;
+    color: #abb2bf;
+    padding: 4px 12px;
+    overflow-x: auto;
+  }
+  .code-block.scrollable { max-height: 290px; overflow-y: auto; }
+  .code-block::-webkit-scrollbar { width: 8px; height: 8px; }
+  .code-block::-webkit-scrollbar-thumb { background: #3d3b4e; border-radius: 4px; }
+
+  .cb-lang-badge {
+    display: inline-block;
+    font-family: Consolas, 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: #9b98b5;
+    line-height: 1.4;
+    margin-bottom: 2px;
+    user-select: none;
+  }
+  .cb-fence-line { color: #6d6b78; font-size: 12px; white-space: pre; }
+  .cb-line { white-space: pre; min-height: 1.72em; }
+  .cb-pad-line { height: 12px; }
+
+  /* 主工作区：左真实多场景预览 + 右自由混搭 */
+  .studio {
+    max-width: 1280px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+  @media (max-width: 1020px) { .studio { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+  }
+  .panel h3 { margin: 0 0 12px; font-size: 14px; color: #f0edff; }
+  .scene-label {
+    font-size: 12px;
+    color: #b9b2d8;
+    margin: 14px 0 6px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .scene-label:first-of-type { margin-top: 0; }
+  .scene-pill { font-size: 10.5px; padding: 1px 7px; border-radius: 4px; background: #2e2b3d; color: #cfc3ff; }
+
+  .mix-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid #2d2b39;
+  }
+  .mix-name { font-size: 12.5px; color: #dcd8ee; }
+  .mix-name small { display: block; color: #8d88a3; font-size: 11px; }
+  .mix-right { display: flex; align-items: center; gap: 7px; }
+  .mix-right input[type="color"] {
+    width: 32px; height: 26px; border: 1px solid #4a4660; border-radius: 5px; background: #1a1920; padding: 1px; cursor: pointer;
+  }
+  .hex-input {
+    width: 78px; background: #17161d; border: 1px solid #403d52; color: #e6e2f5;
+    border-radius: 5px; padding: 3px 6px; font-family: Consolas, monospace; font-size: 12px;
+  }
+  .swatches { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+  .sw {
+    width: 20px; height: 20px; border-radius: 50%; cursor: pointer; border: 2px solid rgba(255,255,255,.14);
+  }
+  .sw:hover { transform: scale(1.15); border-color: #fff; }
+
+  .check-row { display: flex; align-items: center; gap: 8px; margin: 12px 0 4px; font-size: 12.5px; color: #dcd8ee; cursor: pointer; }
+  .check-row input { accent-color: #8b7cf6; }
+
+  .result-box {
+    margin-top: 14px;
+    background: #17161e;
+    border: 1px solid #3e3856;
+    border-radius: 8px;
+    padding: 12px 14px;
+  }
+  .result-text {
+    font-family: Consolas, 'Microsoft YaHei', monospace;
+    font-size: 12px;
+    color: #e6ddff;
+    white-space: pre-wrap;
+    word-break: break-all;
+    margin: 0 0 10px;
+    line-height: 1.65;
+  }
+  .copy-btn {
+    background: #7c68ee; color: #fff; border: none; border-radius: 7px;
+    padding: 8px 18px; font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .copy-btn:hover { background: #8d7cf5; }
+  .copy-hint { margin-left: 10px; font-size: 12px; color: #86efac; }
+
+  .note-box {
+    max-width: 1280px;
+    margin: 16px auto 0;
+    background: rgba(139,124,246,.07);
+    border: 1px solid rgba(139,124,246,.25);
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 12px;
+    color: #cfc8e8;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>F-59 Python 代码块关键字高亮 · 配色定稿预览稿</h1>
+  <p class="sub">只改颜色，不藏任何代码字符。下方代码全部来自你测试库 <code>S4.md</code> 里的真实 Python 样本（35 个硬关键字全覆盖）。<b>方案 A</b> 是和编辑器现有主题同源的 One Dark 配色；点任意预设卡片可把它载入右侧「自由混搭」继续微调。</p>
+</header>
+
+<div class="control-bar">
+  <div class="ctrl-group">
+    <span class="ctrl-label">视角模拟：</span>
+    <button class="pill-btn active" data-viewmode="pretty">光标在块外（隐藏围栏，左上角显示 Python 角标）</button>
+    <button class="pill-btn" data-viewmode="inside">光标进入块内（露出首尾 ``` 围栏，代码颜色仍亮）</button>
+    <button class="pill-btn" data-viewmode="source">关闭实时预览（切源码模式：恢复原样不上色）</button>
+  </div>
+  <div class="ctrl-group">
+    <span class="ctrl-label">主样本标签写法：</span>
+    <button class="pill-btn active" data-langtag="python">python</button>
+    <button class="pill-btn" data-langtag="py">py</button>
+    <button class="pill-btn" data-langtag="Python">Python</button>
+    <button class="pill-btn" data-langtag="pYThon">pYThon</button>
+    <button class="pill-btn" data-langtag="python3">python3</button>
+  </div>
+</div>
+
+<div class="note-box">
+  当前界面视角：<b id="viewModeDesc">光标在代码块外（Live Preview 美化态）</b>　｜　主样本围栏标签：<code id="curTagLabel">python</code> → 识别结果左上角角标统一显示为 <b id="resolvedBadgeLabel" style="color:#d4c5ff">Python</b>，正文染色为 <b style="color:#d4c5ff">Python</b>（标签忽略大小写并识别缩写）。
+</div>
+
+<div class="section-title">四套预设配色直接对比 <small>每张卡片展示你真实 Python 代码的前 26 行；点卡片内「以此为基底微调」按钮载入右侧调色板</small></div>
+<div class="presets-grid" id="presetsGrid"></div>
+
+<div class="section-title">自由混搭与多场景实战预览 <small>左侧同时展示：Python 完整效果 + py/pYThon 别名块 + js 对照块（本轮不染）+ 无标签文本块</small></div>
+<div class="studio">
+  <div class="panel" id="liveScenesPanel">
+    <h3>你的混搭配色在多场景下的真实效果</h3>
+
+    <div class="scene-label">① Python 完整演示程序 <span class="scene-pill" id="sceneMainPill">围栏标签：python → 角标：Python</span></div>
+    <div class="code-wrap" id="sceneMainWrap"></div>
+
+    <div class="scene-label">② 短别名块（```` ```py ````）<span class="scene-pill">角标统一显示 Python</span></div>
+    <div class="code-wrap" id="scenePyAliasWrap"></div>
+
+    <div class="scene-label">③ 混合大小写块（```` ```pYThon ````）<span class="scene-pill">角标统一显示 Python</span></div>
+    <div class="code-wrap" id="scenePyMixedWrap"></div>
+
+    <div class="scene-label">④ 对照组：JS 代码块（```` ```js ````）<span class="scene-pill">本轮不染代码颜色，保持现状</span></div>
+    <div class="code-wrap" id="sceneJsWrap"></div>
+
+    <div class="scene-label">⑤ 对照组：不写语言名的纯文本块（```` ``` ````）<span class="scene-pill">角标显示默认 code，不染色</span></div>
+    <div class="code-wrap" id="scenePlainWrap"></div>
+  </div>
+
+  <div class="panel">
+    <h3>自由调色板（改任何一处，左侧全部实时刷新）</h3>
+    <div id="mixRows"></div>
+
+    <div style="margin-top:10px;font-size:12px;color:#a29eb8;">快速色板（先点一下上方某一行选中它，再点下面的色球）：</div>
+    <div class="swatches" id="swatchBar"></div>
+
+    <label class="check-row">
+      <input type="checkbox" id="commentItalic" />
+      <span>注释使用斜体显示（off 为直立，看哪种更顺眼）</span>
+    </label>
+
+    <div class="result-box">
+      <div class="result-text" id="resultText"></div>
+      <button class="copy-btn" id="copyBtn" type="button">一键复制定稿配色</button>
+      <span class="copy-hint" id="copyHint"></span>
+    </div>
+  </div>
+</div>
+
+<!-- 从测试仓库 S4.md 原样提取的主演示 Python 程序（不使用 innerHTML 渲染，全部 textContent 防注入） -->
+<script id="py-main-source" type="text/plain"># Python 语法高亮实验样本（F-59）：覆盖本机 Python 3.12 全部 35 个硬关键字 + 字符串/注释/数字/装饰器/陷阱
+# 注释陷阱：这行注释里故意写了 def return class import True，注释里的英文单词绝不能当关键字染色
+
+from collections import defaultdict as Counter
+import math, sys
+import asyncio
+
+PI_VALUE = 3.14159
+MAX_COUNT = 0xFF
+IS_READY = True
+IS_DONE = False
+EMPTY_VALUE = None
+multi_line_str = """这是一个跨行的三引号字符串：
+里面有 def class if return 等单词，但它们都属于字符串内容，不能被染成关键字颜色！
+而且 **粗体符号** 与 ==高亮符号== 在字符串里也应该原样保留。"""
+f_string = f"圆周率约等于 {PI_VALUE:.2f}，数量是 {MAX_COUNT}\n"
+
+@staticmethod
+def decorate_demo(a, b=10):
+    global MAX_COUNT
+    def inner(x):
+        nonlocal a
+        a += x
+        return a
+    return inner(b) > a and a is not None
+
+
+class Animal:
+    kind = "generic"
+
+    def __init__(self, name: str, age: int = 0):
+        self.name = name
+        self.age = age
+
+    async def speak(self):
+        await asyncio.sleep(0.01)
+        return f"{self.name} speaks"
+
+
+def make_generator(items):
+    total = 0
+    for i, item in enumerate(items):
+        if item is None or i - 1 < 0:
+            continue
+        elif i == 2:
+            break
+        else:
+            total += 1
+            yield item
+    # 比较与关键字混排陷阱：下面同时有两个 == 与一个 **，绝不能触发荧光笔或粗体
+    flag = (1 == 1) and not (2 == 3) or False
+    area = 2 ** 3 + 10 / 2 - 1 % 2
+    del items[0]
+    assert total >= 0, "total 不能为负数"
+    square = lambda x: x * x
+    with open("demo.txt", "w", encoding="utf-8") if False else _dummy_ctx() as f:
+        pass
+    try:
+        raise ValueError("主动抛出异常测试")
+    except ValueError as err:
+        print("捕获异常：", err)
+    finally:
+        print("finally 块必定执行")
+    return square(total), flag, area
+
+
+async def async_entry():
+    result = await Animal("Cloud").speak()
+    while False:
+        pass
+    return result
+
+
+def match_demo(status):
+    match status:
+        case 200 | 201:
+            return "OK"
+        case _:
+            return "OTHER"
+
+
+def _dummy_ctx():
+    import contextlib
+    return contextlib.suppress(Exception)
+</script>
+
+<script>
+(function () {
+  // ---------- 配色预设定义 ----------
+  const PRESETS = [
+    {
+      id: 'A',
+      name: '方案 A：One Dark 原生同源（推荐）',
+      tag: '与现有编辑器同套色',
+      desc: '直接采用编辑器当前已装的 One Dark 标准色值：紫罗兰关键字、草绿字符串、灰蓝注释、暖黄数字，看起来跟软件浑然一体，毫不突兀。',
+      colors: { keyword: '#c678dd', string: '#98c379', comment: '#7d8799', number: '#e5c07b', constant: '#d19a66', special: '#56b6c2' },
+      italic: false
+    },
+    {
+      id: 'B',
+      name: '方案 B：紫霄柔紫梦幻调',
+      tag: '贴合 Cloudsidian 品牌紫',
+      desc: '更浅更柔的紫系关键字，配薄荷绿字符串与粉紫常量，跟紫霄图标、荧光笔与侧边栏紫色高亮呼应，整体氛围感更强。',
+      colors: { keyword: '#c4b5fd', string: '#a7f3d0', comment: '#8b87a3', number: '#fcd34d', constant: '#f0abfc', special: '#7dd3fc' },
+      italic: false
+    },
+    {
+      id: 'C',
+      name: '方案 C：VS Code Dark+ 经典风',
+      tag: '最熟悉的编程工具味',
+      desc: 'VS Code 深色默认主题经典搭配：蓝色关键字、暖棕字符串、橄榄绿注释，True/False/None 与关键字同为蓝色。',
+      colors: { keyword: '#569cd6', string: '#ce9178', comment: '#6a9955', number: '#b5cea8', constant: '#569cd6', special: '#4fc1ff' },
+      italic: false
+    },
+    {
+      id: 'D',
+      name: '方案 D：PyCharm Darcula 老牌 Python 风',
+      tag: '橘橙关键字辨识度高',
+      desc: 'JetBrains PyCharm 经典深色主题：标志性的橘橙色关键字、草绿字符串，很多写 Python 的人一眼就有亲切感。',
+      colors: { keyword: '#cc7832', string: '#6a8759', comment: '#808080', number: '#6897bb', constant: '#9876aa', special: '#e8bf6a' },
+      italic: false
+    }
+  ]
+
+  const ROLE_META = [
+    { key: 'keyword', label: '关键字', hint: 'def / class / if / return / import 等 35 个硬关键字 + 句首 match/case' },
+    { key: 'string', label: '字符串', hint: '"..." / \'...\' / 三引号跨行 / f"..." 整段统一色' },
+    { key: 'comment', label: '注释', hint: '# 一直到本行结尾（注释里的英文单词不上色）' },
+    { key: 'number', label: '数字', hint: '123 / 3.14 / 0xFF 等数值字面量' },
+    { key: 'constant', label: '常量 True / False / None', hint: 'Python 里的布尔与空值字面量' },
+    { key: 'special', label: 'self 与装饰器', hint: '@staticmethod 装饰器名与类里的 self' }
+  ]
+
+  const SWATCHES = ['#c678dd','#c4b5fd','#569cd6','#4fc1ff','#cc7832','#d19a66','#fbbf24','#fcd34d','#e5c07b','#98c379','#a7f3d0','#ce9178','#f0abfc','#f87171','#7d8799','#abb2bf']
+
+  const PY_ALIAS_SRC = [
+    '# 短别名 py 识别测试块：写 py 也应认出是 Python',
+    'def hello_alias(name):',
+    '    if name is not None:',
+    '        return f"你好, {name}"  # 字符串里的 def 不染色',
+    '    return None'
+  ].join('\n')
+
+  const PY_MIXED_SRC = [
+    '# 混合大小写标签 pYThon 识别测试块：忽略大小写也应认出是 Python',
+    'class Cloudsidian:',
+    '    def run(self):',
+    '        for i in range(3):',
+    '            print(f"第 {i} 次运行")'
+  ].join('\n')
+
+  const JS_SRC = [
+    '// 点进这段代码内部，首尾 ``` 会露出来（本轮 JS 不做颜色，仅做对照）',
+    'const name = "Cloudsidian"',
+    'const str = "**代码里的星号绝不能当粗体隐藏**"',
+    '- 这不是列表',
+    '> 这不是引用'
+  ].join('\n')
+
+  const PLAIN_SRC = [
+    '没有写语言名的代码块，左上角应显示默认 code 角标',
+    '第二行代码文本（不管配色怎么选，这里都不会被染色）'
+  ].join('\n')
+
+  const mainSampleText = document.getElementById('py-main-source').textContent.replace(/\r\n/g, '\n').replace(/^\n+|\n+$/g, '')
+
+  // ---------- Python 纯词法扫描（与产品拟用路线 B 同源逻辑，只负责预览上色） ----------
+  const HARD_KW = new Set(['and','as','assert','async','await','break','class','continue','def','del','elif','else','except','finally','for','from','global','if','import','in','is','lambda','nonlocal','not','or','pass','raise','return','try','while','with','yield'])
+  const SOFT_KW = new Set(['match', 'case'])
+
+  function scanPython(code) {
+    const items = []
+    const n = code.length
+    let i = 0, atLineStart = true
+    const push = (from, to, role) => { if (to > from) items.push({ from, to, role }) }
+    while (i < n) {
+      const ch = code[i]
+      if (ch === ' ' || ch === '\t' || ch === '\r') { i++; continue }
+      if (ch === '\n') { i++; atLineStart = true; continue }
+      if (ch === '#') {
+        const s = i
+        while (i < n && code[i] !== '\n') i++
+        push(s, i, 'comment'); atLineStart = false; continue
+      }
+      let qi = i
+      const c2 = (code[i + 1] || '').toLowerCase(), c0 = ch.toLowerCase()
+      if ((c0 === 'r' && (c2 === 'b' || c2 === 'f')) || (c0 === 'b' && c2 === 'r') || (c0 === 'f' && c2 === 'r')) {
+        if (code[i + 2] === '"' || code[i + 2] === "'") qi = i + 2
+      } else if ('rbuf'.includes(c0) && (code[i + 1] === '"' || code[i + 1] === "'")) {
+        qi = i + 1
+      }
+      if (code[qi] === '"' || code[qi] === "'") {
+        const q = code[qi]
+        const delim = code.slice(qi, qi + 3) === q.repeat(3) ? q.repeat(3) : q
+        const s = i
+        i = qi + delim.length
+        while (i < n) {
+          if (code[i] === '\\') { i += 2; continue }
+          if (delim.length === 1 && code[i] === '\n') break
+          if (code.startsWith(delim, i)) { i += delim.length; break }
+          i++
+        }
+        push(s, i, 'string'); atLineStart = false; continue
+      }
+      if (/[A-Za-z_]/.test(ch)) {
+        const s = i
+        while (i < n && /[A-Za-z0-9_]/.test(code[i])) i++
+        const w = code.slice(s, i)
+        if (w === 'True' || w === 'False' || w === 'None') push(s, i, 'constant')
+        else if (HARD_KW.has(w)) push(s, i, 'keyword')
+        else if (SOFT_KW.has(w) && atLineStart) push(s, i, 'keyword')
+        else if (w === 'self') push(s, i, 'special')
+        atLineStart = false
+        continue
+      }
+      if (/[0-9]/.test(ch)) {
+        const s = i
+        if (ch === '0' && (code[i + 1] === 'x' || code[i + 1] === 'X')) {
+          i += 2
+          while (i < n && /[0-9a-fA-F_]/.test(code[i])) i++
+        } else {
+          while (i < n && /[0-9_]/.test(code[i])) i++
+          if (code[i] === '.' && /[0-9]/.test(code[i + 1] || '')) {
+            i++
+            while (i < n && /[0-9_]/.test(code[i])) i++
+          }
+        }
+        push(s, i, 'number'); atLineStart = false; continue
+      }
+      if (ch === '@' && atLineStart && /[A-Za-z_]/.test(code[i + 1] || '')) {
+        const s = i
+        i++
+        while (i < n && /[A-Za-z0-9_.]/.test(code[i])) i++
+        push(s, i, 'special'); atLineStart = false; continue
+      }
+      i++
+      atLineStart = false
+    }
+    return items
+  }
+
+  // ---------- 状态 ----------
+  const state = {
+    chosenPresetId: 'A',
+    presetNameLabel: '方案 A：One Dark 原生同源（推荐）',
+    colors: { ...PRESETS[0].colors },
+    italic: false,
+    viewMode: 'pretty',
+    mainLangTag: 'python',
+    selectedRoleKey: 'keyword'
+  }
+
+  const PRESET_LANGS_PY = ['python', 'py', 'python3', 'py3']
+
+  function resolveLangLabel(infoText) {
+    const first = (infoText || '').trim().split(/\s+/)[0] || ''
+    if (!first) return { kind: 'plain', badge: 'code', isPython: false }
+    if (PRESET_LANGS_PY.includes(first.toLowerCase())) return { kind: 'python', badge: 'Python', isPython: true }
+    return { kind: 'other', badge: first, isPython: false }
+  }
+
+  // 构造单个代码块的 DOM（全部用 textContent 防代码里的符号破坏 HTML）
+  function buildCodeBlockDOM(container, rawTag, codeText, colors, italic, viewMode, maxLines) {
+    container.textContent = ''
+    const info = resolveLangLabel(rawTag)
+    const doHighlight = info.isPython && viewMode !== 'source'
+    const showFences = viewMode === 'inside' || viewMode === 'source'
+
+    const block = document.createElement('div')
+    block.className = 'code-block' + (viewMode === 'pretty' ? ' scrollable' : '')
+
+    // 1. 非美化态（美化态光标在块外）显示左上角语言角标
+    if (!showFences) {
+      const badge = document.createElement('div')
+      badge.className = 'cb-lang-badge'
+      badge.textContent = info.badge
+      block.appendChild(badge)
+    } else {
+      const openFence = document.createElement('div')
+      openFence.className = 'cb-fence-line'
+      openFence.textContent = '```' + (rawTag || '')
+      block.appendChild(openFence)
+    }
+
+    const lines = codeText.split('\n')
+    const renderLines = maxLines ? lines.slice(0, maxLines) : lines
+    const tokens = doHighlight ? scanPython(codeText) : []
+
+    // 将区间按行拆分映射颜色（纯预览渲染）
+    renderLines.forEach((lineText, lineIdx) => {
+      const lineStart = lines.slice(0, lineIdx).reduce((acc, l) => acc + l.length + 1, 0)
+      const lineEnd = lineStart + lineText.length
+      const lineEl = document.createElement('div')
+      lineEl.className = 'cb-line'
+
+      const segs = []
+      for (const t of tokens) {
+        if (t.to <= lineStart || t.from >= lineEnd) continue
+        segs.push({
+          from: Math.max(t.from, lineStart) - lineStart,
+          to: Math.min(t.to, lineEnd) - lineStart,
+          role: t.role
+        })
+      }
+      segs.sort((a, b) => a.from - b.from)
+
+      let cur = 0
+      for (const s of segs) {
+        if (s.from > cur) {
+          const plain = document.createElement('span')
+          plain.textContent = lineText.slice(cur, s.from)
+          lineEl.appendChild(plain)
+        }
+        const colored = document.createElement('span')
+        colored.textContent = lineText.slice(s.from, s.to)
+        colored.style.color = colors[s.role]
+        if (s.role === 'comment' && italic) colored.style.fontStyle = 'italic'
+        lineEl.appendChild(colored)
+        cur = Math.max(cur, s.to)
+      }
+      if (cur < lineText.length) {
+        const tail = document.createElement('span')
+        tail.textContent = lineText.slice(cur)
+        lineEl.appendChild(tail)
+      }
+      block.appendChild(lineEl)
+    })
+
+    if (maxLines && lines.length > maxLines) {
+      const more = document.createElement('div')
+      more.className = 'cb-line'
+      more.style.color = '#7f7999'
+      more.textContent = '...（下方还有 ' + (lines.length - maxLines) + ' 行，完整代码见左侧预览面板）'
+      block.appendChild(more)
+    }
+
+    // 2. 美化态隐藏尾围栏但保留灰色圆角底留白（模拟现有 F-23 底部留白行）
+    if (!showFences) {
+      const pad = document.createElement('div')
+      pad.className = 'cb-pad-line'
+      block.appendChild(pad)
+    } else {
+      const closeFence = document.createElement('div')
+      closeFence.className = 'cb-fence-line'
+      closeFence.textContent = '```'
+      block.appendChild(closeFence)
+    }
+
+    container.appendChild(block)
+  }
+
+  // ---------- 渲染预设卡片 ----------
+  const presetsGrid = document.getElementById('presetsGrid')
+  function renderPresetCards() {
+    presetsGrid.textContent = ''
+    PRESETS.forEach((p) => {
+      const card = document.createElement('div')
+      card.className = 'preset-card' + (state.chosenPresetId === p.id ? ' chosen' : '')
+      card.addEventListener('click', () => applyPreset(p))
+
+      const head = document.createElement('div')
+      head.className = 'preset-head'
+      const name = document.createElement('span')
+      name.className = 'preset-name'
+      name.textContent = p.name
+      const tag = document.createElement('span')
+      tag.className = 'preset-tag'
+      tag.textContent = p.tag
+      head.appendChild(name)
+      head.appendChild(tag)
+
+      const desc = document.createElement('div')
+      desc.className = 'preset-desc'
+      desc.textContent = p.desc
+
+      const btnWrap = document.createElement('div')
+      const btn = document.createElement('button')
+      btn.type = 'button'
+      btn.className = 'preset-apply-btn'
+      btn.textContent = '以此为基底微调（载入右侧调色板）'
+      btn.addEventListener('click', (e) => { e.stopPropagation(); applyPreset(p) })
+      btnWrap.appendChild(btn)
+
+      const codeHost = document.createElement('div')
+      codeHost.className = 'code-wrap'
+      buildCodeBlockDOM(codeHost, state.mainLangTag, mainSampleText, p.colors, p.italic, 'pretty', 26)
+
+      card.appendChild(head)
+      card.appendChild(desc)
+      card.appendChild(btnWrap)
+      card.appendChild(codeHost)
+      presetsGrid.appendChild(card)
+    })
+  }
+
+  function applyPreset(p) {
+    state.chosenPresetId = p.id
+    state.presetNameLabel = p.name
+    state.colors = { ...p.colors }
+    state.italic = p.italic
+    document.getElementById('commentItalic').checked = p.italic
+    renderAll()
+  }
+
+  // ---------- 渲染右侧自由调色板 ----------
+  const mixRowsEl = document.getElementById('mixRows')
+  function renderMixControls() {
+    mixRowsEl.textContent = ''
+    ROLE_META.forEach((m) => {
+      const row = document.createElement('div')
+      row.className = 'mix-row'
+      row.style.background = state.selectedRoleKey === m.key ? 'rgba(139,124,246,.08)' : 'transparent'
+      row.style.borderRadius = '6px'
+      row.style.cursor = 'pointer'
+      row.addEventListener('click', () => { state.selectedRoleKey = m.key; renderMixControls() })
+
+      const left = document.createElement('div')
+      left.className = 'mix-name'
+      left.textContent = m.label
+      const hint = document.createElement('small')
+      hint.textContent = m.hint
+      left.appendChild(hint)
+
+      const right = document.createElement('div')
+      right.className = 'mix-right'
+      const colorInput = document.createElement('input')
+      colorInput.type = 'color'
+      colorInput.value = state.colors[m.key]
+      colorInput.addEventListener('input', (e) => {
+        e.stopPropagation()
+        state.colors[m.key] = e.target.value
+        state.chosenPresetId = 'custom'
+        renderScenes()
+        updateResultText()
+        renderPresetCards()
+      })
+      const hexInput = document.createElement('input')
+      hexInput.className = 'hex-input'
+      hexInput.value = state.colors[m.key]
+      hexInput.addEventListener('input', (e) => {
+        e.stopPropagation()
+        const v = e.target.value.trim()
+        if (/^#[0-9a-fA-F]{6}$/.test(v)) {
+          state.colors[m.key] = v
+          state.chosenPresetId = 'custom'
+          renderScenes()
+          renderMixControls()
+          updateResultText()
+        }
+      })
+      right.appendChild(colorInput)
+      right.appendChild(hexInput)
+
+      row.appendChild(left)
+      row.appendChild(right)
+      mixRowsEl.appendChild(row)
+    })
+
+    const swBar = document.getElementById('swatchBar')
+    swBar.textContent = ''
+    SWATCHES.forEach((hex) => {
+      const dot = document.createElement('div')
+      dot.className = 'sw'
+      dot.style.background = hex
+      dot.title = hex
+      dot.addEventListener('click', () => {
+        state.colors[state.selectedRoleKey] = hex
+        state.chosenPresetId = 'custom'
+        renderMixControls()
+        renderScenes()
+        updateResultText()
+        renderPresetCards()
+      })
+      swBar.appendChild(dot)
+    })
+  }
+
+  // ---------- 渲染左侧多场景 ----------
+  function renderScenes() {
+    const c = state.colors, it = state.italic, vm = state.viewMode
+    buildCodeBlockDOM(document.getElementById('sceneMainWrap'), state.mainLangTag, mainSampleText, c, it, vm, null)
+    buildCodeBlockDOM(document.getElementById('scenePyAliasWrap'), 'py', PY_ALIAS_SRC, c, it, vm, null)
+    buildCodeBlockDOM(document.getElementById('scenePyMixedWrap'), 'pYThon', PY_MIXED_SRC, c, it, vm, null)
+    buildCodeBlockDOM(document.getElementById('sceneJsWrap'), 'js', JS_SRC, c, it, vm, null)
+    buildCodeBlockDOM(document.getElementById('scenePlainWrap'), '', PLAIN_SRC, c, it, vm, null)
+
+    const resolved = resolveLangLabel(state.mainLangTag)
+    document.getElementById('sceneMainPill').textContent = '围栏标签：' + state.mainLangTag + ' → 角标：' + resolved.badge
+    document.getElementById('curTagLabel').textContent = state.mainLangTag
+    document.getElementById('resolvedBadgeLabel').textContent = resolved.badge
+
+    const modeTexts = {
+      pretty: '光标在代码块外（Live Preview 美化态：隐藏首尾围栏，首行显示语言角标，代码颜色生效）',
+      inside: '光标进入代码块内（首尾 ``` 围栏露出方便改，但代码内部关键字/字符串颜色仍然亮着，不藏字）',
+      source: '已切换到「源码模式」（Live Preview 总开关关闭：首尾围栏完整显示，代码块内部不做美化着色）'
+    }
+    document.getElementById('viewModeDesc').textContent = modeTexts[vm]
+
+    document.querySelectorAll('[data-viewmode]').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-viewmode') === vm)
+    })
+    document.querySelectorAll('[data-langtag]').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-langtag') === state.mainLangTag)
+    })
+  }
+
+  // ---------- 底部定稿文本 ----------
+  function buildResultString() {
+    const baseLabel = state.chosenPresetId === 'custom' ? state.presetNameLabel + '（手动微调后）' : state.presetNameLabel
+    return [
+      'F-59 Python 高亮配色定稿：',
+      '预设基底 = ' + baseLabel + '；',
+      '关键字 = ' + state.colors.keyword + '；',
+      '字符串 = ' + state.colors.string + '；',
+      '注释 = ' + state.colors.comment + '（斜体：' + (state.italic ? '开' : '关') + '）；',
+      '数字 = ' + state.colors.number + '；',
+      'True/False/None 常量 = ' + state.colors.constant + '；',
+      'self 与装饰器 = ' + state.colors.special + '；',
+      '普通变量与标点 = 保持默认浅色；',
+      '规则确认 = Python 别名（py/py3/python/python3 忽略大小写）统一显示角标 Python 并着色；js 等其它语言本轮不染（角标显示原文首词、无标签显示 code）；未闭合 Python 块也上色、光标在块内也亮；跟随 Live Preview 总开关。'
+    ].join('\n')
+  }
+
+  function updateResultText() {
+    document.getElementById('resultText').textContent = buildResultString()
+  }
+
+  document.getElementById('commentItalic').addEventListener('change', (e) => {
+    state.italic = e.target.checked
+    state.chosenPresetId = 'custom'
+    renderScenes()
+    updateResultText()
+  })
+
+  document.querySelectorAll('[data-viewmode]').forEach((b) => {
+    b.addEventListener('click', () => { state.viewMode = b.getAttribute('data-viewmode'); renderScenes() })
+  })
+  document.querySelectorAll('[data-langtag]').forEach((b) => {
+    b.addEventListener('click', () => {
+      state.mainLangTag = b.getAttribute('data-langtag')
+      renderScenes()
+      renderPresetCards()
+    })
+  })
+
+  document.getElementById('copyBtn').addEventListener('click', () => {
+    const text = buildResultString()
+    const hint = document.getElementById('copyHint')
+    const done = () => {
+      hint.textContent = '已复制！直接粘贴发给 AI 即可'
+      setTimeout(() => { hint.textContent = '' }, 3000)
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done))
+    } else {
+      fallbackCopy(text, done)
+    }
+  })
+
+  function fallbackCopy(text, cb) {
+    const ta = document.createElement('textarea')
+    ta.value = text
+    ta.style.position = 'fixed'
+    ta.style.left = '-9999px'
+    document.body.appendChild(ta)
+    ta.select()
+    try { document.execCommand('copy') } catch (e) {}
+    document.body.removeChild(ta)
+    cb()
+  }
+
+  function renderAll() {
+    renderPresetCards()
+    renderMixControls()
+    renderScenes()
+    updateResultText()
+  }
+
+  renderAll()
+})()
+</script>
+</body>
+</html>
