@@ -1,11 +1,13 @@
-// 界面层 · 标记标签语言代码块高亮纯规则（F-63：HTML / XML / Vue）
+// 界面层 · 标记标签语言代码块高亮纯规则（F-63：HTML / XML / Vue；F-65：HTML/Vue 内嵌 <style> CSS 高亮）
 // 设计：1 套标记标签词法扫描器（配置驱动）——标签名/属性名/属性值/注释角色映射到现有 6 个颜色角色；
-// HTML 与 Vue 里的 <script>...</script> 内嵌正文直接切片复用现有 C 系 JS/TS 词法扫描器（computeCLikeTokens），
-// 外层指针直接跳到闭合标签起点继续扫描，从结构上保证外层标签区间与内嵌脚本区间物理上互不重叠。
+// HTML 与 Vue 里的 <script>...</script> 内嵌正文切片复用现有 C 系 JS/TS 扫描器（computeCLikeTokens），
+// <style>...</style> 内嵌正文切片复用 CSS 扫描器（computeCssTokens，F-65），
+// 外层指针直接跳到闭合标签起点继续扫描，从结构上保证外层标签区间与内嵌正文区间物理上互不重叠。
 // 零 Vue / DOM / Electron 运行时依赖，可在纯 Node 直接编译单测。
 
 import { computeCLikeTokens } from './clikeHighlightRules'
 import type { CLikeTokenRole } from './clikeHighlightRules'
+import { computeCssTokens } from './styleDataHighlightRules'
 
 export type MarkupLanguageKind = 'html' | 'xml' | 'vue'
 
@@ -18,7 +20,7 @@ export interface MarkupTokenRange {
 interface MarkupConfig {
   /** 是否支持 XML 专属结构（<?xml ...?> 声明与 <![CDATA[ ... ]]>） */
   isXml: boolean
-  /** 是否把 <script> 内嵌正文交给 JS/TS 扫描器、并跳过 <style> 内嵌正文（HTML/Vue 开启；XML 按纯标签处理） */
+  /** 是否启用 <script> JS/TS 与 <style> CSS 内嵌正文扫描（HTML/Vue 开启；XML 关闭按纯标签处理） */
   hasEmbeddedScriptStyle: boolean
   /** 是否识别模板中的单行 {{ ... }} 插值（仅 Vue 开启） */
   hasMustacheInterpolation: boolean
@@ -191,8 +193,8 @@ export function computeMarkupTokens(
         j++
       }
 
-      // 6. 仅「开标签」（排除闭合标签 </script>！探针实证：若不排除 isClose 会把后续 HTML 全当 JS 吞掉）
-      //    且非自闭合、已闭合 > 时，<script> 内嵌正文交给现有 JS/TS 扫描器，<style> 内嵌正文跳过不扫
+      // 6. 仅「开标签」（排除闭合标签 </script> / </style>，防误把闭合标签当开标签吞后续 HTML）
+      //    且非自闭合、已闭合 > 时，<script> 内嵌正文交给 JS/TS 扫描器、<style> 内嵌正文交给 CSS 扫描器（F-65）
       if (
         cfg.hasEmbeddedScriptStyle &&
         !isClose &&
@@ -213,6 +215,13 @@ export function computeMarkupTokens(
             : 'javascript'
           const innerTokens = computeCLikeTokens(scriptLang, innerText)
           for (const tk of innerTokens) {
+            push(j + tk.from, j + tk.to, tk.role)
+          }
+        } else if (tagName === 'style' && innerEnd > j) {
+          // F-65：HTML / Vue 的 <style> 内嵌正文直接复用已上线的 CSS 词法扫描器（统一按基础 CSS 规则上色）
+          const innerText = codeText.slice(j, innerEnd)
+          const innerCssTokens = computeCssTokens(innerText)
+          for (const tk of innerCssTokens) {
             push(j + tk.from, j + tk.to, tk.role)
           }
         }
