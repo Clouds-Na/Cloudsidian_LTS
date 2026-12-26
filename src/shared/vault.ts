@@ -32,6 +32,7 @@ export const NOTE_IPC = {
   hasClipboardFiles: 'note:hasClipboardFiles',
   revealInExplorer: 'note:revealInExplorer',
   copyPath: 'note:copyPath',
+  copyCodeText: 'note:copyCodeText',
   searchInVault: 'note:searchInVault'
 } as const
 
@@ -102,6 +103,8 @@ export interface VaultApi extends WindowControlApi {
   revealInExplorer: (fullPath: string) => Promise<void>
   /** F-31：把仓库内文件/文件夹完整绝对路径写入系统剪贴板纯文本，返回写入的路径 */
   copyPath: (fullPath: string) => Promise<string>
+  /** F-42：把代码块纯代码正文（字符串）写入系统剪贴板纯文本 */
+  copyCodeText: (text: string) => Promise<void>
   /** F-09：在当前仓库内全局搜索 .md 正文与文件名 */
   searchInVault: (query: string, caseSensitive?: boolean) => Promise<SearchInVaultResult>
 }

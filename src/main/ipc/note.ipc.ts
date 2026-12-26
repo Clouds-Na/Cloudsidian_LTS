@@ -110,6 +110,16 @@ export function registerNoteIpc(): void {
     return target
   })
 
+  // F-42：复制代码块纯代码正文到系统剪贴板（纯文本非文件路径，不走仓库路径校验；仅做类型与长度上限保护）
+  const maxCopyCodeTextLength = 2 * 1024 * 1024
+  ipcMain.handle(NOTE_IPC.copyCodeText, async (_event, codeText: unknown): Promise<void> => {
+    assertString(codeText, 'codeText')
+    if (codeText.length > maxCopyCodeTextLength) {
+      throw new Error('代码文本超过单次复制上限（2MB）')
+    }
+    await clipboard.writeText(codeText)
+  })
+
   // F-09：全局正文与文件名搜索（纯读盘，不写任何文件）
   ipcMain.handle(
     NOTE_IPC.searchInVault,

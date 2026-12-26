@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>F-42 代码块一键复制按钮 · 选型预览</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 26px 30px 150px; background: #121218; color: #e8e6f2;
+    font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+  }
+  h1 { margin: 0 0 8px; font-size: 23px; color: #f3f0ff; }
+  .sub { color: #a39db8; font-size: 13px; line-height: 1.8; margin-bottom: 18px; max-width: 1280px; }
+  .sub b { color: #d8ccff; }
+  code { font-family: Consolas, monospace; background: #272535; color: #fbbf24; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+  h2 { font-size: 16px; margin: 24px 0 10px; color: #d9d2f7; display: flex; align-items: center; gap: 10px; }
+  h2 .num { background: rgba(124, 58, 237, 0.28); color: #d8b4fe; font-size: 12px; padding: 2px 9px; border-radius: 999px; }
+
+  .opts-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  @media (max-width: 1100px) { .opts-grid { grid-template-columns: 1fr; } }
+  .opt-group { background: #1b1a23; border: 1px solid #2d2b3a; border-radius: 12px; padding: 13px 15px; }
+  .opt-group-title { font-size: 13.5px; font-weight: 700; color: #efeaff; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+  .opt-group-title span.tag { font-size: 10.5px; font-weight: 500; color: #b4a5f8; background: rgba(139,92,246,0.14); padding: 2px 8px; border-radius: 999px; }
+  .choice-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .choice { background: #15141c; border: 1.5px solid #2e2c3b; border-radius: 9px; padding: 9px 11px; cursor: pointer; transition: all 0.12s; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; }
+  .choice:hover { border-color: #5b4a8a; }
+  .choice.selected { border-color: #8b5cf6; background: rgba(124, 58, 237, 0.11); }
+  .choice-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .choice-name { font-size: 12.5px; font-weight: 600; color: #f1edff; }
+  .choice-desc { font-size: 11px; color: #a49dc0; line-height: 1.5; }
+  .mini-slot { display: flex; align-items: center; background: #25252e; border-radius: 5px; padding: 4px 8px; min-height: 28px; justify-content: flex-end; position: relative; }
+  .mini-slot .lp-code-lang { margin-right: auto; }
+
+  .switch-panel { margin-top: 14px; background: #1b1a23; border: 1px solid #2d2b3a; border-radius: 12px; padding: 12px 16px; }
+  .switch-row { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; }
+  .chk { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: #cfc8ea; cursor: pointer; user-select: none; }
+  .chk input { accent-color: #8b5cf6; width: 15px; height: 15px; cursor: pointer; }
+  .chk small { color: #8e87a6; font-size: 11px; }
+  .divider { height: 1px; background: #2c2a39; margin: 10px 0; }
+  .demo-label { font-size: 12px; color: #b4a5f8; font-weight: 600; }
+
+  /* ---------- 仿真 Cloudsidian 窗口 ---------- */
+  .stage-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 18px; align-items: start; }
+  @media (max-width: 1250px) { .stage-wrap { grid-template-columns: 1fr; } }
+  .stage { background: radial-gradient(circle at 50% 0%, #242135 0%, #14131b 70%); border: 1px dashed #3c3654; border-radius: 14px; padding: 20px 18px; position: relative; }
+  .win { margin: 0 auto; background: #1e1e22; border: 1px solid #3d3b4d; border-radius: 10px; overflow: hidden; box-shadow: 0 20px 55px rgba(0,0,0,0.55); width: 100%; transition: width 0.22s ease; display: flex; flex-direction: column; position: relative; }
+  .win.narrow { width: 560px; max-width: 100%; }
+
+  .win-titlebar { height: 34px; background: #1d1c26; border-bottom: 1px solid #2c2b36; display: flex; align-items: center; padding: 0 14px; gap: 8px; font-size: 12px; color: #cfc8ea; }
+  .win-logo { width: 13px; height: 13px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #c4b5fd, #6d28d9); display: inline-block; }
+  .win-tab { margin-left: 10px; background: #2a2838; color: #e9e4ff; border-radius: 6px 6px 0 0; padding: 4px 14px; font-size: 11.5px; align-self: flex-end; border-top: 1px solid rgba(139,92,246,0.4); }
+  .win-title-spacer { flex: 1; }
+  .win-ctl { color: #8f8aa3; font-size: 12px; padding: 0 6px; letter-spacing: 4px; }
+
+  .pane-header { height: 32px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 16px; font-size: 12px; color: #a3a2ae; background: #212126; border-bottom: 1px solid #2a2a31; }
+  .breadcrumb { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mode-pill { flex-shrink: 0; background: rgba(124,58,237,0.18); color: #c4b5fd; border: 1px solid rgba(139,92,246,0.38); border-radius: 999px; padding: 3px 11px; font-size: 11.5px; cursor: pointer; }
+  .mode-pill:hover { background: rgba(124,58,237,0.3); }
+
+  .editor-scroll { position: relative; }
+  .cm-editor { display: block; background: #1e1e22; font-family: Consolas, 'JetBrains Mono', monospace; font-size: 13px; line-height: 20px; color: #abb2bf; min-height: 600px; }
+  .cm-content { width: 100%; padding: 8px 0 16px; position: relative; }
+  .cm-row { display: flex; align-items: flex-start; }
+  .cm-ln { flex-shrink: 0; width: 42px; height: 20px; line-height: 20px; background: #1b1b1f; color: #5d5c6e; text-align: right; padding-right: 10px; user-select: none; border-right: 1px solid #24242c; font-size: 12px; }
+  .cm-line { flex: 1; min-width: 0; min-height: 20px; line-height: 20px; padding-right: 16px; white-space: pre-wrap; word-break: break-all; position: relative; }
+  .cm-line.md-text { font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif; font-size: 13.5px; color: #d5d2e0; padding-left: 14px; }
+  .cm-line.md-h { font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif; font-size: 16px; font-weight: 700; color: #e8e4f8; padding-left: 14px; height: 28px; line-height: 28px; margin-top: 4px; }
+
+  /* 与真实 extraLivePreview.ts 完全一致的代码行外观 */
+  .lp-codeblock-line { background-color: #25252e; font-family: Consolas, 'JetBrains Mono', monospace; font-size: 13px; padding-left: 12px; }
+  .lp-codeblock-first { border-top-left-radius: 6px; border-top-right-radius: 6px; }
+  .lp-codeblock-last { border-bottom-left-radius: 6px; border-bottom-right-radius: 6px; }
+  .lp-code-lang { display: inline-block; font-family: Consolas, 'JetBrains Mono', monospace; font-size: 11px; color: #9b98b5; line-height: 1.4; vertical-align: middle; }
+  .lp-code-kw { color: #569cd6; }
+  .lp-code-str { color: #ce9178; }
+  .lp-code-cmt { color: #6a9955; }
+  .lp-code-num { color: #b5cea8; }
+  .lp-code-const { color: #569cd6; }
+  .lp-code-special { color: #4fc1ff; }
+  .fence-info { color: #9cdcfe; }
+
+  /* 引用块样式（与 blockLivePreview 紫色竖线风格一致；只包正文行不包行号列） */
+  .quote-cell { border-left: 3px solid #7c3aed; background: rgba(124, 58, 237, 0.07); padding: 0 8px 0 8px; }
+  .quote-cell .lp-codeblock-line { margin: 0; }
+
+  /* 模拟闪烁光标 */
+  .fake-caret { position: absolute; width: 2px; height: 16px; background: #c4b5fd; top: 2px; box-shadow: 0 0 6px rgba(196,181,253,0.5); animation: blink 1.05s infinite; pointer-events: none; z-index: 5; }
+  @keyframes blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0.15; } }
+
+  /* ---------- 复制按钮（4 种样式 × 3 种位置） ---------- */
+  .code-block-host { position: relative; margin: 2px 8px 2px 0; }
+  .lp-copy-btn {
+    position: absolute; z-index: 15; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif; cursor: pointer; user-select: none;
+    transition: opacity 0.15s ease, background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.14s ease;
+    opacity: 0; pointer-events: none;
+  }
+  .lp-copy-btn.visible { opacity: 1; pointer-events: auto; }
+  .lp-copy-btn.always-dim { opacity: 0.58; pointer-events: auto; }
+  .lp-copy-btn.always-dim:hover, .lp-copy-btn.copied { opacity: 1; }
+  .lp-copy-btn svg { width: 13px; height: 13px; flex-shrink: 0; }
+
+  /* 位置 1：首行（角标行）右端平齐，右留 10px */
+  .pos-inline { top: 0; right: 10px; height: 20px; line-height: 20px; }
+  /* 位置 2：框内右上角浮标（更靠下一点，带阴影浮在上方） */
+  .pos-overlay { top: 5px; right: 10px; height: 24px; line-height: 24px; box-shadow: 0 3px 10px rgba(0,0,0,0.35); }
+  /* 位置 3：上沿半挂书签（一半探出灰框上边缘） */
+  .pos-edge { top: -11px; right: 14px; height: 22px; line-height: 22px; box-shadow: 0 4px 12px rgba(0,0,0,0.45); }
+
+  /* 样式 A：纯图标幽灵钮 */
+  .style-ghost { width: 24px; padding: 0; border-radius: 5px; background: rgba(43, 43, 55, 0.92); border: 1px solid rgba(120, 118, 145, 0.25); color: #a8a4c0; }
+  .pos-inline.style-ghost { width: 22px; height: 18px; top: 1px; }
+  .style-ghost:hover { background: #353446; color: #d8b4fe; border-color: rgba(167, 139, 250, 0.5); }
+
+  /* 样式 B：图标 + 复制胶囊 */
+  .style-pill { height: 22px; padding: 0 9px; border-radius: 6px; font-size: 11px; background: rgba(43, 43, 55, 0.95); border: 1px solid rgba(120, 118, 145, 0.32); color: #cfcbe2; }
+  .pos-inline.style-pill { height: 18px; top: 1px; padding: 0 7px; font-size: 10.5px; }
+  .style-pill:hover { background: #3a384d; color: #ffffff; border-color: rgba(167, 139, 250, 0.55); }
+
+  /* 样式 C：极简无框文字钮 */
+  .style-flat { height: 20px; padding: 0 7px; border-radius: 5px; font-size: 11px; background: transparent; border: 1px solid transparent; color: #9b98b5; }
+  .style-flat:hover { background: rgba(139, 92, 246, 0.16); color: #e0d4ff; }
+
+  /* 样式 D：紫霄玻璃钮 */
+  .style-purple { height: 23px; padding: 0 9px; border-radius: 6px; font-size: 11px; background: linear-gradient(135deg, rgba(88, 52, 160, 0.62), rgba(62, 38, 115, 0.72)); border: 1px solid rgba(167, 139, 250, 0.45); color: #e9ddff; }
+  .pos-inline.style-purple { height: 19px; top: 0.5px; }
+  .style-purple:hover { background: linear-gradient(135deg, rgba(109, 68, 196, 0.85), rgba(82, 48, 150, 0.9)); border-color: #c4b5fd; color: #ffffff; }
+
+  /* 复制成功态（绿勾） */
+  .lp-copy-btn.copied { color: #8be9a8 !important; border-color: rgba(110, 231, 149, 0.45) !important; background: rgba(35, 64, 47, 0.92) !important; }
+
+  .edge-hint { position: absolute; top: -18px; right: 0; font-size: 10px; color: #8e87a6; font-family: "Segoe UI", sans-serif; display: none; }
+  .source-tip { background: rgba(250, 204, 21, 0.09); border: 1px dashed rgba(250, 204, 21, 0.35); color: #fde68a; font-size: 12px; border-radius: 8px; padding: 9px 12px; margin-bottom: 12px; line-height: 1.6; display: none; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; }
+
+  .statusbar { height: 26px; background: #1b1b20; border-top: 1px solid #2a2a32; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; font-size: 11px; color: #8f8c9e; }
+  .statusbar .saved { color: #a7f3d0; }
+
+  /* ---------- 右侧剪贴板实收面板 ---------- */
+  .side-card { background: #1b1a23; border: 1px solid #2d2b3a; border-radius: 12px; padding: 14px 15px; position: sticky; top: 18px; }
+  .side-title { font-size: 13.5px; font-weight: 700; color: #efeaff; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+  .side-sub { font-size: 11.5px; color: #9d96b5; line-height: 1.6; margin-bottom: 10px; }
+  .clip-meta { font-size: 11.5px; color: #8be9a8; background: rgba(52, 211, 153, 0.09); border: 1px solid rgba(52, 211, 153, 0.22); border-radius: 6px; padding: 6px 9px; margin-bottom: 10px; line-height: 1.5; }
+  .clip-pre { margin: 0; background: #14131b; border: 1px solid #2b2938; border-radius: 8px; padding: 10px 12px; font-family: Consolas, monospace; font-size: 12px; line-height: 1.65; color: #d8d3ee; white-space: pre-wrap; word-break: break-all; min-height: 150px; max-height: 340px; overflow: auto; }
+  .caret-info { margin-top: 10px; font-size: 11.5px; color: #b8b0d6; line-height: 1.65; background: rgba(139,92,246,0.07); border-radius: 7px; padding: 8px 10px; }
+
+  /* 右下角全局 toast（仿真） */
+  #globalToast { position: fixed; right: 26px; bottom: 96px; z-index: 90; background: rgba(38, 33, 58, 0.97); border: 1px solid rgba(167, 139, 250, 0.5); color: #f1ebff; font-size: 12.5px; padding: 10px 16px; border-radius: 9px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); opacity: 0; transform: translateY(10px); pointer-events: none; transition: all 0.2s ease; }
+  #globalToast.show { opacity: 1; transform: translateY(0); }
+
+  .footer-bar { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(22, 21, 30, 0.97); backdrop-filter: blur(10px); border-top: 1px solid #3c3654; padding: 13px 30px; display: flex; align-items: center; justify-content: space-between; gap: 20px; z-index: 80; }
+  .footer-text { font-size: 13px; color: #e9e4ff; line-height: 1.65; max-width: calc(100% - 260px); }
+  .footer-text b { color: #c4b5fd; }
+  .copy-btn { flex-shrink: 0; background: #7c3aed; color: white; border: none; padding: 11px 20px; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .copy-btn:hover { background: #8b5cf6; }
+</style>
+</head>
+<body>
+
+<h1>F-42 · 代码块右上角「一键复制代码」按钮选型预览</h1>
+<div class="sub">
+  下面 <b>4 组样式/行为维度 + 3 个行为开关</b> 可以自由混搭，右侧与下方 1:1 仿真窗口会立即变成你选的效果。你可以这样试：<br/>
+  ① <b>鼠标移进任意灰色代码块</b>：看按钮出现的位置、样式与动效；② <b>直接点击代码块正文</b>：模拟光标进入代码块（首尾 <code>```</code> 围栏露出，和真实 Live Preview 一致！），再点按钮试试<b>光标会不会乱跑</b>（真实实现会拦截 <code>mousedown</code>，光标纹丝不动）；<br/>
+  ③ <b>点击右上角「实时预览 / 源码模式」胶囊</b>：看切到源码模式后按钮是否随 Live Preview 总开关一起隐藏；④ 点完按钮看右侧<b>「剪贴板实收内容」</b>面板：验证复制出来的纯代码<b>不含围栏、不含语言名、不含引用块 &gt; 前缀、缩进原样保留</b>。<br/>
+  <span style="color:#8e87a6;font-size:12px">实现小科普（知道即能做到）：真实 CM6 里代码块是「逐行灰底 + 首尾圆角」，没有整体包裹的 div；所以正式实现会用一个轻量编辑器浮层插件定位到鼠标所在代码块的右上角（复用现有 Lezer 语法树区间），复制成功后调主进程剪贴板桥接并弹右下角全局 toast，零新增依赖。</span>
+</div>
+
+<h2><span class="num">1</span> 选择按钮样式与出现行为（点卡片切换，可自由混搭）</h2>
+<div class="opts-grid">
+  <div class="opt-group">
+    <div class="opt-group-title">按钮外观样式 <span class="tag">4 选 1</span></div>
+    <div class="choice-list" id="groupBtn">
+      <div class="choice" data-key="btn" data-val="ghost">
+        <div><div class="choice-head"><span class="choice-name">样式 A：纯图标幽灵钮（推荐）</span></div>
+        <div class="choice-desc">只有一个 24×24 小剪贴板图标，深灰半透明底，最像 Obsidian，不抢代码视线。</div></div>
+        <div class="mini-slot"><span class="lp-code-lang">Python</span><span data-mini-btn="ghost"></span></div>
+      </div>
+      <div class="choice" data-key="btn" data-val="pill">
+        <div><div class="choice-head"><span class="choice-name">样式 B：图标 +「复制」胶囊</span></div>
+        <div class="choice-desc">带「复制」两个小字，第一次用的人一眼看懂，不用猜图标含义。</div></div>
+        <div class="mini-slot"><span class="lp-code-lang">Python</span><span data-mini-btn="pill"></span></div>
+      </div>
+      <div class="choice" data-key="btn" data-val="flat">
+        <div><div class="choice-head"><span class="choice-name">样式 C：极简无框字钮</span></div>
+        <div class="choice-desc">平时透明无底色只有淡字，鼠标移到按钮本身才浮出紫色浅底，最干净。</div></div>
+        <div class="mini-slot"><span class="lp-code-lang">Python</span><span data-mini-btn="flat"></span></div>
+      </div>
+      <div class="choice" data-key="btn" data-val="purple">
+        <div><div class="choice-head"><span class="choice-name">样式 D：紫霄玻璃钮</span></div>
+        <div class="choice-desc">淡紫渐变半透明底 + 紫描边，跟 Cloudsidian 紫霄主题呼应，存在感最强。</div></div>
+        <div class="mini-slot"><span class="lp-code-lang">Python</span><span data-mini-btn="purple"></span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="opt-group">
+    <div class="opt-group-title">按钮出现时机 <span class="tag">4 选 1</span></div>
+    <div class="choice-list" id="groupHover">
+      <div class="choice" data-key="hover" data-val="block">
+        <div><div class="choice-head"><span class="choice-name">时机 1：移入代码块即显（推荐）</span></div>
+        <div class="choice-desc">鼠标碰到代码块灰框任何位置，右上角淡入按钮；移出整个代码块就消失。</div></div>
+      </div>
+      <div class="choice" data-key="hover" data-val="corner">
+        <div><div class="choice-head"><span class="choice-name">时机 2：靠近右上角才显</span></div>
+        <div class="choice-desc">鼠标要移到代码块右上角热区才浮出来，平时整块完全看不到按钮。</div></div>
+      </div>
+      <div class="choice" data-key="hover" data-val="always">
+        <div><div class="choice-head"><span class="choice-name">时机 3：常驻半透明显示</span></div>
+        <div class="choice-desc">按钮一直淡淡挂在右上角（平时 55% 透明），鼠标移入变清晰，随时好找。</div></div>
+      </div>
+      <div class="choice" data-key="hover" data-val="activeOnly">
+        <div><div class="choice-head"><span class="choice-name">时机 4：仅非编辑时悬停显</span></div>
+        <div class="choice-desc">光标不在块内时移入即显；一旦点进代码块写代码（露围栏），按钮自动收起。</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="opt-group">
+    <div class="opt-group-title">右上角具体摆法 <span class="tag">3 选 1</span></div>
+    <div class="choice-list" id="groupPos" style="grid-template-columns: 1fr;">
+      <div class="choice" data-key="pos" data-val="inline">
+        <div><div class="choice-head"><span class="choice-name">摆法 1：首行右端平齐（推荐，绝不压代码）</span></div>
+        <div class="choice-desc">跟左上角语言角标同一行左右对齐：非激活时首行本来就只有角标，右侧是空的，按钮放这里 100% 不挡代码；光标进块露围栏时也跟围栏行左右呼应，像天然顶栏。</div></div>
+      </div>
+      <div class="choice" data-key="pos" data-val="overlay">
+        <div><div class="choice-head"><span class="choice-name">摆法 2：框内右上角浮标</span></div>
+        <div class="choice-desc">像网页文章里常见的悬浮按钮，略微往下一点（距顶 5px）浮在右上角并带投影；短块或长行时视觉上更有「浮在框上」的感觉。</div></div>
+      </div>
+      <div class="choice" data-key="pos" data-val="edge">
+        <div><div class="choice-head"><span class="choice-name">摆法 3：上沿半挂小书签</span></div>
+        <div class="choice-desc">按钮一半探出代码块上边缘（top: -11px），像一枚挂在框沿上的小书签，造型最特别；但若代码块上方紧挨着一行正文，可能会遮住上方那行字的末尾。</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="opt-group">
+    <div class="opt-group-title">复制成功后的反馈 <span class="tag">3 选 1</span></div>
+    <div class="choice-list" id="groupFeedback" style="grid-template-columns: 1fr;">
+      <div class="choice" data-key="feedback" data-val="btnAndToast">
+        <div><div class="choice-head"><span class="choice-name">反馈 1：按钮变绿「✓ 已复制」+ 右下角全局 toast（推荐）</span></div>
+        <div class="choice-desc">按钮原地变绿勾停留 1.6 秒给你即时确认，同时右下角弹软件现有的全局 toast「已复制代码（N 行）」——跟「复制路径 F-31」体验统一，也完整满足原验收标准。</div></div>
+      </div>
+      <div class="choice" data-key="feedback" data-val="btnOnly">
+        <div><div class="choice-head"><span class="choice-name">反馈 2：只在按钮上变绿勾，不弹全局 toast</span></div>
+        <div class="choice-desc">反馈集中在按钮自己身上，屏幕右下角保持安静，不打断阅读。</div></div>
+      </div>
+      <div class="choice" data-key="feedback" data-val="toastOnly">
+        <div><div class="choice-head"><span class="choice-name">反馈 3：只弹右下角全局 toast，按钮不变</span></div>
+        <div class="choice-desc">最忠于原验收标准字面写法；按钮本身不变化，所有提示统一走右下角全局通知。</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="switch-panel">
+  <div class="switch-row">
+    <span class="demo-label">正式行为开关（会写进定稿）：</span>
+    <label class="chk"><input type="checkbox" id="optShowInSource" /> 源码模式（关掉实时预览）也显示按钮 <small>默认不勾：只美化态显示</small></label>
+    <label class="chk"><input type="checkbox" id="optSettingItem" /> 设置面板加独立开关 <small>默认不勾：只跟随实时预览总开关</small></label>
+  </div>
+  <div class="divider"></div>
+  <div class="switch-row">
+    <span class="demo-label">演示辅助（不写入定稿）：</span>
+    <label class="chk"><input type="checkbox" id="auxForceHover" /> 强制全部显示按钮（一屏看所有块效果）</label>
+    <label class="chk"><input type="checkbox" id="auxNarrowWin" /> 模拟窄窗口（560px，测长代码挤压）</label>
+    <button type="button" class="mode-pill" id="btnResetCaret">把光标移出所有代码块</button>
+  </div>
+</div>
+
+<h2><span class="num">2</span> 1:1 仿真软件窗口实操体验（含 6 种刁钻代码块场景）</h2>
+<div class="stage-wrap">
+  <div class="stage">
+    <div class="win" id="simWin">
+      <div class="win-titlebar">
+        <span class="win-logo"></span><span>Cloudsidian</span>
+        <span class="win-tab">S4.md</span>
+        <span class="win-title-spacer"></span>
+        <span class="win-ctl">— □ ×</span>
+      </div>
+      <div class="pane-header">
+        <span class="breadcrumb">当前笔记路径：D:\Thrid_D\dev-test-vault\S4.md</span>
+        <button type="button" class="mode-pill" id="modeToggleBtn">实时预览</button>
+      </div>
+      <div class="editor-scroll" id="editorScroll">
+        <div class="cm-editor" id="cmEditor">
+          <div class="cm-content" id="cmContent"></div>
+        </div>
+      </div>
+      <div class="statusbar">
+        <span>当前笔记路径：D:\Thrid_D\dev-test-vault\S4.md</span>
+        <span><span class="saved">●</span> 已保存 &nbsp; 1,024 字 &nbsp; Cloudsidian v2.9.0 &nbsp; ⚙</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="side-card" id="clipCard">
+    <div class="side-title">📋 剪贴板实收内容</div>
+    <div class="side-sub">点任意代码块上的复制按钮后，这里原样显示真正写入剪贴板的字符串，帮你验收「纯代码、无围栏、缩进不变」。</div>
+    <div class="clip-meta" id="clipMeta">尚未复制：把鼠标移到左边任意代码块上，点右上角按钮试试。</div>
+    <pre class="clip-pre" id="clipPre">（等待复制…）</pre>
+    <div class="caret-info" id="caretInfo">当前光标状态：<b>未进入任何代码块</b>（代码块处于美化折叠态，围栏隐藏）。<br/>点一下代码块正文试试，再点按钮看光标会不会受影响。</div>
+  </div>
+</div>
+
+<div class="footer-bar">
+  <div class="footer-text" id="finalText"></div>
+  <button type="button" class="copy-btn" id="copyBtn">复制定稿组合发给我</button>
+</div>
+<div id="globalToast"></div>
+
+<script>
+  const FENCE = '```';
+  const ICON_COPY = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5.5" y="5.5" width="8" height="8.5" rx="1.5"></rect><path d="M10.5 5.5V3.5A1.5 1.5 0 0 0 9 2H3.5A1.5 1.5 0 0 0 2 3.5V9a1.5 1.5 0 0 0 1.5 1.5h2"></path></svg>';
+  const ICON_CHECK = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3.2L13 4.8"></path></svg>';
+
+  const params = new URLSearchParams(location.search);
+  const state = {
+    btn: params.get('btn') || 'ghost',
+    hover: params.get('hover') || 'block',
+    pos: params.get('pos') || 'inline',
+    feedback: params.get('feedback') || 'btnAndToast',
+    showInSource: params.get('srcBtn') === '1',
+    settingItem: params.get('setting') === '1',
+    forceHover: params.get('forceHover') === '1',
+    narrowWin: false,
+    livePreview: true,
+    activeBlockId: null,
+    caret: null, // { blockId, lineIdx, x }
+    hoverBlockId: null,
+    cornerBlockId: null,
+    copiedBlockId: null,
+    copiedTimer: null
+  };
+
+  // 6 个演示代码块：rawCode 即「点击复制应得到的纯代码文本」（已验证与 Lezer 全 CodeText 拼接规则一致）
+  const blocks = [
+    {
+      id: 'py', langTag: 'python', badge: 'Python', title: '1. Python 常规块（点击正文试试光标进出）',
+      rawCode: 'def calc_total(items):\n    # 计算总价并返回\n    total = sum(item["price"] for item in items)\n    return total\n\nprint(calc_total([]))  # 0',
+      lines: [
+        '<span class="lp-code-kw">def</span> <span class="lp-code-special">calc_total</span>(items):',
+        '    <span class="lp-code-cmt"># 计算总价并返回</span>',
+        '    total = <span class="lp-code-special">sum</span>(item[<span class="lp-code-str">"price"</span>] <span class="lp-code-kw">for</span> item <span class="lp-code-kw">in</span> items)',
+        '    <span class="lp-code-kw">return</span> total',
+        '',
+        '<span class="lp-code-special">print</span>(calc_total([]))  <span class="lp-code-cmt"># 0</span>'
+      ]
+    },
+    {
+      id: 'ts', langTag: 'ts', badge: 'TypeScript', title: '2. TypeScript 长代码行块（测试按钮会不会挡长代码）',
+      rawCode: 'interface UserProfile { id: number; name: string; tags: string[] }\nexport function formatGreeting(user: UserProfile): string { return `你好，${user.name}，你的编号是 ${user.id}，标签列表为 ${user.tags.join(", ")}`; }',
+      lines: [
+        '<span class="lp-code-kw">interface</span> <span class="lp-code-special">UserProfile</span> { id: <span class="lp-code-special">number</span>; name: <span class="lp-code-special">string</span>; tags: <span class="lp-code-special">string</span>[] }',
+        '<span class="lp-code-kw">export function</span> <span class="lp-code-special">formatGreeting</span>(user: <span class="lp-code-special">UserProfile</span>): <span class="lp-code-special">string</span> { <span class="lp-code-kw">return</span> <span class="lp-code-str">`你好，${user.name}，你的编号是 ${user.id}，标签列表为 ${user.tags.join(", ")}`</span>; }'
+      ]
+    },
+    {
+      id: 'sh', langTag: 'bash', badge: 'Shell', title: '3. Shell 超短块（只有 2 行代码的小块）',
+      rawCode: 'npm run dev',
+      lines: [
+        '<span class="lp-code-kw">npm</span> run dev'
+      ]
+    },
+    {
+      id: 'rust', langTag: 'rust', badge: 'Rust', title: '4. Rust 未闭合代码块（漏写了尾围栏，正在打字状态）',
+      unclosed: true,
+      rawCode: 'fn main() {\n    println!("hello");\n}',
+      lines: [
+        '<span class="lp-code-kw">fn</span> main() {',
+        '    println!(<span class="lp-code-str">"hello"</span>);',
+        '}'
+      ]
+    },
+    {
+      id: 'quoteJs', langTag: 'js', badge: 'JavaScript', title: '5. 引用块（> ）里嵌套的 JS 代码块（复制出来不带 > 前缀！）',
+      inQuote: true,
+      rawCode: 'const items = [1, 2, 3];\nconst doubled = items.map(n => n * 2);\nconsole.log(doubled);',
+      lines: [
+        '<span class="lp-code-kw">const</span> items = [<span class="lp-code-num">1</span>, <span class="lp-code-num">2</span>, <span class="lp-code-num">3</span>];',
+        '<span class="lp-code-kw">const</span> doubled = items.<span class="lp-code-special">map</span>(n =&gt; n * <span class="lp-code-num">2</span>);',
+        'console.<span class="lp-code-special">log</span>(doubled);'
+      ]
+    },
+    {
+      id: 'empty', langTag: 'text', badge: 'text', title: '6. 空代码块（没有任何正文，点按钮验证兜底提示）',
+      rawCode: '',
+      lines: []
+    }
+  ];
+
+  const LABELS = {
+    btn: { ghost: '样式 A（纯图标幽灵钮）', pill: '样式 B（图标 +「复制」胶囊）', flat: '样式 C（极简无框字钮）', purple: '样式 D（紫霄玻璃钮）' },
+    hover: {
+      block: '时机 1（鼠标移入整个代码块即显）',
+      corner: '时机 2（鼠标靠近右上角热区才显）',
+      always: '时机 3（常驻半透明显示，移入变清晰）',
+      activeOnly: '时机 4（仅非编辑态悬停显示，光标进块自动隐藏）'
+    },
+    pos: {
+      inline: '摆法 1（首行右端与语言角标平齐，不压代码）',
+      overlay: '摆法 2（框内右上角浮标，带投影略靠下）',
+      edge: '摆法 3（上沿半挂小书签，探出灰框上边缘）'
+    },
+    feedback: {
+      btnAndToast: '反馈 1（按钮变绿勾/「✓ 已复制」+ 右下角全局 toast）',
+      btnOnly: '反馈 2（仅按钮原地变绿勾，不弹全局 toast）',
+      toastOnly: '反馈 3（仅右下角全局 toast，按钮不变）'
+    }
+  };
+
+  function btnInnerHTML(copied) {
+    if (state.btn === 'ghost') return copied ? ICON_CHECK : ICON_COPY;
+    if (state.btn === 'pill') return copied ? (ICON_CHECK + '<span>已复制</span>') : (ICON_COPY + '<span>复制</span>');
+    if (state.btn === 'flat') return copied ? '✓ 已复制' : '⧉ 复制';
+    return copied ? (ICON_CHECK + '<span>已复制</span>') : (ICON_COPY + '<span>复制</span>');
+  }
+
+  function escapeAttr(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function getLineModel(b) {
+    // 返回每行：{ html, isFence, plainLenBeforeCaret, rawText }
+    const rows = [];
+    const showFences = !state.livePreview || b.unclosed || state.activeBlockId === b.id;
+    const firstOpen = FENCE + b.langTag;
+    if (showFences) {
+      const infoHtml = state.livePreview
+        ? `<span style="color:#6e6c80">${FENCE}</span><span class="fence-info">${b.langTag}</span>`
+        : `<span style="color:#9b98b5">${escapeHtml(firstOpen)}</span>`;
+      rows.push({ html: infoHtml, isFence: true });
+    } else {
+      rows.push({ html: `<span class="lp-code-lang">${escapeHtml(b.badge)}</span>`, isBadgeRow: true });
+    }
+    b.lines.forEach((h, idx) => rows.push({ html: h, codeIdx: idx }));
+    if (!b.unclosed) {
+      if (showFences) {
+        rows.push({ html: state.livePreview ? `<span style="color:#6e6c80">${FENCE}</span>` : FENCE, isFence: true });
+      } else {
+        rows.push({ html: '', isBottomPad: true });
+      }
+    }
+    return { rows, showFences };
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function shouldShowBtn(b) {
+    if (!state.livePreview && !state.showInSource) return false;
+    if (state.forceHover) return true;
+    if (state.hover === 'always') return true;
+    if (state.hover === 'activeOnly') {
+      return state.activeBlockId !== b.id && state.hoverBlockId === b.id;
+    }
+    if (state.hover === 'corner') return state.cornerBlockId === b.id;
+    return state.hoverBlockId === b.id;
+  }
+
+  function buildButtonHTML(b, mini = false) {
+    const copied = !mini && state.copiedBlockId === b.id;
+    const cls = ['lp-copy-btn', 'style-' + (mini ? miniBtnStyle : state.btn), 'pos-' + (mini ? 'inline' : state.pos)];
+    if (copied) cls.push('copied');
+    let inlineStyle = '';
+    if (mini) {
+      inlineStyle = 'position:static; opacity:1; pointer-events:none;';
+    } else {
+      if (state.hover === 'always' && !copied && !state.forceHover && state.hoverBlockId !== b.id && state.cornerBlockId !== b.id) {
+        cls.push('always-dim');
+      }
+      if (shouldShowBtn(b)) cls.push('visible');
+    }
+    return `<button type="button" class="${cls.join(' ')}" data-copy-id="${b.id}" title="复制代码" style="${inlineStyle}">${btnInnerHTML(copied)}</button>`;
+  }
+
+  let miniBtnStyle = 'ghost';
+
+  function renderMiniButtons() {
+    document.querySelectorAll('[data-mini-btn]').forEach(el => {
+      const kind = el.getAttribute('data-mini-btn');
+      const old = miniBtnStyle;
+      miniBtnStyle = kind;
+      el.innerHTML = buildButtonHTML({ id: 'mini-' + kind }, true);
+      miniBtnStyle = old;
+    });
+  }
+
+  function renderEditor() {
+    const win = document.getElementById('simWin');
+    win.classList.toggle('narrow', state.narrowWin);
+    const modeBtn = document.getElementById('modeToggleBtn');
+    modeBtn.textContent = state.livePreview ? '实时预览' : '源码模式';
+    document.getElementById('cmEditor').style.background = state.livePreview ? '#1e1e22' : '#1e1e22';
+
+    let html = '';
+    let lineNo = 1;
+
+    const pushRow = (rowHtml, extraClass, blockId, rowIdx, inQuote) => {
+      const n = lineNo++;
+      const lineDiv = `<div class="cm-line ${extraClass || ''}" data-bid="${blockId || ''}" data-ridx="${rowIdx === undefined ? '' : rowIdx}">${rowHtml || ' '}</div>`;
+      const bodyCell = inQuote && state.livePreview ? `<div class="quote-cell" style="flex:1;min-width:0">${lineDiv}</div>` : lineDiv;
+      html += `<div class="cm-row"><span class="cm-ln">${n}</span>${bodyCell}</div>`;
+    };
+
+    pushRow('<span style="color:#d8b4fe;font-weight:700">### 代码块一键复制按钮演示</span>', 'md-h');
+    pushRow('下面是 6 种真实写作里会遇到的代码块场景。把鼠标移进去看按钮；点代码正文模拟光标进出（露围栏）；点上方正文或「移出光标」按钮恢复美化态。', 'md-text');
+    pushRow('', 'md-text');
+
+    for (const b of blocks) {
+      const { rows } = getLineModel(b);
+      if (b.title) pushRow(escapeHtml(b.title), 'md-text');
+      html += `<div class="code-block-host" data-host-id="${b.id}" style="${b.unclosed ? 'margin-bottom:6px;' : ''}">`;
+      const btnAllowedInMode = state.livePreview || state.showInSource;
+
+      rows.forEach((r, rIdx) => {
+        let cls = '';
+        if (state.livePreview) {
+          cls = 'lp-codeblock-line';
+          if (rIdx === 0) cls += ' lp-codeblock-first';
+          if (rIdx === rows.length - 1) cls += ' lp-codeblock-last';
+        }
+        pushRow(r.html, cls, b.id, rIdx, b.inQuote);
+      });
+
+      if (btnAllowedInMode) {
+        html += buildButtonHTML(b);
+      }
+      html += '</div>';
+      pushRow('', 'md-text');
+    }
+
+    document.getElementById('cmContent').innerHTML = html;
+
+    // 放置模拟光标
+    if (state.activeBlockId && state.caret) {
+      const host = document.querySelector(`.code-block-host[data-host-id="${state.caret.blockId}"]`);
+      if (host) {
+        const targetRow = host.querySelector(`.cm-line[data-ridx="${state.caret.rowIdx}"]`);
+        if (targetRow) {
+          const caret = document.createElement('span');
+          caret.className = 'fake-caret';
+          caret.style.left = Math.max(2, Math.min(targetRow.clientWidth - 20, state.caret.offsetX)) + 'px';
+          targetRow.appendChild(caret);
+        }
+      }
+    }
+
+    // 源码模式提示
+    const tip = document.getElementById('sourceModeTip');
+    if (tip) {
+      tip.style.display = (!state.livePreview && !state.showInSource) ? 'block' : 'none';
+    }
+  }
+
+  function ensureSourceTip() {
+    if (document.getElementById('sourceModeTip')) return;
+    const tip = document.createElement('div');
+    tip.id = 'sourceModeTip';
+    tip.className = 'source-tip';
+    tip.textContent = '当前处于源码模式（未勾选「源码模式也显示按钮」）：Live Preview 装饰整体卸载，代码块恢复普通灰白文本、无圆角灰底，右上角复制按钮也随之隐藏——与现有「美化开关」逻辑完全统一。点右上角「源码模式」胶囊可切回实时预览。';
+    document.getElementById('editorScroll').prepend(tip);
+  }
+
+  function updateFinalText() {
+    const switches = [];
+    switches.push(state.showInSource ? '源码模式也显示按钮' : '仅实时预览美化态显示（源码模式隐藏）');
+    switches.push(state.settingItem ? '设置面板新增独立开关（默认开启）' : '不加独立设置项，只跟随实时预览总开关');
+    const plain = `F-42 代码块复制按钮定稿组合：按钮样式 = ${LABELS.btn[state.btn]}；出现时机 = ${LABELS.hover[state.hover]}；摆放位置 = ${LABELS.pos[state.pos]}；成功反馈 = ${LABELS.feedback[state.feedback]}；行为规则 = ${switches.join('，')}。复制内容 = 纯代码正文（取 Lezer 全部 CodeText 子节点原文拼接，不含首尾围栏与语言名、不带引用块 > 或列表缩进前缀、保留代码缩进与内部空行；空代码块提示「代码块为空」不弹成功 toast）；点击拦截 mousedown 不动光标与焦点，跟随 Live Preview 总开关。`;
+    document.getElementById('finalText').innerHTML =
+      `<b>F-42 定稿组合</b>：样式 <b>${LABELS.btn[state.btn]}</b> ｜ 时机 <b>${LABELS.hover[state.hover]}</b> ｜ 位置 <b>${LABELS.pos[state.pos]}</b> ｜ 反馈 <b>${LABELS.feedback[state.feedback]}</b><br/>` +
+      `<span style="color:#b4acd4;font-size:12px">规则：${switches.join('；')}；复制纯代码（无围栏/无 > 前缀、缩进原样）；点按钮不动光标。</span>`;
+    document.getElementById('finalText').setAttribute('data-plain', plain);
+  }
+
+  function render() {
+    document.querySelectorAll('.choice').forEach(el => {
+      const key = el.getAttribute('data-key');
+      const val = el.getAttribute('data-val');
+      el.classList.toggle('selected', state[key] === val);
+    });
+    document.getElementById('optShowInSource').checked = state.showInSource;
+    document.getElementById('optSettingItem').checked = state.settingItem;
+    document.getElementById('auxForceHover').checked = state.forceHover;
+    document.getElementById('auxNarrowWin').checked = state.narrowWin;
+    ensureSourceTip();
+    renderMiniButtons();
+    renderEditor();
+    updateFinalText();
+    updateCaretInfo();
+  }
+
+  function updateCaretInfo() {
+    const el = document.getElementById('caretInfo');
+    if (!state.activeBlockId) {
+      el.innerHTML = '当前光标状态：<b>未进入任何代码块</b>（代码块处于美化折叠态，首尾围栏隐藏）。<br/>点一下任意代码块正文试试，再点右上角复制按钮看光标会不会受影响。';
+    } else {
+      const b = blocks.find(x => x.id === state.activeBlockId);
+      el.innerHTML = `当前光标状态：<b style="color:#c4b5fd">光标正在「${b.badge}」代码块内</b>（首尾围栏露出中）。<br/>直接点右上角复制按钮试试：<b>复制后光标仍会停在这个块里</b>，块不会突然合上。`;
+    }
+  }
+
+  function showGlobalToast(text) {
+    const t = document.getElementById('globalToast');
+    t.textContent = text;
+    t.classList.add('show');
+    clearTimeout(showGlobalToast._timer);
+    showGlobalToast._timer = setTimeout(() => t.classList.remove('show'), 2300);
+  }
+
+  async function writeClipboard(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch (_) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (__) {}
+      ta.remove();
+    }
+  }
+
+  async function handleCopyClick(blockId) {
+    const b = blocks.find(x => x.id === blockId);
+    if (!b) return;
+    if (!b.rawCode || b.rawCode.length === 0) {
+      showGlobalToast('这个代码块是空的，没有可复制的代码');
+      document.getElementById('clipMeta').textContent = '刚点了空代码块：已按规则提示「代码块为空」，未覆盖原剪贴板内容。';
+      return;
+    }
+    await writeClipboard(b.rawCode);
+    const lineCount = b.rawCode.split('\n').length;
+    document.getElementById('clipPre').textContent = b.rawCode;
+    document.getElementById('clipMeta').innerHTML = `✓ 刚复制自「${escapeHtml(b.badge)}」代码块：共 ${lineCount} 行、${b.rawCode.length} 个字符<br/>不含 ${FENCE} 围栏 ✓ 不含语言名 ✓ ${b.inQuote ? '不含引用块 > 前缀 ✓ ' : ''}缩进与内部空行原样 ✓`;
+
+    if (state.feedback === 'btnOnly' || state.feedback === 'btnAndToast') {
+      clearTimeout(state.copiedTimer);
+      state.copiedBlockId = blockId;
+      renderEditor();
+      state.copiedTimer = setTimeout(() => {
+        state.copiedBlockId = null;
+        renderEditor();
+      }, 1600);
+    }
+    if (state.feedback === 'btnAndToast' || state.feedback === 'toastOnly') {
+      showGlobalToast(`已复制代码到剪贴板（共 ${lineCount} 行）`);
+    }
+  }
+
+  // 事件绑定：选项卡片
+  document.querySelectorAll('.choice').forEach(el => {
+    el.addEventListener('click', () => {
+      const key = el.getAttribute('data-key');
+      state[key] = el.getAttribute('data-val');
+      render();
+    });
+  });
+  document.getElementById('optShowInSource').addEventListener('change', e => { state.showInSource = e.target.checked; render(); });
+  document.getElementById('optSettingItem').addEventListener('change', e => { state.settingItem = e.target.checked; render(); });
+  document.getElementById('auxForceHover').addEventListener('change', e => { state.forceHover = e.target.checked; render(); });
+  document.getElementById('auxNarrowWin').addEventListener('change', e => { state.narrowWin = e.target.checked; render(); });
+
+  document.getElementById('modeToggleBtn').addEventListener('click', () => {
+    state.livePreview = !state.livePreview;
+    render();
+  });
+
+  document.getElementById('btnResetCaret').addEventListener('click', () => {
+    state.activeBlockId = null;
+    state.caret = null;
+    render();
+  });
+
+  // 仿真编辑器的悬停、点击、移动热区检测（mousedown 拦截模拟光标不动）
+  const cmContent = document.getElementById('cmContent');
+  const cmEditor = document.getElementById('cmEditor');
+
+  cmContent.addEventListener('mouseover', (e) => {
+    const host = e.target.closest('.code-block-host');
+    const id = host ? host.getAttribute('data-host-id') : null;
+    if (state.hoverBlockId !== id) {
+      state.hoverBlockId = id;
+      renderEditor();
+    }
+  });
+
+  cmEditor.addEventListener('mouseleave', () => {
+    if (state.hoverBlockId !== null || state.cornerBlockId !== null) {
+      state.hoverBlockId = null;
+      state.cornerBlockId = null;
+      renderEditor();
+    }
+  });
+
+  document.addEventListener('mousemove', (e) => {
+    if (state.hover !== 'corner') return;
+    const host = e.target.closest ? e.target.closest('.code-block-host') : null;
+    if (!host) {
+      if (state.cornerBlockId !== null) { state.cornerBlockId = null; renderEditor(); }
+      return;
+    }
+    const id = host.getAttribute('data-host-id');
+    const r = host.getBoundingClientRect();
+    const inHotZone = (e.clientX >= r.right - 130 && e.clientX <= r.right + 12) && (e.clientY >= r.top - 14 && e.clientY <= r.top + 38);
+    const nextId = inHotZone ? id : null;
+    if (nextId !== state.cornerBlockId) {
+      state.cornerBlockId = nextId;
+      renderEditor();
+    }
+  });
+
+  // 点击按钮：mousedown 阻止默认行为（真实软件同理，绝不把光标移进首行导致围栏展开）
+  document.addEventListener('mousedown', (e) => {
+    const btn = e.target.closest('[data-copy-id]');
+    if (btn && !btn.closest('.mini-slot')) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
+
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-copy-id]');
+    if (btn && !btn.closest('.mini-slot')) {
+      e.preventDefault();
+      e.stopPropagation();
+      handleCopyClick(btn.getAttribute('data-copy-id'));
+      return;
+    }
+    if (e.target.closest('.choice') || e.target.closest('.switch-panel') || e.target.closest('.footer-bar') || e.target.closest('.side-card') || e.target.closest('.pane-header')) {
+      return;
+    }
+    // 点击代码行（含左侧行号格，非按钮）：模拟光标进入该块
+    const rowWrap = e.target.closest('.cm-row');
+    const lineEl = e.target.closest('.cm-line') || (rowWrap ? rowWrap.querySelector('.cm-line') : null);
+    if (lineEl && lineEl.closest('.code-block-host')) {
+      const bid = lineEl.getAttribute('data-bid');
+      const ridx = Number(lineEl.getAttribute('data-ridx'));
+      const rect = lineEl.getBoundingClientRect();
+      state.activeBlockId = bid;
+      state.caret = { blockId: bid, rowIdx: ridx, offsetX: e.clientX - rect.left - 12 };
+      render();
+      return;
+    }
+    // 点击其它正文区域：移出代码块光标
+    if (state.activeBlockId !== null && !e.target.closest('.code-block-host')) {
+      state.activeBlockId = null;
+      state.caret = null;
+      render();
+    }
+  });
+
+  // 底部定稿复制
+  document.getElementById('copyBtn').addEventListener('click', async () => {
+    const text = document.getElementById('finalText').getAttribute('data-plain');
+    await writeClipboard(text);
+    const btn = document.getElementById('copyBtn');
+    btn.textContent = '✓ 已复制，直接粘贴发给我';
+    setTimeout(() => { btn.textContent = '复制定稿组合发给我'; }, 1800);
+  });
+
+  render();
+</script>
+</body>
+</html>

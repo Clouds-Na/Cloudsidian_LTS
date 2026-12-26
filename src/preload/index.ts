@@ -55,6 +55,7 @@ const api: VaultApi = {
   revealInExplorer: (fullPath: string): Promise<void> =>
     ipcRenderer.invoke(NOTE_IPC.revealInExplorer, fullPath),
   copyPath: (fullPath: string): Promise<string> => ipcRenderer.invoke(NOTE_IPC.copyPath, fullPath),
+  copyCodeText: (text: string): Promise<void> => ipcRenderer.invoke(NOTE_IPC.copyCodeText, text),
   searchInVault: (query: string, caseSensitive = false): Promise<SearchInVaultResult> =>
     ipcRenderer.invoke(NOTE_IPC.searchInVault, query, caseSensitive),
   minimizeWindow: (): Promise<void> => ipcRenderer.invoke(WINDOW_IPC.minimize),

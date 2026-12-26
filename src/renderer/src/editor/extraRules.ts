@@ -143,11 +143,11 @@ export function computeExtraDecorations(input: ExtraComputeInput): ExtraDecorati
       if (ref.type.name === 'FencedCode') {
         const codeMarks: SyntaxNode[] = []
         let infoNode: SyntaxNode | null = null
-        let codeTextNode: SyntaxNode | null = null
+        const codeTextNodes: SyntaxNode[] = []
         for (let child = ref.node.firstChild; child; child = child.nextSibling) {
           if (child.type.name === 'CodeMark') codeMarks.push(child)
           else if (child.type.name === 'CodeInfo') infoNode = child
-          else if (child.type.name === 'CodeText') codeTextNode = child
+          else if (child.type.name === 'CodeText') codeTextNodes.push(child)
         }
         if (codeMarks.length === 0) return
 
@@ -169,27 +169,38 @@ export function computeExtraDecorations(input: ExtraComputeInput): ExtraDecorati
           addLineClass(allLineStarts[allLineStarts.length - 1], 'lp-codeblock-last')
         }
 
-        // F-59 / F-61 代码正文语法上色：未闭合代码块与光标进入块内（激活态）也照常上色，只放颜色 mark 不藏任何代码字符。
-        // 扫描区间严格限定在 CodeText 正文（不含首尾围栏行，与下方 replace 区间零交集），且整块从头扫到尾防跨行注释/模板串丢状态。
-        if (resolvedLang.highlightKind) {
-          let bodyFrom = -1
-          let bodyTo = -1
-          if (codeTextNode) {
-            bodyFrom = codeTextNode.from
-            bodyTo = codeTextNode.to
-          } else if (codeMarks.length >= 2) {
-            bodyFrom = firstLineEnd + 1
-            bodyTo = lineStartAt(docText, lastMark.from)
+        // F-59 / F-61 / F-70 代码正文语法上色：未闭合代码块与光标进入块内（激活态）也照常上色，只放颜色 mark 不藏任何代码字符。
+        // F-70：引用块（> ）与列表缩进内多行代码会被 Lezer 拆成多个 CodeText 子节点；先拼接成完整纯代码一次扫描保留跨行注释/字符串状态，
+        // 再把 token 区间映射回各真实 CodeText 原文片段，绝不覆盖 > 或缩进容器间隔，也不与下方围栏 replace 区间相交。
+        if (resolvedLang.highlightKind && codeTextNodes.length > 0) {
+          let combinedText = ''
+          const segments: Array<{ docFrom: number; textFrom: number; textTo: number }> = []
+          for (const node of codeTextNodes) {
+            const piece = docText.slice(node.from, node.to)
+            if (piece.length === 0) continue
+            segments.push({
+              docFrom: node.from,
+              textFrom: combinedText.length,
+              textTo: combinedText.length + piece.length
+            })
+            combinedText += piece
           }
-          if (bodyFrom >= 0 && bodyTo > bodyFrom) {
-            const bodySlice = docText.slice(bodyFrom, bodyTo)
-            const tokens = computeLanguageCodeTokens(resolvedLang.highlightKind, bodySlice)
+          if (combinedText.length > 0) {
+            const tokens = computeLanguageCodeTokens(resolvedLang.highlightKind, combinedText)
             for (const tk of tokens) {
-              rawMarks.push({
-                from: bodyFrom + tk.from,
-                to: bodyFrom + tk.to,
-                className: CODE_ROLE_CLASS_NAMES[tk.role]
-              })
+              for (const seg of segments) {
+                if (tk.to <= seg.textFrom) break
+                if (tk.from >= seg.textTo) continue
+                const s = Math.max(tk.from, seg.textFrom)
+                const e = Math.min(tk.to, seg.textTo)
+                if (e > s) {
+                  rawMarks.push({
+                    from: seg.docFrom + (s - seg.textFrom),
+                    to: seg.docFrom + (e - seg.textFrom),
+                    className: CODE_ROLE_CLASS_NAMES[tk.role]
+                  })
+                }
+              }
             }
           }
         }

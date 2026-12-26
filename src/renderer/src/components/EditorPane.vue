@@ -10,6 +10,7 @@ import {
   registerEditorFocusHandler,
   saveActiveNote,
   setCachedEditorState,
+  showToast,
   updateSettingAction,
   workspace
 } from '../workspace'
@@ -18,6 +19,8 @@ import { createEditorExtensions, lineWrapCompartment } from '../editor/baseExten
 import { inlineLivePreview } from '../editor/inlineLivePreview'
 import { blockLivePreview } from '../editor/blockLivePreview'
 import { extraLivePreview } from '../editor/extraLivePreview'
+import { codeCopyButton } from '../editor/codeCopyButton'
+import { countPureCodeLines } from '../editor/codeCopyRules'
 
 const hostRef = ref<HTMLDivElement | null>(null)
 const editableCompartment = new Compartment()
@@ -46,9 +49,30 @@ const breadcrumbItems = computed<string[]>(() => {
   return [vaultDisplayName.value, ...parts]
 })
 
+/** F-42：代码块复制回调（await 剪贴板写入成功后再亮绿勾与弹全局 toast，失败绝不假报成功） */
+async function handleCopyCodeText(codeText: string): Promise<boolean> {
+  try {
+    await window.api.copyCodeText(codeText)
+    showToast(`已复制代码到剪贴板（共 ${countPureCodeLines(codeText)} 行）`)
+    return true
+  } catch {
+    showToast('复制代码失败，请重试')
+    return false
+  }
+}
+
+function handleCopyEmptyCode(): void {
+  showToast('代码块为空')
+}
+
 function buildLivePreviewExtensions(): Extension {
-  // S2 行内 + S3 块级（传当前引用块 > 显形范围 F-52）+ 格式防漏补充包，共用同一实时预览开关
-  return [inlineLivePreview(), blockLivePreview(workspace.quoteRevealMode), extraLivePreview()]
+  // S2 行内 + S3 块级（传当前引用块 > 显形范围 F-52）+ 格式防漏补充包 + F-42 代码块复制按钮，共用同一实时预览开关
+  return [
+    inlineLivePreview(),
+    blockLivePreview(workspace.quoteRevealMode),
+    extraLivePreview(),
+    codeCopyButton({ onCopyCode: handleCopyCodeText, onCopyEmpty: handleCopyEmptyCode })
+  ]
 }
 
 /** 一次性对齐实时预览与软换行两个 Compartment（切标签恢复缓存与设置热切换共用，不污染脏标记与撤销栈） */
