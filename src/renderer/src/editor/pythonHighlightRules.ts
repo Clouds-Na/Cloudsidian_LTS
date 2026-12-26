@@ -24,6 +24,15 @@ import {
   computeTomlTokens,
   computeIniTokens
 } from './configFormatHighlightRules'
+import {
+  computeDiffTokens,
+  computeDockerfileTokens,
+  computeNginxTokens
+} from './devopsHighlightRules'
+import { computeMarkdownBlockTokens, computeLatexTokens } from './docTextHighlightRules'
+import { computeRegexTokens, computeGraphqlTokens } from './patternQueryHighlightRules'
+import { computeLuaTokens, computeRTokens, computeMatlabTokens } from './mathScriptHighlightRules'
+import { computeAsmTokens, computeVerilogTokens, computeVhdlTokens } from './hdlHighlightRules'
 
 export type CodeHighlightKind =
   | 'python'
@@ -44,6 +53,19 @@ export type CodeHighlightKind =
   | 'less'
   | 'toml'
   | 'ini'
+  | 'diff'
+  | 'dockerfile'
+  | 'nginx'
+  | 'markdown'
+  | 'regex'
+  | 'graphql'
+  | 'latex'
+  | 'lua'
+  | 'r'
+  | 'matlab'
+  | 'asm'
+  | 'verilog'
+  | 'vhdl'
 
 export interface ResolvedCodeBlockLanguage {
   /** 围栏首行取出的原始首个语言词（去空白、未转小写） */
@@ -57,7 +79,7 @@ export interface ResolvedCodeBlockLanguage {
 /** Python 围栏标签别名表（保留导出供外部参考） */
 export const PYTHON_LANG_ALIASES = ['python', 'py', 'python3', 'py3'] as const
 
-/** 代码块高亮语言别名注册表（别名统一小写；当前支持 30 个语言标签内文染色；加新语言在此追加配置即可） */
+/** 代码块高亮语言别名注册表（别名统一小写；当前支持 43 个语言标签内文染色；加新语言在此追加配置即可） */
 const CODE_LANGUAGE_ALIAS_GROUPS: ReadonlyArray<{
   kind: CodeHighlightKind
   badge: string
@@ -92,7 +114,20 @@ const CODE_LANGUAGE_ALIAS_GROUPS: ReadonlyArray<{
   { kind: 'scss', badge: 'SCSS', aliases: ['scss'] },
   { kind: 'less', badge: 'Less', aliases: ['less'] },
   { kind: 'toml', badge: 'TOML', aliases: ['toml'] },
-  { kind: 'ini', badge: 'INI', aliases: ['ini'] }
+  { kind: 'ini', badge: 'INI', aliases: ['ini'] },
+  { kind: 'diff', badge: 'Diff', aliases: ['diff'] },
+  { kind: 'dockerfile', badge: 'Dockerfile', aliases: ['dockerfile', 'docker'] },
+  { kind: 'nginx', badge: 'Nginx', aliases: ['nginx'] },
+  { kind: 'markdown', badge: 'Markdown', aliases: ['markdown', 'md'] },
+  { kind: 'regex', badge: 'Regex', aliases: ['regex', 'regexp'] },
+  { kind: 'graphql', badge: 'GraphQL', aliases: ['graphql', 'gql'] },
+  { kind: 'latex', badge: 'LaTeX', aliases: ['latex', 'tex'] },
+  { kind: 'lua', badge: 'Lua', aliases: ['lua'] },
+  { kind: 'r', badge: 'R', aliases: ['r'] },
+  { kind: 'matlab', badge: 'MATLAB', aliases: ['matlab'] },
+  { kind: 'asm', badge: 'ASM', aliases: ['asm', 'nasm'] },
+  { kind: 'verilog', badge: 'Verilog', aliases: ['verilog'] },
+  { kind: 'vhdl', badge: 'VHDL', aliases: ['vhdl'] }
 ]
 
 const ALIAS_LOOKUP = new Map<string, { kind: CodeHighlightKind; badge: string }>()
@@ -105,7 +140,7 @@ for (const group of CODE_LANGUAGE_ALIAS_GROUPS) {
 /**
  * 解析代码块首行语言信息串（CodeInfo 文本）：
  * - 取 trim 后第一个空白分隔词作为语言词（自动剥离 `js {1,3}` 之类的附加参数尾巴，'+' 号原样保留）；
- * - 命中已支持语言别名（忽略大小写，当前共 30 个语言标签）时返回对应 highlightKind 与规范角标（如 C++ / c++ / Cpp 都识别为 cpp、角标统一 'C++'）；
+ * - 命中已支持语言别名（忽略大小写，当前共 43 个语言标签）时返回对应 highlightKind 与规范角标（如 C++ / c++ / Cpp 都识别为 cpp、角标统一 'C++'）；
  * - 空标签（或以 `{` 开头的纯参数首词）角标为 `code`、不着色；其它未知标签角标显示原文首词、正文不着色。
  */
 export function resolveCodeBlockLanguage(
@@ -133,7 +168,7 @@ export interface PythonTokenRange {
   role: PythonTokenRole
 }
 
-/** 代码语法高亮角色到 CodeMirror 装饰类名的映射（当前全部 30 个语言标签共用同一组颜色类，颜色统一取自 syntaxTheme.ts） */
+/** 代码语法高亮角色到 CodeMirror 装饰类名的映射（当前全部 43 个语言标签共用同一组颜色类，颜色统一取自 syntaxTheme.ts） */
 export const CODE_ROLE_CLASS_NAMES: Record<PythonTokenRole, string> = {
   keyword: 'lp-code-kw',
   string: 'lp-code-str',
@@ -336,7 +371,7 @@ export function computePythonTokens(codeText: string): PythonTokenRange[] {
 
 /**
  * 按识别出的代码语言分发到对应词法扫描器（Python / 9 种 C 系 / HTML、XML、Vue 标记 / CSS、JSON 样式与数据 /
- * JSX、TSX 标签混 JS / Rust / PHP / Swift / Ruby / Shell / SQL / YAML / Batch / PowerShell / SCSS / Less / TOML / INI 统一入口，共 30 个语言标签）
+ * JSX、TSX 标签混 JS / Rust / PHP / Swift / Ruby / Shell / SQL / YAML / Batch / PowerShell / SCSS / Less / TOML / INI / Diff / Dockerfile / Nginx / Markdown / Regex / GraphQL / LaTeX / Lua / R / MATLAB / ASM / Verilog / VHDL 统一入口，共 43 个语言标签）
  */
 export function computeLanguageCodeTokens(
   kind: CodeHighlightKind,
@@ -361,5 +396,18 @@ export function computeLanguageCodeTokens(
   if (kind === 'toml') return computeTomlTokens(codeText)
   if (kind === 'ini') return computeIniTokens(codeText)
   if (kind === 'scss' || kind === 'less') return computeCssTokens(codeText, kind)
+  if (kind === 'diff') return computeDiffTokens(codeText)
+  if (kind === 'dockerfile') return computeDockerfileTokens(codeText)
+  if (kind === 'nginx') return computeNginxTokens(codeText)
+  if (kind === 'markdown') return computeMarkdownBlockTokens(codeText)
+  if (kind === 'regex') return computeRegexTokens(codeText)
+  if (kind === 'graphql') return computeGraphqlTokens(codeText)
+  if (kind === 'latex') return computeLatexTokens(codeText)
+  if (kind === 'lua') return computeLuaTokens(codeText)
+  if (kind === 'r') return computeRTokens(codeText)
+  if (kind === 'matlab') return computeMatlabTokens(codeText)
+  if (kind === 'asm') return computeAsmTokens(codeText)
+  if (kind === 'verilog') return computeVerilogTokens(codeText)
+  if (kind === 'vhdl') return computeVhdlTokens(codeText)
   return computeCLikeTokens(kind, codeText)
 }
