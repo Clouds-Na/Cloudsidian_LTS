@@ -1,13 +1,14 @@
 // 界面层 · 标记标签语言代码块高亮纯规则（F-63：HTML / XML / Vue；F-65：HTML/Vue 内嵌 <style> CSS 高亮）
 // 设计：1 套标记标签词法扫描器（配置驱动）——标签名/属性名/属性值/注释角色映射到现有 6 个颜色角色；
 // HTML 与 Vue 里的 <script>...</script> 内嵌正文切片复用现有 C 系 JS/TS 扫描器（computeCLikeTokens），
-// <style>...</style> 内嵌正文切片复用 CSS 扫描器（computeCssTokens，F-65），
+// <style>...</style> 内嵌正文切片复用 CSS 扫描器（computeCssTokens，F-65；F-58-2 支持 lang="scss"/"less" 切对应变体），
 // 外层指针直接跳到闭合标签起点继续扫描，从结构上保证外层标签区间与内嵌正文区间物理上互不重叠。
 // 零 Vue / DOM / Electron 运行时依赖，可在纯 Node 直接编译单测。
 
 import { computeCLikeTokens } from './clikeHighlightRules'
 import type { CLikeTokenRole } from './clikeHighlightRules'
 import { computeCssTokens } from './styleDataHighlightRules'
+import type { CssLikeVariant } from './styleDataHighlightRules'
 
 export type MarkupLanguageKind = 'html' | 'xml' | 'vue'
 
@@ -218,9 +219,18 @@ export function computeMarkupTokens(
             push(j + tk.from, j + tk.to, tk.role)
           }
         } else if (tagName === 'style' && innerEnd > j) {
-          // F-65：HTML / Vue 的 <style> 内嵌正文直接复用已上线的 CSS 词法扫描器（统一按基础 CSS 规则上色）
+          // F-65：HTML / Vue 的 <style> 内嵌正文复用 CSS 扫描器；
+          // F-58-2：开标签显式写 lang="scss" 或 lang="less" 时切对应变体（[\s]lang 前缀不误配 data-lang），其余仍走基础 CSS
           const innerText = codeText.slice(j, innerEnd)
-          const innerCssTokens = computeCssTokens(innerText)
+          const openTagText = codeText.slice(nameStart, j).toLowerCase()
+          const styleVariant: CssLikeVariant = /[\s]lang\s*=\s*["']?scss(?![A-Za-z])/.test(
+            openTagText
+          )
+            ? 'scss'
+            : /[\s]lang\s*=\s*["']?less(?![A-Za-z])/.test(openTagText)
+              ? 'less'
+              : 'css'
+          const innerCssTokens = computeCssTokens(innerText, styleVariant)
           for (const tk of innerCssTokens) {
             push(j + tk.from, j + tk.to, tk.role)
           }

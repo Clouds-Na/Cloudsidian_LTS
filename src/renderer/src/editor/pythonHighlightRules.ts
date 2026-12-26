@@ -9,9 +9,41 @@ import { computeMarkupTokens } from './markupHighlightRules'
 import type { MarkupLanguageKind } from './markupHighlightRules'
 import { computeCssTokens, computeJsonTokens } from './styleDataHighlightRules'
 import type { StyleDataLanguageKind } from './styleDataHighlightRules'
+import { computeRustTokens, computeSwiftTokens } from './rustSwiftHighlightRules'
+import { computePhpTokens, computeRubyTokens } from './phpRubyHighlightRules'
+import { computeJsxTokens } from './jsxHighlightRules'
+import type { JsxLanguageKind } from './jsxHighlightRules'
+import {
+  computeShellTokens,
+  computeBatchTokens,
+  computePowerShellTokens
+} from './shellHighlightRules'
+import { computeSqlTokens } from './sqlHighlightRules'
+import {
+  computeYamlTokens,
+  computeTomlTokens,
+  computeIniTokens
+} from './configFormatHighlightRules'
 
 export type CodeHighlightKind =
-  'python' | CLikeLanguageKind | MarkupLanguageKind | StyleDataLanguageKind
+  | 'python'
+  | CLikeLanguageKind
+  | MarkupLanguageKind
+  | StyleDataLanguageKind
+  | JsxLanguageKind
+  | 'rust'
+  | 'php'
+  | 'swift'
+  | 'ruby'
+  | 'shell'
+  | 'sql'
+  | 'yaml'
+  | 'batch'
+  | 'powershell'
+  | 'scss'
+  | 'less'
+  | 'toml'
+  | 'ini'
 
 export interface ResolvedCodeBlockLanguage {
   /** 围栏首行取出的原始首个语言词（去空白、未转小写） */
@@ -25,7 +57,7 @@ export interface ResolvedCodeBlockLanguage {
 /** Python 围栏标签别名表（保留导出供外部参考） */
 export const PYTHON_LANG_ALIASES = ['python', 'py', 'python3', 'py3'] as const
 
-/** 代码块高亮语言别名注册表（别名统一小写；当前支持 15 种语言；加新语言在此追加配置即可） */
+/** 代码块高亮语言别名注册表（别名统一小写；当前支持 30 个语言标签内文染色；加新语言在此追加配置即可） */
 const CODE_LANGUAGE_ALIAS_GROUPS: ReadonlyArray<{
   kind: CodeHighlightKind
   badge: string
@@ -45,7 +77,22 @@ const CODE_LANGUAGE_ALIAS_GROUPS: ReadonlyArray<{
   { kind: 'xml', badge: 'XML', aliases: ['xml'] },
   { kind: 'vue', badge: 'Vue', aliases: ['vue'] },
   { kind: 'css', badge: 'CSS', aliases: ['css'] },
-  { kind: 'json', badge: 'JSON', aliases: ['json', 'jsonc'] }
+  { kind: 'json', badge: 'JSON', aliases: ['json', 'jsonc'] },
+  { kind: 'jsx', badge: 'JSX', aliases: ['jsx'] },
+  { kind: 'tsx', badge: 'TSX', aliases: ['tsx'] },
+  { kind: 'rust', badge: 'Rust', aliases: ['rust', 'rs'] },
+  { kind: 'php', badge: 'PHP', aliases: ['php'] },
+  { kind: 'swift', badge: 'Swift', aliases: ['swift'] },
+  { kind: 'ruby', badge: 'Ruby', aliases: ['ruby', 'rb'] },
+  { kind: 'shell', badge: 'Shell', aliases: ['sh', 'bash', 'shell', 'zsh'] },
+  { kind: 'sql', badge: 'SQL', aliases: ['sql', 'mysql', 'postgres'] },
+  { kind: 'yaml', badge: 'YAML', aliases: ['yaml', 'yml'] },
+  { kind: 'batch', badge: 'Batch', aliases: ['bat', 'batch', 'cmd'] },
+  { kind: 'powershell', badge: 'PowerShell', aliases: ['powershell', 'ps1'] },
+  { kind: 'scss', badge: 'SCSS', aliases: ['scss'] },
+  { kind: 'less', badge: 'Less', aliases: ['less'] },
+  { kind: 'toml', badge: 'TOML', aliases: ['toml'] },
+  { kind: 'ini', badge: 'INI', aliases: ['ini'] }
 ]
 
 const ALIAS_LOOKUP = new Map<string, { kind: CodeHighlightKind; badge: string }>()
@@ -58,7 +105,7 @@ for (const group of CODE_LANGUAGE_ALIAS_GROUPS) {
 /**
  * 解析代码块首行语言信息串（CodeInfo 文本）：
  * - 取 trim 后第一个空白分隔词作为语言词（自动剥离 `js {1,3}` 之类的附加参数尾巴，'+' 号原样保留）；
- * - 命中已支持语言别名（忽略大小写，当前共 15 种语言）时返回对应 highlightKind 与规范角标（如 C++ / c++ / Cpp 都识别为 cpp、角标统一 'C++'）；
+ * - 命中已支持语言别名（忽略大小写，当前共 30 个语言标签）时返回对应 highlightKind 与规范角标（如 C++ / c++ / Cpp 都识别为 cpp、角标统一 'C++'）；
  * - 空标签（或以 `{` 开头的纯参数首词）角标为 `code`、不着色；其它未知标签角标显示原文首词、正文不着色。
  */
 export function resolveCodeBlockLanguage(
@@ -86,7 +133,7 @@ export interface PythonTokenRange {
   role: PythonTokenRole
 }
 
-/** 代码语法高亮角色到 CodeMirror 装饰类名的映射（当前全部 15 种语言共用同一组颜色类，颜色统一取自 syntaxTheme.ts） */
+/** 代码语法高亮角色到 CodeMirror 装饰类名的映射（当前全部 30 个语言标签共用同一组颜色类，颜色统一取自 syntaxTheme.ts） */
 export const CODE_ROLE_CLASS_NAMES: Record<PythonTokenRole, string> = {
   keyword: 'lp-code-kw',
   string: 'lp-code-str',
@@ -288,7 +335,8 @@ export function computePythonTokens(codeText: string): PythonTokenRange[] {
 }
 
 /**
- * 按识别出的代码语言分发到对应词法扫描器（Python / 9 种 C 系 / HTML、XML、Vue 标记 / CSS、JSON 样式与数据统一入口，共 15 种）
+ * 按识别出的代码语言分发到对应词法扫描器（Python / 9 种 C 系 / HTML、XML、Vue 标记 / CSS、JSON 样式与数据 /
+ * JSX、TSX 标签混 JS / Rust / PHP / Swift / Ruby / Shell / SQL / YAML / Batch / PowerShell / SCSS / Less / TOML / INI 统一入口，共 30 个语言标签）
  */
 export function computeLanguageCodeTokens(
   kind: CodeHighlightKind,
@@ -300,5 +348,18 @@ export function computeLanguageCodeTokens(
   }
   if (kind === 'css') return computeCssTokens(codeText)
   if (kind === 'json') return computeJsonTokens(codeText)
+  if (kind === 'jsx' || kind === 'tsx') return computeJsxTokens(kind, codeText)
+  if (kind === 'rust') return computeRustTokens(codeText)
+  if (kind === 'php') return computePhpTokens(codeText)
+  if (kind === 'swift') return computeSwiftTokens(codeText)
+  if (kind === 'ruby') return computeRubyTokens(codeText)
+  if (kind === 'shell') return computeShellTokens(codeText)
+  if (kind === 'batch') return computeBatchTokens(codeText)
+  if (kind === 'powershell') return computePowerShellTokens(codeText)
+  if (kind === 'sql') return computeSqlTokens(codeText)
+  if (kind === 'yaml') return computeYamlTokens(codeText)
+  if (kind === 'toml') return computeTomlTokens(codeText)
+  if (kind === 'ini') return computeIniTokens(codeText)
+  if (kind === 'scss' || kind === 'less') return computeCssTokens(codeText, kind)
   return computeCLikeTokens(kind, codeText)
 }

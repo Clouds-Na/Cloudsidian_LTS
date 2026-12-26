@@ -7,6 +7,9 @@ import type { CLikeTokenRole } from './clikeHighlightRules'
 
 export type StyleDataLanguageKind = 'css' | 'json'
 
+/** CSS 扫描器变体参数（F-58-2）：默认 'css' 行为与原 CSS 扫描完全一致；'scss'/'less' 额外支持 // 行注释等特性 */
+export type CssLikeVariant = 'css' | 'scss' | 'less'
+
 export interface StyleDataTokenRange {
   from: number
   to: number
@@ -131,18 +134,26 @@ export function computeJsonTokens(text: string): StyleDataTokenRange[] {
 
 /**
  * CSS 词法扫描：
- * - 注释只认 /* *\/（绝不认 //）；块注释对「前一个非空白字符」保持透明（不覆盖 '{' 上下文）；
+ * - 默认 'css' 模式下块注释只认斜杠星号组合（绝不认双斜杠）；块注释对「前一个非空白字符」保持透明（不覆盖 '{' 上下文）；
  * - url(...) 优先整段识别为 string（内部 URL 的 // 和引号不外溢）；普通引号串支持转义与裸换行截断；
  * - 属性名三道判据：① 在 {} 声明块内；② 位于声明起始位置（前非空白为 { 或 ; 或为本行行首第一个非空白词）且后紧跟 :；
  *   ③ 冒号后跳过引号串先看 ; / } 还是先看 {（先看 { 判为嵌套选择器 a:hover 不染）；
  * - #hex 颜色值与数字仅在 {} 块内染 number；@规则头染 special。
+ * - F-58-2 可选变体参数 variant（默认 'css' 完全走原 CSS 分支）：
+ *   'scss' / 'less' 额外支持 // 行注释（放在 url() 与引号串之后扫描防误断 URL）；'scss' 额外把 $变量 染 special；
+ *   'less' 的 @变量 与 @规则 共用既有 @ 分支统一染 special（亮青）。
  */
-export function computeCssTokens(text: string): StyleDataTokenRange[] {
+export function computeCssTokens(
+  text: string,
+  variant: CssLikeVariant = 'css'
+): StyleDataTokenRange[] {
   const out: StyleDataTokenRange[] = []
   const n = text.length
   let i = 0
   let braceDepth = 0
   let lastNonSpace = ''
+  const hasLineComments = variant === 'scss' || variant === 'less'
+  const hasDollarVariables = variant === 'scss'
 
   const push = (from: number, to: number, role: CLikeTokenRole): void => {
     if (to > from) out.push({ from, to, role })
@@ -241,6 +252,24 @@ export function computeCssTokens(text: string): StyleDataTokenRange[] {
       continue
     }
 
+    // 3.5 SCSS / Less 的 // 行注释（仅 variant 非 css 开启；放在 url() 与引号串之后，URL 内 // 与串内 // 已被上方分支消费）
+    if (hasLineComments && ch === '/' && text[i + 1] === '/') {
+      const start = i
+      while (i < n && text[i] !== '\n' && text[i] !== '\r') i++
+      push(start, i, 'comment')
+      continue
+    }
+
+    // 3.6 SCSS 的 $变量（如 $main-color）：整段 special 亮青（位于字符串与 url 之后，不串引号内）
+    if (hasDollarVariables && ch === '$' && /[A-Za-z_-]/.test(text[i + 1] || '')) {
+      const start = i
+      i++
+      while (i < n && /[A-Za-z0-9_-]/.test(text[i])) i++
+      push(start, i, 'special')
+      lastNonSpace = text[i - 1]
+      continue
+    }
+
     // 4. @规则（@media / @import / @keyframes 等）
     if (ch === '@' && /[A-Za-z_-]/.test(text[i + 1] || '')) {
       const start = i
@@ -294,6 +323,10 @@ export function computeCssTokens(text: string): StyleDataTokenRange[] {
               p++
             }
             if (p < n && text[p] === q2) p++
+            continue
+          }
+          if (hasLineComments && c2 === '/' && text[p + 1] === '/') {
+            while (p < n && text[p] !== '\n' && text[p] !== '\r') p++
             continue
           }
           if (c2 === '{') {
