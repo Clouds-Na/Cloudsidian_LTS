@@ -179,7 +179,7 @@ function onInputKeydown(e: KeyboardEvent): void {
   position: fixed;
   inset: 0;
   z-index: 200;
-  background-color: rgba(0, 0, 0, 0.38);
+  background-color: var(--overlay-bg);
 }
 
 .quick-open-panel {
@@ -189,10 +189,11 @@ function onInputKeydown(e: KeyboardEvent): void {
   transform: translateX(-50%);
   width: 540px;
   max-width: 88vw;
-  background-color: #24242b;
-  border: 1px solid #3d3b4f;
-  border-radius: 10px;
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
+  font-family: var(--ui-font);
+  background-color: var(--bg-modal);
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  box-shadow: var(--shadow-modal);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -201,17 +202,22 @@ function onInputKeydown(e: KeyboardEvent): void {
 .quick-open-input {
   width: 100%;
   box-sizing: border-box;
+  font-family: var(--ui-font);
   border: none;
   outline: none;
-  background-color: #1e1e24;
-  color: #f0eff7;
+  background-color: var(--bg-input);
+  color: var(--text-1);
   font-size: 14px;
-  padding: 13px 16px;
-  border-bottom: 1px solid #353442;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.quick-open-input:focus {
+  box-shadow: inset 0 -2px 0 var(--accent);
 }
 
 .quick-open-input::placeholder {
-  color: #777586;
+  color: var(--text-3);
 }
 
 .quick-open-list {
@@ -220,6 +226,7 @@ function onInputKeydown(e: KeyboardEvent): void {
   padding: 6px;
   max-height: 340px;
   overflow-y: auto;
+  scrollbar-color: var(--scrollbar) transparent;
 }
 
 .quick-open-item {
@@ -228,15 +235,15 @@ function onInputKeydown(e: KeyboardEvent): void {
   justify-content: space-between;
   gap: 12px;
   padding: 8px 12px;
-  border-radius: 6px;
+  border-radius: 8px;
   cursor: pointer;
-  color: #d8d6e3;
+  color: var(--text-2);
   font-size: 13px;
 }
 
 .quick-open-item.is-active {
-  background-color: #383252;
-  color: #ffffff;
+  background-color: var(--qo-active-bg);
+  color: var(--qo-active-fg);
 }
 
 .item-name {
@@ -251,8 +258,8 @@ function onInputKeydown(e: KeyboardEvent): void {
 
 .recent-tag {
   font-size: 10px;
-  color: #b7a8ff;
-  background-color: rgba(139, 124, 246, 0.16);
+  color: var(--qo-recent-fg);
+  background-color: var(--qo-recent-bg);
   padding: 1px 5px;
   border-radius: 4px;
   flex-shrink: 0;
@@ -260,7 +267,7 @@ function onInputKeydown(e: KeyboardEvent): void {
 
 .item-dir {
   font-size: 11px;
-  color: #8a8899;
+  color: var(--text-3);
   flex-shrink: 0;
   max-width: 45%;
   overflow: hidden;
@@ -271,7 +278,7 @@ function onInputKeydown(e: KeyboardEvent): void {
 .quick-open-empty {
   padding: 22px 16px;
   text-align: center;
-  color: #8d8b9c;
+  color: var(--text-3);
   font-size: 13px;
 }
 
@@ -280,8 +287,8 @@ function onInputKeydown(e: KeyboardEvent): void {
   justify-content: space-between;
   padding: 7px 14px;
   font-size: 11px;
-  color: #8a8898;
-  background-color: #1d1d23;
-  border-top: 1px solid #32313e;
+  color: var(--text-3);
+  background-color: var(--bg-modal-footer);
+  border-top: 1px solid var(--border);
 }
 </style>

@@ -1,6 +1,7 @@
 // 业务层 · 设置项规范化与合并纯规则（F-40 / F-52，纯 TS，不 import Electron / fs，可在 Node 直接单测）
 import {
   AUTOSAVE_DELAY_CHOICES_MS,
+  COLOR_MODES,
   DEFAULT_EXPAND_MODES,
   DEFAULT_SETTINGS,
   QUOTE_REVEAL_MODES,
@@ -30,7 +31,12 @@ function isValidSearchGroupClickBehavior(v: unknown): boolean {
   return typeof v === 'string' && (SEARCH_GROUP_CLICK_BEHAVIORS as readonly string[]).includes(v)
 }
 
+function isValidColorMode(v: unknown): v is 'light' | 'dark' {
+  return typeof v === 'string' && (COLOR_MODES as readonly string[]).includes(v)
+}
+
 function isFieldValueValid(key: string, value: unknown): boolean {
+  if (key === 'colorMode') return isValidColorMode(value)
   if (key === 'autosaveDelayMs') return isValidDelay(value)
   if (key === 'defaultExpandMode') return isValidExpandMode(value)
   if (key === 'quoteRevealMode') return isValidQuoteRevealMode(value)
@@ -63,6 +69,9 @@ export function normalizeSettings(raw: unknown): AppSettings {
   if (isValidSearchGroupClickBehavior(raw.searchGroupClickBehavior)) {
     out.searchGroupClickBehavior =
       raw.searchGroupClickBehavior as AppSettings['searchGroupClickBehavior']
+  }
+  if (isValidColorMode(raw.colorMode)) {
+    out.colorMode = raw.colorMode
   }
   return out
 }

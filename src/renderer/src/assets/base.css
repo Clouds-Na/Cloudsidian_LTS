@@ -1,26 +1,27 @@
+/* F-75：基础色板改接到 themeTokens.css（本文件在 themeTokens.css 之后引入，可直接引用同名语义变量） */
 :root {
-  --ev-c-white: #ffffff;
-  --ev-c-white-soft: #f8f8f8;
-  --ev-c-white-mute: #f2f2f2;
+  --ev-c-white: var(--bg-elev, #ffffff);
+  --ev-c-white-soft: var(--bg-sidebar, #f0ede6);
+  --ev-c-white-mute: var(--bg-window, #f0ede6);
 
-  --ev-c-black: #1b1b1f;
-  --ev-c-black-soft: #222222;
-  --ev-c-black-mute: #282828;
+  --ev-c-black: var(--bg-editor, #faf9f5);
+  --ev-c-black-soft: var(--bg-btn, #f3efe7);
+  --ev-c-black-mute: var(--bg-hover, #ebe6dc);
 
-  --ev-c-gray-1: #515c67;
-  --ev-c-gray-2: #414853;
-  --ev-c-gray-3: #32363f;
+  --ev-c-gray-1: var(--text-3, #8e877b);
+  --ev-c-gray-2: var(--text-2, #6c665c);
+  --ev-c-gray-3: var(--bg-btn, #f3efe7);
 
-  --ev-c-text-1: rgba(255, 255, 245, 0.86);
-  --ev-c-text-2: rgba(235, 235, 245, 0.6);
-  --ev-c-text-3: rgba(235, 235, 245, 0.38);
+  --ev-c-text-1: var(--text-1, #2b2926);
+  --ev-c-text-2: var(--text-2, #6c665c);
+  --ev-c-text-3: var(--text-3, #8e877b);
 
-  --ev-button-alt-border: transparent;
-  --ev-button-alt-text: var(--ev-c-text-1);
-  --ev-button-alt-bg: var(--ev-c-gray-3);
-  --ev-button-alt-hover-border: transparent;
-  --ev-button-alt-hover-text: var(--ev-c-text-1);
-  --ev-button-alt-hover-bg: var(--ev-c-gray-2);
+  --ev-button-alt-border: var(--border, #e3dfd5);
+  --ev-button-alt-text: var(--text-1, #2b2926);
+  --ev-button-alt-bg: var(--bg-btn, #f3efe7);
+  --ev-button-alt-hover-border: var(--accent-border, rgba(217, 119, 87, 0.42));
+  --ev-button-alt-hover-text: var(--text-1, #2b2926);
+  --ev-button-alt-hover-bg: var(--bg-btn-hover, #ebe6dc);
 }
 
 :root {

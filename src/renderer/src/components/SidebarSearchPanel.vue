@@ -282,7 +282,7 @@ function onInputKeydown(e: KeyboardEvent): void {
             class="sp-doc-ico"
             viewBox="0 0 24 24"
             fill="none"
-            stroke="#93c5fd"
+            stroke="currentColor"
             stroke-width="2"
             stroke-linejoin="round"
           >
@@ -343,13 +343,14 @@ function onInputKeydown(e: KeyboardEvent): void {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  background: #1f1e26;
+  font-family: var(--ui-font);
+  background: var(--bg-sidebar);
 }
 .sp-head {
   flex-shrink: 0;
-  padding: 8px 10px 7px;
-  border-bottom: 1px solid #2c2b36;
-  background: #202028;
+  padding: 8px 10px 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--sp-head-bg);
 }
 .sp-input-row {
   display: flex;
@@ -359,17 +360,18 @@ function onInputKeydown(e: KeyboardEvent): void {
 .sp-input {
   flex: 1;
   min-width: 0;
-  background: #16151c;
-  border: 1px solid #413d57;
-  color: #f0eef8;
-  border-radius: 6px;
+  font-family: var(--ui-font);
+  background: var(--bg-input);
+  border: 1px solid var(--border-input);
+  color: var(--text-1);
+  border-radius: 7px;
   padding: 6px 9px;
   font-size: 12px;
   outline: none;
 }
 .sp-input:focus {
-  border-color: #8b5cf6;
-  box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.16);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 .sp-input:disabled {
   opacity: 0.5;
@@ -378,36 +380,36 @@ function onInputKeydown(e: KeyboardEvent): void {
   width: 28px;
   height: 28px;
   flex-shrink: 0;
-  border-radius: 5px;
-  border: 1px solid #3d3950;
-  background: #262432;
-  color: #a9a3c2;
+  border-radius: 6px;
+  border: 1px solid var(--border-input);
+  background: var(--sp-aa-bg);
+  color: var(--sp-aa-fg);
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
 }
 .sp-aa.on {
-  background: rgba(139, 92, 246, 0.28);
-  border-color: #8b5cf6;
-  color: #ede4ff;
+  background: var(--sp-aa-on-bg);
+  border-color: var(--accent-border);
+  color: var(--sp-aa-on-fg);
 }
 .sp-meta {
   font-size: 10.5px;
-  color: #9b95b5;
+  color: var(--text-muted);
   margin-top: 6px;
   line-height: 1.4;
 }
 .sp-meta b {
-  color: #ded5ff;
+  color: var(--text-1);
 }
 .sp-loading {
-  color: #c4b5fd;
+  color: var(--accent-fg);
 }
 .sp-subactions {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-top: 4px;
+  margin-top: 5px;
 }
 .sp-subactions-right {
   display: flex;
@@ -418,53 +420,58 @@ function onInputKeydown(e: KeyboardEvent): void {
   background: none;
   border: none;
   padding: 0;
-  font-size: 10px;
-  color: #8d85ad;
+  font-family: var(--ui-font);
+  font-size: 10.5px;
+  color: var(--accent-fg);
   cursor: pointer;
+  opacity: 0.85;
 }
 .sp-back-link:hover {
-  color: #d2c6ff;
+  color: var(--accent-fg);
+  opacity: 1;
+  text-decoration: underline;
 }
 .sp-results {
   flex: 1;
   overflow-y: auto;
   padding: 6px 6px 12px;
+  scrollbar-color: var(--scrollbar) transparent;
 }
 .sp-results::-webkit-scrollbar {
   width: 6px;
 }
 .sp-results::-webkit-scrollbar-thumb {
-  background: #383445;
+  background: var(--scrollbar);
   border-radius: 3px;
 }
 .sp-banner {
   font-size: 10.5px;
-  color: #fcd34d;
-  background: rgba(251, 191, 36, 0.09);
-  border: 1px solid rgba(251, 191, 36, 0.2);
-  border-radius: 5px;
+  color: var(--warn-fg);
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  border-radius: 6px;
   padding: 5px 8px;
   margin-bottom: 7px;
   line-height: 1.45;
 }
 .sp-skip-note {
   font-size: 10px;
-  color: #8f8aa5;
+  color: var(--text-3);
   padding: 0 4px 6px;
 }
 .sp-empty {
   font-size: 12px;
-  color: #8e89a5;
+  color: var(--text-3);
   text-align: center;
   padding: 26px 10px;
   line-height: 1.8;
 }
 .sp-empty-sub {
   font-size: 10.5px;
-  color: #76718c;
+  color: var(--text-muted);
 }
 .sp-group {
-  margin-bottom: 5px;
+  margin-bottom: 6px;
 }
 .sp-group-head {
   display: flex;
@@ -472,15 +479,15 @@ function onInputKeydown(e: KeyboardEvent): void {
   flex-wrap: wrap;
   gap: 5px;
   padding: 5px 6px 4px;
-  border-radius: 5px;
+  border-radius: 7px;
   cursor: pointer;
   font-size: 12px;
-  color: #ebe6fa;
+  color: var(--text-1);
   font-weight: 600;
-  background: rgba(255, 255, 255, 0.025);
+  background: var(--sp-group-head-bg);
 }
 .sp-group-head:hover {
-  background: rgba(139, 92, 246, 0.12);
+  background: var(--accent-soft);
 }
 .sp-arrow-btn {
   width: 14px;
@@ -492,16 +499,13 @@ function onInputKeydown(e: KeyboardEvent): void {
   background: transparent;
   border: none;
   border-radius: 4px;
-  color: #c3aef5;
+  color: var(--tree-arrow);
   cursor: pointer;
   flex-shrink: 0;
-  transition:
-    background-color 0.12s ease,
-    color 0.12s ease;
 }
 .sp-arrow-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: #e6dcff;
+  background: var(--bg-hover);
+  color: var(--text-1);
 }
 .sp-arrow-btn svg {
   display: block;
@@ -514,6 +518,7 @@ function onInputKeydown(e: KeyboardEvent): void {
   width: 13px;
   height: 13px;
   flex-shrink: 0;
+  color: var(--icon-path);
 }
 .sp-name {
   overflow: hidden;
@@ -525,8 +530,8 @@ function onInputKeydown(e: KeyboardEvent): void {
 .sp-name-badge {
   font-size: 9.5px;
   font-weight: 400;
-  color: #93c5fd;
-  background: rgba(59, 130, 246, 0.14);
+  color: var(--sp-badge-fg);
+  background: var(--sp-badge-bg);
   border-radius: 4px;
   padding: 1px 4px;
   flex-shrink: 0;
@@ -534,9 +539,9 @@ function onInputKeydown(e: KeyboardEvent): void {
 .sp-count {
   margin-left: auto;
   font-size: 10px;
-  background: #353047;
-  color: #cfc4f6;
-  border-radius: 9px;
+  background: var(--sp-count-bg);
+  color: var(--sp-count-fg);
+  border-radius: 999px;
   padding: 0 6px;
   line-height: 1.6;
   flex-shrink: 0;
@@ -547,7 +552,7 @@ function onInputKeydown(e: KeyboardEvent): void {
   box-sizing: border-box;
   font-size: 10px;
   font-weight: 400;
-  color: #87819e;
+  color: var(--text-3);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -560,27 +565,27 @@ function onInputKeydown(e: KeyboardEvent): void {
   margin-left: 3px;
   border-left: 2px solid transparent;
   font-size: 11.5px;
-  color: #bab5cc;
+  color: var(--text-2);
   line-height: 1.55;
   cursor: pointer;
-  border-radius: 0 4px 4px 0;
+  border-radius: 0 5px 5px 0;
 }
 .sp-match:hover {
-  background: #2b2839;
+  background: var(--sp-match-hover-bg);
 }
 .sp-match.kb {
-  background: #2d2940;
-  outline: 1px solid rgba(139, 92, 246, 0.35);
+  background: var(--sp-match-kb-bg);
+  outline: 1px solid var(--accent-border);
 }
 .sp-match.picked {
-  background: rgba(124, 58, 237, 0.2);
-  border-left-color: #a78bfa;
-  color: #f0ebff;
+  background: var(--sp-match-picked-bg);
+  border-left-color: var(--accent);
+  color: var(--sp-match-picked-fg);
 }
 .sp-ln {
-  font-family: Consolas, monospace;
+  font-family: var(--mono-font);
   font-size: 10px;
-  color: #7f7999;
+  color: var(--text-3);
   flex-shrink: 0;
 }
 .sp-snip {
@@ -588,16 +593,16 @@ function onInputKeydown(e: KeyboardEvent): void {
   word-break: break-all;
 }
 .sp-hit {
-  background: rgba(250, 204, 21, 0.24);
-  color: #fde68a;
-  border-radius: 2px;
-  padding: 0 1px;
+  background: var(--sp-hit-bg);
+  color: var(--sp-hit-fg);
+  border-radius: 3px;
+  padding: 0 2px;
 }
 .sp-ellipsis {
-  color: #6e6887;
+  color: var(--text-faint);
 }
 .sp-name-only {
   font-size: 11px;
-  color: #93c5fd;
+  color: var(--accent-fg);
 }
 </style>

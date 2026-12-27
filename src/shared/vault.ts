@@ -52,7 +52,7 @@ export interface VaultState {
   lastNotePath?: string | null
   /** 已持久化的左侧栏宽度（合法像素值） */
   sidebarWidth?: number
-  /** 已校验规范化的应用设置（当前共 11 项，见 shared/settings.ts） */
+  /** 已校验规范化的应用设置（当前共 12 项，见 shared/settings.ts） */
   settings: AppSettings
 }
 

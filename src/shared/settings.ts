@@ -4,8 +4,10 @@ export type DefaultExpandMode = 'level1' | 'level2' | 'all' | 'none'
 export type QuoteRevealMode = 'block' | 'line'
 /** 搜索分组标题点击行为（F-56）：collapse 只展开/收起；expandAndJump 展开跳第一处·收起不跳；openOnly 仅打开不改折叠 */
 export type SearchGroupClickBehavior = 'collapse' | 'expandAndJump' | 'openOnly'
+/** 界面明暗外观（F-75 主题框架占位）：light 为 Claude 暖纸浅色（默认），dark 为 Claude 暖墨深色 */
+export type ColorMode = 'light' | 'dark'
 
-/** 设置面板当前共 11 项（F-40 首批 9 项 + F-52 引用块显示范围 + F-56 搜索分组标题点击行为；扁平结构） */
+/** 设置面板当前共 12 项（F-40 首批 9 项 + F-52 引用块显示范围 + F-56 搜索分组标题点击行为 + F-75 明暗外观；扁平结构） */
 export interface AppSettings {
   /** 实时预览（Live Preview）开关；false 为源码模式，与副栏模式按钮同步 */
   livePreviewEnabled: boolean
@@ -29,6 +31,8 @@ export interface AppSettings {
   quoteRevealMode: QuoteRevealMode
   /** 全局搜索分组标题整行点击行为（F-56，默认 'collapse' 只展开/收起） */
   searchGroupClickBehavior: SearchGroupClickBehavior
+  /** 界面明暗外观（F-75 框架占位）：默认 'light' Claude 暖纸浅色，'dark' 为暖墨深色占位变体 */
+  colorMode: ColorMode
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -42,7 +46,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   restoreLastNote: true,
   quickOpenRecent: true,
   quoteRevealMode: 'line',
-  searchGroupClickBehavior: 'collapse'
+  searchGroupClickBehavior: 'collapse',
+  colorMode: 'light'
 }
 
 export const AUTOSAVE_DELAY_CHOICES_MS = [500, 1000, 2000, 3000] as const
@@ -52,3 +57,5 @@ export const DEFAULT_EXPAND_MODES = ['level1', 'level2', 'all', 'none'] as const
 export const QUOTE_REVEAL_MODES = ['line', 'block'] as const
 
 export const SEARCH_GROUP_CLICK_BEHAVIORS = ['collapse', 'expandAndJump', 'openOnly'] as const
+
+export const COLOR_MODES = ['light', 'dark'] as const

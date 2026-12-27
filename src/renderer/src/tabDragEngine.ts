@@ -79,17 +79,18 @@ export class TabDragEngine {
     st.margin = '0'
     st.width = `${width}px`
     st.height = `${height}px`
-    st.padding = '0 8px 0 11px'
+    st.padding = '0 10px 0 12px'
     st.boxSizing = 'border-box'
     st.display = 'flex'
     st.alignItems = 'center'
-    st.gap = '6px'
-    st.backgroundColor = '#2c2c38'
-    st.color = '#f0f0f5'
-    st.border = '1px solid rgba(167, 139, 250, 0.6)'
-    st.borderRadius = '7px'
-    st.boxShadow = '0 10px 26px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(167, 139, 250, 0.25)'
+    st.gap = '7px'
+    st.backgroundColor = 'var(--drag-float-bg)'
+    st.color = 'var(--drag-float-fg)'
+    st.border = '1px solid var(--drag-float-border)'
+    st.borderRadius = 'var(--drag-float-radius)'
+    st.boxShadow = 'var(--drag-float-shadow)'
     st.fontSize = '12px'
+    st.fontWeight = '600'
     st.fontFamily = getComputedStyle(sourceEl).fontFamily
     st.zIndex = '9999'
     st.pointerEvents = 'none'
@@ -99,15 +100,15 @@ export class TabDragEngine {
     st.transition = 'none'
     st.willChange = 'transform'
 
-    const iconSrc = sourceEl.querySelector('.tab-icon')
-    if (iconSrc) {
-      const iconWrap = document.createElement('span')
-      iconWrap.style.flexShrink = '0'
-      iconWrap.style.display = 'inline-flex'
-      iconWrap.style.alignItems = 'center'
-      iconWrap.appendChild(iconSrc.cloneNode(true))
-      card.appendChild(iconWrap)
-    }
+    // 悬浮圆点胶囊同款左圆点指示（替代原标签内文档图标）
+    const dot = document.createElement('span')
+    dot.style.width = '5px'
+    dot.style.height = '5px'
+    dot.style.borderRadius = '50%'
+    dot.style.flexShrink = '0'
+    dot.style.backgroundColor = 'var(--tab-dot)'
+    dot.style.boxShadow = '0 0 0 3px var(--tab-dot-halo)'
+    card.appendChild(dot)
 
     const nameSpan = document.createElement('span')
     nameSpan.textContent = sourceEl.querySelector('.tab-name')?.textContent ?? ''
@@ -124,7 +125,7 @@ export class TabDragEngine {
     closeHint.style.width = '18px'
     closeHint.style.textAlign = 'center'
     closeHint.style.fontSize = '14px'
-    closeHint.style.color = '#8c8a99'
+    closeHint.style.color = 'var(--drag-float-close)'
     card.appendChild(closeHint)
 
     document.body.appendChild(card)

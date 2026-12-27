@@ -270,6 +270,11 @@ watch(
   { flush: 'post' }
 )
 
+function toggleColorModeFromUi(): void {
+  // 与设置面板「界面明暗外观」及顶栏兜底按钮共用同一 colorMode 状态与持久化链路
+  void updateSettingAction({ colorMode: workspace.colorMode === 'light' ? 'dark' : 'light' })
+}
+
 function toggleLivePreview(): void {
   // 副栏/标签栏模式按钮点击同样走设置持久化（与设置面板双向同步、重启记忆）
   void updateSettingAction({ livePreviewEnabled: !workspace.livePreviewEnabled })
@@ -298,19 +303,66 @@ function toggleLivePreview(): void {
           </span>
         </template>
       </div>
-      <button
-        class="mode-btn"
-        :class="{ active: workspace.livePreviewEnabled }"
-        type="button"
-        :title="
-          workspace.livePreviewEnabled
-            ? '当前为实时预览，点击切换为纯源码模式'
-            : '当前为纯源码模式，点击开启实时预览'
-        "
-        @click="toggleLivePreview"
-      >
-        <span class="mode-dot"></span>{{ workspace.livePreviewEnabled ? '实时预览' : '源码模式' }}
-      </button>
+      <div class="pane-actions">
+        <button
+          class="mode-btn"
+          :class="{ active: workspace.livePreviewEnabled }"
+          type="button"
+          :title="
+            workspace.livePreviewEnabled
+              ? '当前为实时预览，点击切换为纯源码模式'
+              : '当前为纯源码模式，点击开启实时预览'
+          "
+          @click="toggleLivePreview"
+        >
+          <span class="mode-dot"></span>{{ workspace.livePreviewEnabled ? '实时预览' : '源码模式' }}
+        </button>
+
+        <button
+          class="theme-mode-btn"
+          type="button"
+          :title="
+            workspace.colorMode === 'light'
+              ? '当前为 Claude 暖纸浅色，点击切换为暖墨深色（框架占位）'
+              : '当前为暖墨深色占位，点击切回 Claude 暖纸浅色'
+          "
+          :aria-label="workspace.colorMode === 'light' ? '切换为暖墨深色' : '切换为暖纸浅色'"
+          data-action="toggle-color-mode"
+          @click="toggleColorModeFromUi"
+        >
+          <svg
+            v-if="workspace.colorMode === 'light'"
+            viewBox="0 0 24 24"
+            width="13"
+            height="13"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="4" />
+            <path
+              d="M12 2.5v2M12 19.5v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2.5 12h2M19.5 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"
+            />
+          </svg>
+          <svg
+            v-else
+            viewBox="0 0 24 24"
+            width="13"
+            height="13"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z" />
+          </svg>
+        </button>
+      </div>
     </div>
 
     <div class="editor-host-wrap">
@@ -328,21 +380,22 @@ function toggleLivePreview(): void {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  background-color: #1e1e22;
+  background-color: var(--bg-editor);
 }
 
 .pane-header {
-  height: 32px;
+  height: 34px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   padding: 0 16px;
+  font-family: var(--ui-font);
   font-size: 12px;
-  color: #a3a2ae;
-  background-color: #212126;
-  border-bottom: 1px solid #2a2a31;
+  color: var(--text-2);
+  background-color: var(--bg-subbar);
+  border-bottom: 1px solid var(--border);
 }
 
 .breadcrumb {
@@ -356,21 +409,28 @@ function toggleLivePreview(): void {
 }
 
 .crumb-sep {
-  color: #5f5d6e;
+  color: var(--crumb-sep);
   flex-shrink: 0;
 }
 
 .crumb-dir {
-  color: #8d8b9c;
+  color: var(--crumb-dir);
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .crumb-current {
-  color: #dcdae8;
+  color: var(--crumb-current);
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.pane-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 .mode-btn {
@@ -379,34 +439,59 @@ function toggleLivePreview(): void {
   align-items: center;
   gap: 6px;
   padding: 2px 10px;
+  font-family: var(--ui-font);
   font-size: 11px;
-  color: #a3a2ae;
-  background-color: #26262e;
-  border: 1px solid #34343e;
-  border-radius: 12px;
+  color: var(--mode-btn-fg);
+  background-color: var(--mode-btn-bg);
+  border: 1px solid var(--mode-btn-border);
+  border-radius: 999px;
   cursor: pointer;
 }
 
 .mode-btn:hover {
-  background-color: #2e2e38;
-  color: #e0dff0;
+  background-color: var(--mode-btn-hover-bg);
+  color: var(--mode-btn-hover-fg);
 }
 
 .mode-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background-color: #6d6b78;
+  background-color: var(--mode-btn-dot);
 }
 
 .mode-btn.active {
-  color: #d8d2fa;
-  border-color: #544894;
-  background-color: #2a263d;
+  color: var(--mode-btn-active-fg);
+  border-color: var(--mode-btn-active-border);
+  background-color: var(--mode-btn-active-bg);
 }
 
 .mode-btn.active .mode-dot {
-  background-color: #a88bfa;
+  background-color: var(--mode-btn-active-dot);
+}
+
+.theme-mode-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--theme-btn-border);
+  border-radius: 50%;
+  background-color: var(--theme-btn-bg);
+  color: var(--theme-btn-fg);
+  cursor: pointer;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease,
+    border-color 0.12s ease;
+}
+.theme-mode-btn:hover {
+  background-color: var(--theme-btn-hover-bg);
+  color: var(--theme-btn-hover-fg);
+  border-color: var(--accent-border);
 }
 
 .editor-host-wrap {
@@ -426,11 +511,11 @@ function toggleLivePreview(): void {
 
 .editor-host :deep(.cm-editor) {
   height: 100%;
-  background-color: #1e1e22;
+  background-color: var(--cm-bg);
 }
 
 .editor-host :deep(.cm-gutters) {
-  background-color: #1b1b1f;
+  background-color: var(--cm-gutter-bg);
 }
 
 .editor-placeholder {
@@ -439,7 +524,8 @@ function toggleLivePreview(): void {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #6d6b78;
+  font-family: var(--ui-font);
+  color: var(--cm-placeholder-fg);
   font-size: 14px;
   pointer-events: none;
 }

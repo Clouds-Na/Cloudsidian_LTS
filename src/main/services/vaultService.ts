@@ -69,9 +69,9 @@ export async function rememberLastNote(
 }
 
 /**
- * 侧边栏宽度合法化：非有限数字回退默认 256，合法数字取整并夹紧在 160~600（纯函数，便于单测）。
+ * 侧边栏宽度合法化：非有限数字回退默认 248（F-75 定稿参考宽度），合法数字取整并夹紧在 160~600（纯函数，便于单测）。
  */
-export function normalizeSidebarWidth(raw: unknown, fallback = 256): number {
+export function normalizeSidebarWidth(raw: unknown, fallback = 248): number {
   if (typeof raw !== 'number' || !Number.isFinite(raw)) return fallback
   return Math.max(160, Math.min(600, Math.round(raw)))
 }

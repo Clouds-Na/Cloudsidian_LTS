@@ -6,6 +6,7 @@ import type { ExternalVaultEvent, VaultNode, VaultState } from '../../shared/vau
 import { DEFAULT_SETTINGS } from '../../shared/settings'
 import type {
   AppSettings,
+  ColorMode,
   DefaultExpandMode,
   QuoteRevealMode,
   SearchGroupClickBehavior
@@ -97,8 +98,8 @@ export const workspace = reactive({
   expandedPaths: [] as string[],
   recentPaths: [] as string[],
   /** 左侧文件栏宽度（像素）：启动时从全局配置恢复，拖拽中仅改内存，松手才持久化 */
-  sidebarWidth: 256,
-  // —— F-40 设置面板 11 项状态（启动从全局配置恢复并持久化，默认与旧固定行为一致）——
+  sidebarWidth: 248,
+  // —— 设置面板 12 项状态（F-40 起，含 F-75 colorMode 明暗外观；启动从全局配置恢复并持久化）——
   livePreviewEnabled: DEFAULT_SETTINGS.livePreviewEnabled,
   lineWrapEnabled: DEFAULT_SETTINGS.lineWrapEnabled,
   autosaveDelayMs: DEFAULT_SETTINGS.autosaveDelayMs,
@@ -111,6 +112,8 @@ export const workspace = reactive({
   /** 引用块 > 显示范围（F-52，用户定稿默认 'line' 仅当前光标所在行显示） */
   quoteRevealMode: DEFAULT_SETTINGS.quoteRevealMode as QuoteRevealMode,
   searchGroupClickBehavior: DEFAULT_SETTINGS.searchGroupClickBehavior as SearchGroupClickBehavior,
+  /** 界面明暗外观（F-75）：默认浅色，同步驱动 <html data-theme> */
+  colorMode: DEFAULT_SETTINGS.colorMode as ColorMode,
   /** 全局正文搜索跳转请求（F-09）：由 EditorPane 在目标标签文档就绪后消费选中并滚到屏幕中央 */
   pendingEditorJump: null as PendingEditorJump | null,
   /** 设置面板弹窗是否打开（供全局快捷键隔离守卫使用） */
@@ -430,7 +433,8 @@ function snapshotSettings(): AppSettings {
     restoreLastNote: workspace.restoreLastNote,
     quickOpenRecent: workspace.quickOpenRecent,
     quoteRevealMode: workspace.quoteRevealMode,
-    searchGroupClickBehavior: workspace.searchGroupClickBehavior
+    searchGroupClickBehavior: workspace.searchGroupClickBehavior,
+    colorMode: workspace.colorMode
   }
 }
 
@@ -446,6 +450,10 @@ function applySettingsToWorkspace(s: AppSettings): void {
   workspace.quickOpenRecent = s.quickOpenRecent
   workspace.quoteRevealMode = s.quoteRevealMode
   workspace.searchGroupClickBehavior = s.searchGroupClickBehavior
+  workspace.colorMode = s.colorMode
+  if (typeof document !== 'undefined') {
+    document.documentElement.dataset.theme = s.colorMode === 'dark' ? 'claude-dark' : 'claude-light'
+  }
 }
 
 /** 延迟变更时立即按新延迟重排所有脏标签的自动保存定时器（conflictPaused 仍会被 schedule 自动跳过） */
@@ -484,7 +492,7 @@ export async function updateSettingAction(patch: Partial<AppSettings>): Promise<
   }
 }
 
-/** 恢复全部 11 项默认设置（只重置这 11 项，绝不触碰侧栏宽度、上次仓库、上次笔记与最近打开列表） */
+/** 恢复全部 12 项默认设置（只重置这 12 项，绝不触碰侧栏宽度、上次仓库、上次笔记与最近打开列表） */
 export async function resetSettingsAction(): Promise<boolean> {
   const ok = await updateSettingAction({ ...DEFAULT_SETTINGS })
   if (ok) showToast('已恢复默认设置（不影响侧栏宽度与最近打开记录）')

@@ -15,21 +15,21 @@ const lpStyles = EditorView.baseTheme({
     fontStyle: 'italic'
   },
   '& .lp-code': {
-    fontFamily: "Consolas, 'JetBrains Mono', monospace",
+    fontFamily: 'var(--mono-font)',
     fontSize: '0.92em',
-    backgroundColor: '#2c2c37',
-    color: '#ecd7a1',
+    backgroundColor: 'var(--lp-inline-code-bg)',
+    color: 'var(--lp-inline-code-color)',
     borderRadius: '4px',
     padding: '1px 4px'
   },
   '& .lp-strike': {
     textDecoration: 'line-through',
-    color: '#9b99a8'
+    color: 'var(--lp-strike-color)'
   },
   // F-43 高亮荧光笔（用户定稿方案 A 柔雾琥珀黄）：不设 padding 使光标显隐 == 时文字间距零跳动
   '& .lp-highlight': {
-    backgroundColor: 'rgba(250, 204, 21, 0.22)',
-    color: '#fde68a',
+    backgroundColor: 'var(--lp-hl-bg)',
+    color: 'var(--lp-hl-color)',
     borderRadius: '3px'
   }
 })

@@ -61,6 +61,10 @@ watch(
   }
 )
 
+function toggleColorModeFromBar(): void {
+  void updateSettingAction({ colorMode: workspace.colorMode === 'light' ? 'dark' : 'light' })
+}
+
 function toggleLivePreviewFromBar(): void {
   void updateSettingAction({ livePreviewEnabled: !workspace.livePreviewEnabled })
   focusEditor()
@@ -106,13 +110,13 @@ onBeforeUnmount(() => {
       <svg class="brand-logo" viewBox="0 0 1024 1024" width="18" height="18" aria-hidden="true">
         <defs>
           <linearGradient id="wtb-ring-grad" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stop-color="#38BDF8" />
-            <stop offset="50%" stop-color="#FDE68A" />
-            <stop offset="100%" stop-color="#F472B6" />
+            <stop offset="0%" style="stop-color: var(--brand-ring-1)" />
+            <stop offset="50%" style="stop-color: var(--brand-ring-2)" />
+            <stop offset="100%" style="stop-color: var(--brand-ring-3)" />
           </linearGradient>
           <linearGradient id="wtb-cloud-grad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#FFFFFF" />
-            <stop offset="100%" stop-color="#DDD6FE" />
+            <stop offset="0%" style="stop-color: var(--brand-cloud-top)" />
+            <stop offset="100%" style="stop-color: var(--brand-cloud-bottom)" />
           </linearGradient>
         </defs>
         <ellipse
@@ -159,24 +163,6 @@ onBeforeUnmount(() => {
         @pointerdown="onTabPointerDown(tab.id, $event)"
         @click="activateTabAction(tab.fullPath)"
       >
-        <span class="tab-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none">
-            <path
-              d="M14 2.8H6.5c-.8 0-1.5.7-1.5 1.5v15.4c0 .8.7 1.5 1.5 1.5h11c.8 0 1.5-.7 1.5-1.5V8.3z"
-              fill="#60a5fa"
-              fill-opacity="0.12"
-              stroke="#60a5fa"
-              stroke-width="1.7"
-              stroke-linejoin="round"
-            />
-            <path
-              d="M14 2.8v5.5h5.5M8.2 12.8h7.6"
-              stroke="#60a5fa"
-              stroke-width="1.6"
-              stroke-linecap="round"
-            />
-          </svg>
-        </span>
         <span class="tab-name">{{ tabDisplayName(tab) }}</span>
         <span v-if="isTabDirty(tab)" class="dirty-dot" title="有未保存更改">●</span>
         <button
@@ -213,6 +199,51 @@ onBeforeUnmount(() => {
         @click="toggleLivePreviewFromBar"
       >
         <span class="mode-dot"></span>{{ workspace.livePreviewEnabled ? '实时预览' : '源码模式' }}
+      </button>
+
+      <button
+        class="theme-mode-btn"
+        type="button"
+        :title="
+          workspace.colorMode === 'light'
+            ? '当前为 Claude 暖纸浅色，点击切换为暖墨深色（框架占位）'
+            : '当前为暖墨深色占位，点击切回 Claude 暖纸浅色'
+        "
+        :aria-label="workspace.colorMode === 'light' ? '切换为暖墨深色' : '切换为暖纸浅色'"
+        data-action="toggle-color-mode-bar"
+        @click="toggleColorModeFromBar"
+      >
+        <svg
+          v-if="workspace.colorMode === 'light'"
+          viewBox="0 0 24 24"
+          width="13"
+          height="13"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="4" />
+          <path
+            d="M12 2.5v2M12 19.5v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2.5 12h2M19.5 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"
+          />
+        </svg>
+        <svg
+          v-else
+          viewBox="0 0 24 24"
+          width="13"
+          height="13"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z" />
+        </svg>
       </button>
     </div>
 
@@ -286,8 +317,9 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
   display: flex;
   align-items: stretch;
-  background-color: #19191d;
-  border-bottom: 1px solid #2c2c33;
+  font-family: var(--ui-font);
+  background-color: var(--bg-titlebar);
+  border-bottom: 1px solid var(--border);
   -webkit-app-region: no-drag;
   user-select: none;
 }
@@ -296,10 +328,10 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 0 12px 0 12px;
+  padding: 0 12px;
   flex-shrink: 0;
   -webkit-app-region: no-drag;
-  border-right: 1px solid #26252f;
+  border-right: 1px solid var(--border);
 }
 
 .brand-logo {
@@ -310,7 +342,7 @@ onBeforeUnmount(() => {
 .brand-name {
   font-size: 12px;
   font-weight: 600;
-  color: #dcd6f2;
+  color: var(--brand-name-fg);
   letter-spacing: 0.2px;
   white-space: nowrap;
 }
@@ -318,8 +350,9 @@ onBeforeUnmount(() => {
 .tabs-list {
   position: relative;
   display: flex;
-  align-items: stretch;
-  gap: 3px;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
   flex: 0 1 auto;
   min-width: 0;
   overflow-x: auto;
@@ -332,50 +365,70 @@ onBeforeUnmount(() => {
   display: none;
 }
 
-/* F-73 激活外框：常驻 1px 透明 border 占位，激活只改颜色不改宽度，切换标签文字零跳动 */
+/* F-75 定稿：悬浮圆点胶囊标签（pill）。圆点槽位常驻占位，激活只换色，文字零位移跳动 */
 .tab {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   flex-shrink: 0;
-  min-width: 120px;
+  min-width: 0;
   max-width: 210px;
-  margin: 4px 0;
-  padding: 0 8px 0 11px;
-  color: #9b9aa6;
+  height: 26px;
+  margin: 0;
+  padding: 0 8px 0 12px;
+  color: var(--tab-fg);
+  background-color: transparent;
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: 999px;
   box-sizing: border-box;
   font-size: 12px;
   cursor: pointer;
   user-select: none;
   -webkit-app-region: no-drag;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
+}
+
+.tab::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background-color: transparent;
+  transition:
+    background-color 0.12s ease,
+    box-shadow 0.12s ease;
 }
 
 .tab:hover {
-  background-color: rgba(255, 255, 255, 0.04);
+  background-color: var(--tab-hover-bg);
+  color: var(--tab-hover-fg);
 }
 
 .tab.active {
-  color: #f0f0f5;
-  background-color: #2b2b36;
-  border-color: rgba(139, 124, 246, 0.85);
+  color: var(--tab-active-fg);
+  background-color: var(--tab-active-bg);
+  border-color: transparent;
+  font-weight: 600;
 }
 
-/* F-74 流内半透明占位槽（真正的跟手卡片由 body 下顶层浮层绘制，不被本容器 overflow 裁剪） */
+.tab.active::before {
+  background-color: var(--tab-dot);
+  box-shadow: 0 0 0 3px var(--tab-dot-halo);
+}
+
+/* F-74 流内半透明占位槽（圆角随胶囊取 999px，真正的跟手卡片由 body 下顶层浮层绘制） */
 .tab.drag-placeholder {
-  background-color: rgba(139, 124, 246, 0.1);
-  border-color: rgba(139, 124, 246, 0.28);
-  opacity: 0.55;
-}
-
-.tab-icon {
-  display: inline-flex;
-  flex-shrink: 0;
+  background-color: var(--tab-placeholder-bg);
+  border-color: var(--tab-placeholder-border);
+  border-style: dashed;
+  opacity: 0.7;
 }
 
 .tab-name {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
@@ -387,13 +440,13 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   padding: 0;
   border: none;
-  border-radius: 4px;
+  border-radius: 50%;
   background: transparent;
-  color: #8c8a99;
+  color: var(--tab-close-fg);
   font-size: 14px;
   line-height: 1;
   cursor: pointer;
@@ -401,13 +454,13 @@ onBeforeUnmount(() => {
 }
 
 .tab-close:hover {
-  background-color: rgba(255, 255, 255, 0.12);
-  color: #ffffff;
+  background-color: var(--tab-close-hover-bg);
+  color: var(--tab-close-hover-fg);
 }
 
 .dirty-dot {
-  font-size: 10px;
-  color: #a88bfa;
+  font-size: 9px;
+  color: var(--tab-dirty-fg);
 }
 
 .titlebar-drag-space {
@@ -420,8 +473,9 @@ onBeforeUnmount(() => {
 .tabs-bar-actions {
   display: flex;
   align-items: center;
+  gap: 8px;
   flex-shrink: 0;
-  padding: 0 8px;
+  padding: 0 10px;
   -webkit-app-region: no-drag;
 }
 
@@ -430,39 +484,64 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 2px 10px;
+  padding: 3px 11px;
+  font-family: var(--ui-font);
   font-size: 11px;
-  color: #a3a2ae;
-  background-color: #26262e;
-  border: 1px solid #34343e;
-  border-radius: 12px;
+  color: var(--mode-btn-fg);
+  background-color: var(--mode-btn-bg);
+  border: 1px solid var(--mode-btn-border);
+  border-radius: 999px;
   cursor: pointer;
   -webkit-app-region: no-drag;
 }
 
 .mode-btn:hover {
-  background-color: #2e2e38;
-  color: #e0dff0;
+  background-color: var(--mode-btn-hover-bg);
+  color: var(--mode-btn-hover-fg);
 }
 
 .mode-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background-color: #6d6b78;
+  background-color: var(--mode-btn-dot);
 }
 
 .mode-btn.active {
-  color: #d8d2fa;
-  border-color: #544894;
-  background-color: #2a263d;
+  color: var(--mode-btn-active-fg);
+  border-color: var(--mode-btn-active-border);
+  background-color: var(--mode-btn-active-bg);
 }
 
 .mode-btn.active .mode-dot {
-  background-color: #a88bfa;
+  background-color: var(--mode-btn-active-dot);
 }
 
-/* 样式 1：经典直角贴边按钮 */
+.theme-mode-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--theme-btn-border);
+  border-radius: 50%;
+  background-color: var(--theme-btn-bg);
+  color: var(--theme-btn-fg);
+  cursor: pointer;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease,
+    border-color 0.12s ease;
+}
+.theme-mode-btn:hover {
+  background-color: var(--theme-btn-hover-bg);
+  color: var(--theme-btn-hover-fg);
+  border-color: var(--accent-border);
+}
+
+/* 经典直角贴边窗口按钮 */
 .window-controls {
   display: flex;
   align-items: stretch;
@@ -478,7 +557,7 @@ onBeforeUnmount(() => {
   border: none;
   border-radius: 0;
   background: transparent;
-  color: #d2cce6;
+  color: var(--win-btn-fg);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -490,12 +569,12 @@ onBeforeUnmount(() => {
 }
 
 .win-btn:hover {
-  background-color: rgba(255, 255, 255, 0.1);
-  color: #ffffff;
+  background-color: var(--win-btn-hover-bg);
+  color: var(--win-btn-hover-fg);
 }
 
 .win-btn.close-btn:hover {
-  background-color: #e81123;
-  color: #ffffff;
+  background-color: var(--win-close-hover-bg);
+  color: var(--text-on-accent);
 }
 </style>

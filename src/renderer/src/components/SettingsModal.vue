@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { closeSettings, resetSettingsAction, updateSettingAction, workspace } from '../workspace'
 import type {
   AppSettings,
+  ColorMode,
   DefaultExpandMode,
   QuoteRevealMode,
   SearchGroupClickBehavior
@@ -79,6 +80,17 @@ const items: SettingItem[] = [
       { value: 'collapse', label: '只展开 / 收起该组' },
       { value: 'expandAndJump', label: '展开跳第一处匹配，收起不跳' },
       { value: 'openOnly', label: '仅打开笔记，不改变折叠' }
+    ]
+  },
+  {
+    key: 'colorMode',
+    group: 'appear',
+    kind: 'select',
+    name: '界面明暗外观（主题框架占位）',
+    desc: '默认为 Claude 暖纸浅色；也可一键切到暖墨深色预览后续主题切换效果。即改即生效并自动持久化，重启后保持。',
+    choices: [
+      { value: 'light', label: 'Claude 暖纸浅色（默认）' },
+      { value: 'dark', label: '暖墨深色（框架占位）' }
     ]
   },
   {
@@ -163,7 +175,9 @@ function onSelectChange(item: SettingItem, e: Event): void {
         ? { quoteRevealMode: raw as QuoteRevealMode }
         : item.key === 'searchGroupClickBehavior'
           ? { searchGroupClickBehavior: raw as SearchGroupClickBehavior }
-          : { defaultExpandMode: raw as DefaultExpandMode }
+          : item.key === 'colorMode'
+            ? { colorMode: raw as ColorMode }
+            : { defaultExpandMode: raw as DefaultExpandMode }
   void updateSettingAction(patch)
 }
 
@@ -299,8 +313,8 @@ onBeforeUnmount(() => {
 .settings-overlay {
   position: fixed;
   inset: 0;
-  z-index: 90; /* 低于 PromptDialog(100)：外部冲突弹窗可盖在设置上方；高于普通界面 */
-  background: rgba(0, 0, 0, 0.52);
+  z-index: 90;
+  background: var(--overlay-bg);
 }
 
 .settings-modal {
@@ -312,20 +326,21 @@ onBeforeUnmount(() => {
   max-width: 94vw;
   height: 550px;
   max-height: 88vh;
-  background: #232229;
-  border: 1px solid #454159;
-  border-radius: 12px;
-  box-shadow: 0 22px 64px rgba(0, 0, 0, 0.55);
+  font-family: var(--ui-font);
+  background: var(--bg-modal);
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  box-shadow: var(--shadow-modal);
   display: flex;
   overflow: hidden;
-  color: #e6e3f2;
+  color: var(--text-1);
 }
 
 .settings-nav {
   width: 178px;
   flex-shrink: 0;
-  background: #1d1c24;
-  border-right: 1px solid #33303f;
+  background: var(--bg-modal-nav);
+  border-right: 1px solid var(--border);
   padding: 16px 10px;
   display: flex;
   flex-direction: column;
@@ -335,37 +350,40 @@ onBeforeUnmount(() => {
 .settings-nav-title {
   font-size: 15px;
   font-weight: 700;
-  color: #f3f1fc;
+  color: var(--text-1);
   padding: 0 10px 14px;
 }
 
 .settings-nav-item {
   padding: 8px 11px;
-  border-radius: 7px;
+  border-radius: 8px;
   font-size: 12.5px;
-  color: #b7b3c8;
+  color: var(--text-2);
   cursor: pointer;
   margin-bottom: 3px;
   user-select: none;
   outline: none;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
 }
 
 .settings-nav-item:hover {
-  background: rgba(255, 255, 255, 0.04);
-  color: #eae6ff;
+  background: var(--bg-hover);
+  color: var(--text-1);
 }
 
 .settings-nav-item.active {
-  background: rgba(139, 124, 246, 0.2);
-  color: #ffffff;
+  background: var(--accent-soft);
+  color: var(--accent-fg);
   font-weight: 600;
 }
 
 .settings-nav-foot {
   font-size: 10.5px;
-  color: #6f6c80;
+  color: var(--text-3);
   padding: 10px 10px 0;
-  border-top: 1px solid #2b2936;
+  border-top: 1px solid var(--border);
   line-height: 1.65;
 }
 
@@ -381,7 +399,7 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   padding: 14px 20px;
-  border-bottom: 1px solid #32303d;
+  border-bottom: 1px solid var(--border);
   flex-shrink: 0;
 }
 
@@ -389,30 +407,31 @@ onBeforeUnmount(() => {
   margin: 0;
   font-size: 15px;
   font-weight: 700;
-  color: #f3f1fc;
+  color: var(--text-1);
 }
 
 .s-close {
   width: 28px;
   height: 28px;
-  border-radius: 6px;
+  border-radius: 7px;
   border: none;
   background: transparent;
-  color: #a8a4bc;
+  color: var(--text-3);
   font-size: 20px;
   cursor: pointer;
   line-height: 1;
 }
 
 .s-close:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: #ffffff;
+  background: var(--bg-hover);
+  color: var(--text-1);
 }
 
 .settings-body {
   flex: 1;
   overflow-y: auto;
   padding: 8px 20px 16px;
+  scrollbar-color: var(--scrollbar) transparent;
 }
 
 .settings-body::-webkit-scrollbar {
@@ -420,7 +439,7 @@ onBeforeUnmount(() => {
 }
 
 .settings-body::-webkit-scrollbar-thumb {
-  background: #3d3b4e;
+  background: var(--scrollbar);
   border-radius: 4px;
 }
 
@@ -430,7 +449,7 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   gap: 18px;
   padding: 14px 0;
-  border-bottom: 1px solid #2e2c38;
+  border-bottom: 1px solid var(--s-row-border);
 }
 
 .s-opt-row:last-child {
@@ -444,12 +463,12 @@ onBeforeUnmount(() => {
 .s-opt-name {
   font-size: 13px;
   font-weight: 600;
-  color: #ece9f8;
+  color: var(--text-1);
 }
 
 .s-opt-desc {
   font-size: 11.5px;
-  color: #9490a6;
+  color: var(--text-3);
   margin-top: 3px;
   line-height: 1.5;
 }
@@ -459,7 +478,7 @@ onBeforeUnmount(() => {
   width: 36px;
   height: 20px;
   border-radius: 999px;
-  background: #3d3b4a;
+  background: var(--s-switch-bg);
   border: none;
   cursor: pointer;
   flex-shrink: 0;
@@ -475,12 +494,12 @@ onBeforeUnmount(() => {
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: #ffffff;
+  background: var(--s-switch-knob);
   transition: transform 0.15s ease;
 }
 
 .s-switch.on {
-  background: #7c68ee;
+  background: var(--s-switch-on-bg);
 }
 
 .s-switch.on::after {
@@ -488,20 +507,25 @@ onBeforeUnmount(() => {
 }
 
 .s-select {
-  background: #19191e;
-  color: #ece9f8;
-  border: 1px solid #47435c;
-  border-radius: 6px;
+  font-family: var(--ui-font);
+  background: var(--s-select-bg);
+  color: var(--s-select-fg);
+  border: 1px solid var(--s-select-border);
+  border-radius: 7px;
   padding: 5px 10px;
   font-size: 12px;
   outline: none;
   cursor: pointer;
   flex-shrink: 0;
-  min-width: 138px;
+  min-width: 172px;
+  transition:
+    border-color 0.12s ease,
+    box-shadow 0.12s ease;
 }
 
 .s-select:focus {
-  border-color: #8b7cf6;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .settings-footer {
@@ -509,25 +533,26 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   padding: 12px 20px;
-  border-top: 1px solid #32303d;
+  border-top: 1px solid var(--border);
   flex-shrink: 0;
-  background: #202027;
+  background: var(--bg-modal-footer);
   gap: 10px;
 }
 
 .s-btn-reset {
+  font-family: var(--ui-font);
   font-size: 12px;
   padding: 6px 12px;
-  border-radius: 6px;
-  background: #2c2938;
-  color: #d5c9f5;
-  border: 1px solid #47405f;
+  border-radius: 7px;
+  background: var(--s-reset-bg);
+  color: var(--s-reset-fg);
+  border: 1px solid var(--s-reset-border);
   cursor: pointer;
 }
 
 .s-btn-reset:hover {
-  border-color: #8b7cf6;
-  background: #363049;
+  border-color: var(--accent-border);
+  background: var(--s-reset-hover-bg);
 }
 
 .s-foot-r {
@@ -538,7 +563,7 @@ onBeforeUnmount(() => {
 
 .s-saved-hint {
   font-size: 11px;
-  color: #86d69d;
+  color: var(--ok-fg);
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -550,22 +575,23 @@ onBeforeUnmount(() => {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #4ade80;
+  background: var(--ok-dot);
   display: inline-block;
 }
 
 .s-btn-done {
+  font-family: var(--ui-font);
   font-size: 12px;
   padding: 6px 16px;
-  border-radius: 6px;
-  background: #7c68ee;
-  color: #ffffff;
+  border-radius: 7px;
+  background: var(--s-done-bg);
+  color: var(--s-done-fg);
   border: none;
   cursor: pointer;
   font-weight: 600;
 }
 
 .s-btn-done:hover {
-  background: #8d7cf5;
+  background: var(--s-done-hover-bg);
 }
 </style>

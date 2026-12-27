@@ -14,10 +14,10 @@ import {
   highlightActiveLine
 } from '@codemirror/view'
 import { history, defaultKeymap, historyKeymap } from '@codemirror/commands'
-import { bracketMatching } from '@codemirror/language'
+import { bracketMatching, HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { markdown, markdownKeymap } from '@codemirror/lang-markdown'
 import { GFM } from '@lezer/markdown'
-import { oneDark } from '@codemirror/theme-one-dark'
+import { tags } from '@lezer/highlight'
 import { searchSetup } from './searchSetup'
 import { smartEnterContinue } from './enterContinue'
 
@@ -31,39 +31,71 @@ export interface EditorExtensionHandlers {
   onSave: () => void
 }
 
-// 与应用深色面板融合的编辑器外观覆盖（叠加在 oneDark 之上，保留其语法高亮色）
+// F-75：源码模式 Markdown 语法树标记高亮全部使用 CSS 变量（替代原 oneDark 深底色表），切换 <html data-theme> 时自动更新
+const markdownTokenHighlightStyle = HighlightStyle.define([
+  { tag: tags.heading, color: 'var(--md-heading)', fontWeight: '700' },
+  { tag: tags.strong, color: 'var(--md-strong)', fontWeight: '700' },
+  { tag: tags.emphasis, color: 'var(--md-em)', fontStyle: 'italic' },
+  { tag: tags.strikethrough, color: 'var(--md-strike)', textDecoration: 'line-through' },
+  { tag: tags.monospace, color: 'var(--md-code)' },
+  { tag: [tags.link, tags.url], color: 'var(--md-link)' },
+  { tag: tags.quote, color: 'var(--md-quote)' },
+  { tag: [tags.processingInstruction, tags.meta], color: 'var(--md-mark)' },
+  { tag: tags.punctuation, color: 'var(--md-punc)' }
+])
+const markdownTokenHighlight = syntaxHighlighting(markdownTokenHighlightStyle, { fallback: true })
+
+// 编辑器外观基座：颜色统一读 themeTokens.css 的 --cm-* 变量；dark:false 防止触发 CM6 darkTheme 或运算基座
 const panelTheme = EditorView.theme(
   {
     '&': {
       height: '100%',
-      backgroundColor: '#1e1e22',
+      backgroundColor: 'var(--cm-bg)',
+      color: 'var(--cm-fg)',
       fontSize: '14px'
     },
-    '.cm-content, .cm-gutter': {
-      fontFamily: "Consolas, 'JetBrains Mono', 'Microsoft YaHei', monospace"
+    '.cm-gutters, .cm-gutter': {
+      fontFamily: 'var(--mono-font)'
     },
     '.cm-content': {
+      fontFamily: 'var(--cm-body-font)',
+      color: 'var(--cm-fg)',
       padding: '16px 0',
-      caretColor: '#a88bfa'
+      caretColor: 'var(--cm-caret)'
+    },
+    '.cm-cursor': {
+      borderLeft: '2px solid var(--cm-caret)'
     },
     '.cm-gutters': {
-      backgroundColor: '#1b1b1f',
-      color: '#6d6b78',
+      backgroundColor: 'var(--cm-gutter-bg)',
+      color: 'var(--cm-gutter-fg)',
       border: 'none',
       paddingLeft: '4px'
     },
     '.cm-activeLineGutter': {
-      backgroundColor: '#25252d',
-      color: '#c8c6d4'
+      backgroundColor: 'var(--cm-active-gutter-bg)',
+      color: 'var(--cm-active-gutter-fg)'
     },
     '.cm-activeLine': {
-      backgroundColor: '#26262e66'
+      backgroundColor: 'var(--cm-active-line-bg)'
+    },
+    // drawSelection 聚焦选区默认是 5 类深路径规则，这里用 EditorView.theme 同结构路径胜出（零 !important）
+    '& > .cm-scroller > .cm-selectionLayer .cm-selectionBackground': {
+      backgroundColor: 'var(--cm-sel-bg)'
+    },
+    '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground': {
+      backgroundColor: 'var(--cm-sel-focus-bg)'
+    },
+    '.cm-matchingBracket': {
+      backgroundColor: 'var(--cm-match-bracket-bg)',
+      outline: '1px solid var(--cm-match-bracket-outline)',
+      borderRadius: '2px'
     },
     '.cm-scroller': {
       overflow: 'auto',
       lineHeight: '1.75',
       scrollbarWidth: 'thin',
-      scrollbarColor: '#3d3b4e transparent'
+      scrollbarColor: 'var(--cm-scroll) transparent'
     },
     '& .cm-scroller::-webkit-scrollbar': {
       width: '8px',
@@ -73,13 +105,13 @@ const panelTheme = EditorView.theme(
       backgroundColor: 'transparent'
     },
     '& .cm-scroller::-webkit-scrollbar-thumb': {
-      backgroundColor: '#3d3b4e',
+      backgroundColor: 'var(--cm-scroll)',
       borderRadius: '999px',
       border: '2px solid transparent',
       backgroundClip: 'padding-box'
     },
     '& .cm-scroller::-webkit-scrollbar-thumb:hover': {
-      backgroundColor: '#5b5680',
+      backgroundColor: 'var(--cm-scroll-hover)',
       backgroundClip: 'padding-box'
     },
     '& .cm-scroller::-webkit-scrollbar-corner': {
@@ -89,7 +121,7 @@ const panelTheme = EditorView.theme(
       outline: 'none'
     }
   },
-  { dark: true }
+  { dark: false }
 )
 
 /**
@@ -172,7 +204,7 @@ export function createEditorExtensions(
     ]),
     keymap.of([...historyKeymap, ...defaultKeymap]),
     markdown({ extensions: [GFM], addKeymap: false }),
-    oneDark,
+    markdownTokenHighlight,
     panelTheme,
     EditorView.updateListener.of((update) => {
       if (update.docChanged) {

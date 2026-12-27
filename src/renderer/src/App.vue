@@ -87,7 +87,7 @@ onMounted(() => {
 })
 
 // ---------- 侧栏宽度拖拽（F-44）：拖动中只改内存，松手/双击才持久化写配置 ----------
-const SIDEBAR_DEFAULT_WIDTH = 256
+const SIDEBAR_DEFAULT_WIDTH = 248
 const SIDEBAR_MIN_WIDTH = 180
 const sidebarDragging = ref(false)
 let dragStartX = 0
@@ -202,7 +202,7 @@ const saveStatusText = computed<string>(() => {
             width="13"
             height="13"
             fill="none"
-            stroke="#60a5fa"
+            stroke="currentColor"
             stroke-width="1.6"
             stroke-linejoin="round"
             aria-hidden="true"
@@ -210,8 +210,8 @@ const saveStatusText = computed<string>(() => {
           >
             <path
               d="M14 2.8H6.5c-.8 0-1.5.7-1.5 1.5v15.4c0 .8.7 1.5 1.5 1.5h11c.8 0 1.5-.7 1.5-1.5V8.3z"
-              fill="#60a5fa"
-              fill-opacity="0.1"
+              fill="currentColor"
+              fill-opacity="0.14"
             />
             <path d="M14 2.8v5.5h5.5M8.2 12.8h7.6M8.2 16.3h4.8" stroke-linecap="round" />
           </svg>
@@ -226,7 +226,7 @@ const saveStatusText = computed<string>(() => {
         <span v-if="workspace.activeFilePath" class="status-chars"
           >{{ workspace.draft.length }} 字</span
         >
-        <span class="status-version">Cloudsidian v3.1.0</span>
+        <span class="status-version">Cloudsidian v3.2.0</span>
         <button
           class="settings-gear-btn"
           type="button"
@@ -248,14 +248,7 @@ const saveStatusText = computed<string>(() => {
             <path
               d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"
             />
-            <circle
-              cx="12"
-              cy="12"
-              r="3.3"
-              stroke="#a78bfa"
-              stroke-width="2.5"
-              fill="rgba(167, 139, 250, 0.22)"
-            />
+            <circle cx="12" cy="12" r="3.3" class="gear-core-circle" stroke-width="2.5" />
           </svg>
         </button>
       </div>
@@ -274,6 +267,7 @@ const saveStatusText = computed<string>(() => {
   flex-direction: column;
   width: 100%;
   height: 100%;
+  background-color: var(--bg-editor);
 }
 
 .app-body {
@@ -289,12 +283,13 @@ const saveStatusText = computed<string>(() => {
   z-index: 400;
   max-width: 520px;
   padding: 9px 16px;
+  font-family: var(--ui-font);
   font-size: 12px;
-  color: #f0eef8;
-  background-color: #33304a;
-  border: 1px solid #5b5094;
-  border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  color: var(--toast-fg);
+  background-color: var(--toast-bg);
+  border: 1px solid var(--toast-border);
+  border-radius: 9px;
+  box-shadow: var(--shadow-toast);
 }
 
 .sidebar-resizer {
@@ -311,7 +306,7 @@ const saveStatusText = computed<string>(() => {
 
 .sidebar-resizer:hover,
 .sidebar-resizer.dragging {
-  background-color: rgba(139, 124, 246, 0.5);
+  background-color: var(--accent-border);
 }
 
 .status-bar {
@@ -322,10 +317,11 @@ const saveStatusText = computed<string>(() => {
   justify-content: space-between;
   gap: 12px;
   padding: 0 12px;
+  font-family: var(--ui-font);
   font-size: 11px;
-  color: #8d8c98;
-  background-color: #18181c;
-  border-top: 1px solid #2c2c33;
+  color: var(--text-3);
+  background-color: var(--bg-footer);
+  border-top: 1px solid var(--border);
 }
 
 .status-left {
@@ -344,6 +340,7 @@ const saveStatusText = computed<string>(() => {
 
 .status-path-icon {
   flex-shrink: 0;
+  color: var(--icon-path);
 }
 
 .status-path-text {
@@ -351,7 +348,7 @@ const saveStatusText = computed<string>(() => {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: #c8c4dc;
+  color: var(--text-2);
 }
 
 .status-right {
@@ -371,7 +368,7 @@ const saveStatusText = computed<string>(() => {
   border: none;
   border-radius: 5px;
   background: transparent;
-  color: #b8b4c8;
+  color: var(--text-2);
   cursor: pointer;
   flex-shrink: 0;
   transition:
@@ -380,8 +377,13 @@ const saveStatusText = computed<string>(() => {
 }
 
 .settings-gear-btn:hover {
-  background: rgba(255, 255, 255, 0.09);
-  color: #f0ebff;
+  background: var(--bg-hover);
+  color: var(--accent-fg);
+}
+
+.settings-gear-btn .gear-core-circle {
+  stroke: var(--icon-gear-core);
+  fill: var(--icon-gear-core-fill);
 }
 
 .status-save-item {
@@ -396,30 +398,30 @@ const saveStatusText = computed<string>(() => {
   height: 6px;
   border-radius: 50%;
   display: inline-block;
-  background-color: #6d6b78;
+  background-color: var(--text-faint);
 }
 
 .status-dot.saved {
-  background-color: #4ade80;
+  background-color: var(--ok-dot);
 }
 
 .status-dot.dirty {
-  background-color: #c084fc;
+  background-color: var(--dirty-dot);
 }
 
 .status-text-saved {
-  color: #8fd6a4;
+  color: var(--ok-fg);
 }
 
 .status-text-dirty {
-  color: #d8b4fe;
+  color: var(--dirty-fg);
 }
 
 .status-chars {
-  color: #a5a3b3;
+  color: var(--text-muted);
 }
 
 .status-version {
-  color: #666473;
+  color: var(--text-3);
 }
 </style>

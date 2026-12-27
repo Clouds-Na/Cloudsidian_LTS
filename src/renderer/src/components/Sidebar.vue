@@ -236,14 +236,14 @@ onBeforeUnmount(() => {
           width="16"
           height="16"
           fill="none"
-          stroke="#d4d4d8"
+          stroke="currentColor"
           stroke-width="1.8"
           stroke-linecap="round"
           stroke-linejoin="round"
         >
           <path d="M14 2.5H6.5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V8z" />
           <path d="M14 2.5V8h5.5" />
-          <path d="M12 11.8v5.4M9.3 14.5h5.4" stroke="#a78bfa" stroke-width="2.3" />
+          <path d="M12 11.8v5.4M9.3 14.5h5.4" class="ico-accent" stroke-width="2.3" />
         </svg>
       </button>
       <button
@@ -259,7 +259,7 @@ onBeforeUnmount(() => {
           width="16"
           height="16"
           fill="none"
-          stroke="#d4d4d8"
+          stroke="currentColor"
           stroke-width="1.8"
           stroke-linecap="round"
           stroke-linejoin="round"
@@ -267,7 +267,7 @@ onBeforeUnmount(() => {
           <path
             d="M21.5 18.5a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2h5l2 2.8h8a2 2 0 0 1 2 2z"
           />
-          <path d="M12 11.2v5.6M9.2 14h5.6" stroke="#38bdf8" stroke-width="2.3" />
+          <path d="M12 11.2v5.6M9.2 14h5.6" class="ico-warm" stroke-width="2.3" />
         </svg>
       </button>
       <button
@@ -283,13 +283,13 @@ onBeforeUnmount(() => {
           width="16"
           height="16"
           fill="none"
-          stroke="#d4d4d8"
+          stroke="currentColor"
           stroke-width="1.8"
           stroke-linecap="round"
           stroke-linejoin="round"
         >
           <path d="M12 20.5h8.5" />
-          <path d="M16.6 3.4a2.12 2.12 0 0 1 3 3L7.5 18.5 3.5 19.5l1-4z" stroke="#fbbf24" />
+          <path d="M16.6 3.4a2.12 2.12 0 0 1 3 3L7.5 18.5 3.5 19.5l1-4z" class="ico-warm-pencil" />
         </svg>
       </button>
       <button
@@ -305,7 +305,7 @@ onBeforeUnmount(() => {
           width="16"
           height="16"
           fill="none"
-          stroke="#d4d4d8"
+          stroke="currentColor"
           stroke-width="1.8"
           stroke-linecap="round"
           stroke-linejoin="round"
@@ -313,7 +313,7 @@ onBeforeUnmount(() => {
           <path d="M3.5 6.5h17" />
           <path d="M8.5 6.5V4.8a1.5 1.5 0 0 1 1.5-1.5h4a1.5 1.5 0 0 1 1.5 1.5v1.7" />
           <path d="M18.8 6.5l-.9 12.7a2 2 0 0 1-2 1.8H8.1a2 2 0 0 1-2-1.8L5.2 6.5" />
-          <path d="M10 10.8v5.7M14 10.8v5.7" stroke="#f87171" stroke-width="2.2" />
+          <path d="M10 10.8v5.7M14 10.8v5.7" class="ico-danger-part" stroke-width="2.2" />
         </svg>
       </button>
       <button
@@ -331,7 +331,7 @@ onBeforeUnmount(() => {
           width="16"
           height="16"
           fill="none"
-          stroke="#c4b5fd"
+          stroke="currentColor"
           stroke-width="2"
           stroke-linecap="round"
         >
@@ -435,7 +435,7 @@ onBeforeUnmount(() => {
             <path
               d="M3.2 6.6c0-.8.6-1.4 1.4-1.4h4.3l1.9 2.2h8.6c.8 0 1.4.6 1.4 1.4v9.6c0 .8-.6 1.4-1.4 1.4H4.6c-.8 0-1.4-.6-1.4-1.4V6.6z"
               fill="none"
-              stroke="#c4a7ff"
+              stroke="currentColor"
               stroke-width="1.7"
               stroke-linejoin="round"
             />
@@ -450,16 +450,16 @@ onBeforeUnmount(() => {
           >
             <path
               d="M14 2.8H6.5c-.8 0-1.5.7-1.5 1.5v15.4c0 .8.7 1.5 1.5 1.5h11c.8 0 1.5-.7 1.5-1.5V8.3z"
-              :fill="row.node.fullPath === workspace.activeFilePath ? '#7dd3fc' : '#60a5fa'"
+              class="note-icon-bg"
               :fill-opacity="row.node.fullPath === workspace.activeFilePath ? 0.2 : 0.1"
-              :stroke="row.node.fullPath === workspace.activeFilePath ? '#7dd3fc' : '#60a5fa'"
+              stroke="currentColor"
               stroke-width="1.6"
               stroke-linejoin="round"
             />
             <path
               d="M14 2.8v5.5h5.5M8.2 12.8h7.6M8.2 16.3h4.8"
               fill="none"
-              :stroke="row.node.fullPath === workspace.activeFilePath ? '#7dd3fc' : '#60a5fa'"
+              stroke="currentColor"
               stroke-width="1.6"
               stroke-linecap="round"
             />
@@ -515,8 +515,9 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  background-color: #19191d;
-  border-right: 1px solid #2c2c33;
+  font-family: var(--ui-font);
+  background-color: var(--bg-sidebar);
+  border-right: 1px solid var(--border);
 }
 
 .vault-bar {
@@ -524,14 +525,14 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 12px 14px;
-  border-bottom: 1px solid #28282e;
+  padding: 12px 14px 10px;
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .vault-name {
-  font-weight: 600;
+  font-weight: 700;
   font-size: 14px;
-  color: #e8e8ee;
+  color: var(--text-1);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -540,16 +541,20 @@ onBeforeUnmount(() => {
 .small-btn {
   flex-shrink: 0;
   font-size: 11px;
-  padding: 3px 8px;
-  color: #b9adff;
-  background-color: #252332;
-  border: 1px solid #3d3856;
-  border-radius: 4px;
+  padding: 3px 9px;
+  color: var(--small-btn-fg);
+  background-color: var(--small-btn-bg);
+  border: 1px solid var(--small-btn-border);
+  border-radius: 6px;
   cursor: pointer;
+  transition:
+    background-color 0.12s ease,
+    border-color 0.12s ease;
 }
 
-.small-btn:hover {
-  border-color: #8b7cf6;
+.small-btn:hover:not(:disabled) {
+  background-color: var(--accent-soft);
+  border-color: var(--small-btn-hover-border);
 }
 
 .toolbar {
@@ -557,168 +562,205 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  padding: 10px 10px 6px;
+  gap: 4px;
+  margin: 8px 10px 4px;
+  padding: 3px 4px;
+  background-color: var(--bg-hover);
+  border-radius: 9px;
 }
 
 .sidebar-view-tabs {
   display: flex;
-  gap: 4px;
-  padding: 2px 10px 7px;
-  border-bottom: 1px solid #2b2a35;
-  margin-bottom: 2px;
+  gap: 3px;
+  padding: 3px;
+  margin: 4px 10px 7px;
+  background: var(--seg-bg);
+  border-radius: 9px;
 }
 
 .sv-tab {
   flex: 1;
   text-align: center;
+  font-family: var(--ui-font);
   font-size: 12px;
-  padding: 4px 0;
-  border-radius: 5px;
-  color: #a8a3be;
+  height: 26px;
+  padding: 0;
+  border-radius: 6px;
+  color: var(--seg-tab-fg);
   background: transparent;
   border: 1px solid transparent;
   cursor: pointer;
   user-select: none;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
 }
 
 .sv-tab:hover {
-  background: #2a2836;
-  color: #dcd8ec;
+  background: var(--seg-tab-hover-bg);
+  color: var(--seg-tab-hover-fg);
 }
 
 .sv-tab.active {
-  background: #302b44;
-  color: #ece5ff;
-  border-color: #4c416e;
+  background: var(--seg-tab-active-bg);
+  color: var(--seg-tab-active-fg);
+  border-color: var(--seg-tab-active-border);
   font-weight: 600;
 }
 
 .icon-tool-btn.active {
-  background-color: rgba(124, 58, 237, 0.2);
-  border-color: rgba(139, 92, 246, 0.42);
+  background-color: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent-fg);
 }
 
+/* 右键菜单 Teleport 到 body：颜色全部走 <html> 上的 CSS 变量以支持跟随主题 */
 .context-menu {
   position: fixed;
   z-index: 300;
-  min-width: 148px;
+  min-width: 152px;
   margin: 0;
   padding: 5px;
   list-style: none;
-  background-color: #27262f;
-  border: 1px solid #3f3d52;
-  border-radius: 8px;
-  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.5);
+  font-family: var(--ui-font);
+  background-color: var(--bg-menu);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  box-shadow: var(--shadow-menu);
 }
 
 .menu-item {
   padding: 6px 12px;
   font-size: 12px;
-  color: #e2e0ec;
-  border-radius: 5px;
+  color: var(--text-1);
+  border-radius: 6px;
   cursor: pointer;
   user-select: none;
 }
 
 .menu-item:hover {
-  background-color: #3a3458;
+  background-color: var(--accent-soft);
+  color: var(--accent-fg);
 }
 
 .menu-item.disabled {
-  color: #666472;
+  color: var(--text-faint);
   cursor: default;
 }
 
 .menu-item.disabled:hover {
   background-color: transparent;
+  color: var(--text-faint);
 }
 
 .menu-item.danger {
-  color: #f18f8f;
+  color: var(--danger-fg);
 }
 
 .menu-item.danger:hover {
-  background-color: #4a292f;
-  color: #ffb3b3;
+  background-color: var(--danger-hover-bg);
+  color: var(--danger-soft-fg);
 }
 
 .menu-divider {
   height: 1px;
   margin: 4px 6px;
-  background-color: #3a3947;
+  background-color: var(--border);
 }
 
 .today-btn {
-  color: #cfc4ff;
-  border-color: #4a4170;
+  color: var(--accent-fg);
+  border-color: var(--small-btn-border);
+  background-color: var(--small-btn-bg);
 }
 
 .icon-tool-btn {
-  width: 30px;
-  height: 30px;
+  width: 29px;
+  height: 28px;
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   padding: 0;
+  color: var(--icon-primary);
   background-color: transparent;
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: 6px;
   cursor: pointer;
   transition:
     background-color 0.12s ease,
-    border-color 0.12s ease;
+    border-color 0.12s ease,
+    color 0.12s ease;
+}
+
+.icon-tool-btn .ico-accent {
+  stroke: var(--icon-accent);
+}
+.icon-tool-btn .ico-warm {
+  stroke: var(--icon-warm);
+}
+.icon-tool-btn .ico-warm-pencil {
+  stroke: var(--icon-warm);
+}
+.icon-tool-btn .ico-danger-part {
+  stroke: var(--icon-danger);
+}
+
+.search-tool-btn {
+  color: var(--icon-search);
 }
 
 .icon-tool-btn:hover:not(:disabled) {
-  background-color: rgba(255, 255, 255, 0.07);
-  border-color: rgba(255, 255, 255, 0.14);
+  background-color: var(--bg-elev);
+  border-color: var(--border);
+  color: var(--text-1);
 }
 
-/* 悬停时外层轮廓（继承 svg stroke）变亮白，带自己 stroke 属性的彩色符号保持原色 */
 .icon-tool-btn:hover:not(:disabled) svg {
-  stroke: #ffffff;
+  stroke: var(--text-1);
 }
 
 .icon-tool-btn:disabled {
-  opacity: 0.32;
+  opacity: 0.35;
   background-color: transparent;
   border-color: transparent;
   cursor: not-allowed;
 }
 
 .tool-btn {
+  font-family: var(--ui-font);
   font-size: 11px;
-  padding: 4px 7px;
-  color: #c2c1cc;
-  background-color: #24242b;
-  border: 1px solid #30303a;
-  border-radius: 4px;
+  padding: 4px 8px;
+  color: var(--text-2);
+  background-color: var(--bg-btn);
+  border: 1px solid var(--border);
+  border-radius: 6px;
   cursor: pointer;
 }
 
 .tool-btn:hover:not(:disabled) {
-  border-color: #8b7cf6;
+  border-color: var(--small-btn-hover-border);
+  background-color: var(--accent-soft);
 }
 
 .tool-btn.danger:hover:not(:disabled) {
-  border-color: #ef6461;
-  color: #ff9d9a;
+  border-color: var(--danger);
+  color: var(--danger-fg);
 }
 
 .tool-btn:disabled {
-  color: #666571;
-  background-color: #1e1e24;
+  color: var(--text-faint);
+  background-color: var(--bg-btn-disabled);
   cursor: not-allowed;
 }
 
 .file-list {
   flex: 1;
   margin: 0;
-  padding: 6px 8px;
+  padding: 4px 8px;
   list-style: none;
   overflow-y: auto;
+  scrollbar-color: var(--scrollbar) transparent;
 }
 
 .file-item {
@@ -726,31 +768,51 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 26px;
+  min-height: 27px;
   padding-top: 3px;
   padding-bottom: 3px;
   padding-right: 10px;
-  border-radius: 5px;
-  color: #c6c6ce;
+  border-radius: 7px;
+  color: var(--text-2);
   white-space: nowrap;
   overflow: hidden;
   cursor: pointer;
   user-select: none;
+  transition:
+    background-color 0.1s ease,
+    color 0.1s ease;
 }
 
-/* F-50 方案 A 缩进引导竖线：绝对定位不占 flex 宽度、不挡点击，跨行紧贴无缝相连 */
+/* F-50 缩进引导竖线 */
 .tree-guide-line {
   position: absolute;
   top: 0;
   bottom: 0;
   width: 0;
-  border-left: 1px solid rgba(167, 139, 250, 0.22);
+  border-left: 1px solid var(--tree-guide);
   pointer-events: none;
 }
 
 .tree-svg-icon {
   flex-shrink: 0;
   display: block;
+}
+
+.tree-svg-folder {
+  color: var(--icon-folder);
+}
+
+.tree-svg-note {
+  color: var(--icon-note);
+}
+
+.tree-svg-note .note-icon-bg {
+  fill: var(--bg-elev);
+  fill-opacity: 0.65;
+}
+
+.file-item.active .tree-svg-note {
+  color: var(--icon-note-active);
 }
 
 .file-label {
@@ -762,16 +824,18 @@ onBeforeUnmount(() => {
 }
 
 .file-item:hover {
-  background-color: rgba(255, 255, 255, 0.04);
+  background-color: var(--bg-hover);
+  color: var(--text-1);
 }
 
 .file-item.selected {
-  background-color: rgba(139, 124, 246, 0.18);
+  background-color: var(--tree-row-selected-bg);
 }
 
 .file-item.active {
-  color: #ffffff;
-  background-color: rgba(139, 124, 246, 0.28);
+  color: var(--tree-row-active-fg);
+  background-color: var(--tree-row-active-bg);
+  font-weight: 600;
 }
 
 .tree-arrow {
@@ -781,7 +845,7 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #c3aef5;
+  color: var(--tree-arrow);
 }
 
 .tree-arrow svg {
@@ -791,17 +855,16 @@ onBeforeUnmount(() => {
     color 0.12s ease;
 }
 
-/* F-40 设置开关关闭小箭头旋转动画时立即变向、无过渡 */
 .sidebar.no-arrow-anim .tree-arrow svg {
   transition: none;
 }
 
 .file-item:hover .tree-arrow {
-  color: #e6dcff;
+  color: var(--tree-arrow-hover);
 }
 
 .tree-arrow.open {
-  color: #d5c2ff;
+  color: var(--tree-arrow-open);
 }
 
 .tree-arrow.open svg {
@@ -812,23 +875,23 @@ onBeforeUnmount(() => {
   padding: 8px 10px;
   font-size: 12px;
   line-height: 1.6;
-  color: #777582;
+  color: var(--text-3);
 }
 
 .error-bar {
   padding: 6px 12px;
   font-size: 11px;
   line-height: 1.5;
-  color: #ff8a8a;
-  background-color: rgba(255, 80, 80, 0.08);
-  border-top: 1px solid rgba(255, 80, 80, 0.2);
+  color: var(--danger-fg);
+  background-color: var(--danger-bg);
+  border-top: 1px solid var(--danger-border);
 }
 
 .sidebar-footer {
   padding: 8px 12px;
   font-size: 11px;
-  color: #777582;
-  border-top: 1px solid #25252c;
+  color: var(--text-3);
+  border-top: 1px solid var(--border-subtle);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

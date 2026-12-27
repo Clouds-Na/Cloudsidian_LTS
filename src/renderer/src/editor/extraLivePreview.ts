@@ -106,7 +106,7 @@ const extraStyles = EditorView.baseTheme({
     width: '13px',
     height: '13px',
     boxSizing: 'border-box',
-    border: '1.5px solid #7d7a99',
+    border: '1.5px solid var(--lp-cb-border)',
     borderRadius: '3px',
     marginRight: '6px',
     verticalAlign: 'middle',
@@ -115,42 +115,42 @@ const extraStyles = EditorView.baseTheme({
     fontSize: '11px',
     fontWeight: '700',
     cursor: 'pointer',
-    backgroundColor: '#26252f'
+    backgroundColor: 'var(--lp-cb-bg)'
   },
   '& .lp-checkbox-checked': {
-    backgroundColor: '#7c68ee',
-    borderColor: '#8b7cf6',
-    color: '#ffffff'
+    backgroundColor: 'var(--lp-cb-checked-bg)',
+    borderColor: 'var(--lp-cb-checked-border)',
+    color: 'var(--lp-cb-checked-fg)'
   },
   '& .lp-hr-widget': {
     display: 'inline-block',
     width: '100%',
     height: '1px',
-    backgroundColor: '#454450',
+    backgroundColor: 'var(--lp-hr-color)',
     verticalAlign: 'middle'
   },
   '& .lp-codeblock-line': {
-    backgroundColor: '#25252e',
-    fontFamily: "Consolas, 'JetBrains Mono', monospace",
+    backgroundColor: 'var(--lp-code-bg)',
+    fontFamily: 'var(--mono-font)',
     fontSize: '13px',
     paddingLeft: '12px'
   },
   '& .lp-codeblock-first': {
-    borderTopLeftRadius: '6px',
-    borderTopRightRadius: '6px'
+    borderTopLeftRadius: 'var(--lp-code-radius)',
+    borderTopRightRadius: 'var(--lp-code-radius)'
   },
   '& .lp-codeblock-last': {
-    borderBottomLeftRadius: '6px',
-    borderBottomRightRadius: '6px'
+    borderBottomLeftRadius: 'var(--lp-code-radius)',
+    borderBottomRightRadius: 'var(--lp-code-radius)'
   },
   '& .lp-code-lang': {
     display: 'inline-block',
-    fontFamily: "Consolas, 'JetBrains Mono', monospace",
+    fontFamily: 'var(--mono-font)',
     fontSize: '11px',
     color: DEFAULT_SYNTAX_TOKEN_COLORS.codeBlockLangBadge,
     lineHeight: '1.4'
   },
-  // 代码语法高亮占位配色（当前全部 15 种语言共用 .lp-code-* 类；集中定义在 syntaxTheme.ts，V4 主题系统可整体替换色表）
+  // 代码语法高亮占位配色（全部 43 个语言标签共用 .lp-code-* 类；集中定义在 syntaxTheme.ts，主题由 themeTokens.css 变量统一驱动）
   '& .lp-code-kw': {
     color: DEFAULT_SYNTAX_TOKEN_COLORS.keyword
   },

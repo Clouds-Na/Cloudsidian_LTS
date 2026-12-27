@@ -1,3 +1,4 @@
+@import './themeTokens.css';
 @import './base.css';
 
 html,
@@ -10,15 +11,10 @@ body,
 }
 
 body {
-  font-family:
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    'Microsoft YaHei',
-    sans-serif;
+  font-family: var(--ui-font);
   font-size: 13px;
-  background-color: #1e1e22;
-  color: #dcddde;
+  background-color: var(--cm-bg, #faf9f5);
+  color: var(--text-1, #2b2926);
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
 }
