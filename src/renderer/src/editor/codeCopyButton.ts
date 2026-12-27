@@ -46,17 +46,17 @@ const codeCopyButtonStyles = EditorView.baseTheme({
     cursor: 'pointer',
     userSelect: 'none',
     whiteSpace: 'nowrap',
-    background: 'linear-gradient(135deg, rgba(88, 52, 160, 0.62), rgba(62, 38, 115, 0.72))',
-    border: '1px solid rgba(167, 139, 250, 0.45)',
-    color: '#e9ddff'
+    background: '#51473f',
+    border: '1px solid rgba(230, 202, 177, 0.45)',
+    color: '#fff4e8'
   },
   // 显隐使用 display 瞬时切换：零动画帧依赖，后台/节流窗口也稳定，隐藏时绝不被鼠标命中
   '& .lp-code-copy-btn.is-visible': {
     display: 'inline-flex'
   },
   '& .lp-code-copy-btn:hover': {
-    background: 'linear-gradient(135deg, rgba(109, 68, 196, 0.85), rgba(82, 48, 150, 0.9))',
-    borderColor: '#c4b5fd',
+    background: '#804523',
+    borderColor: '#fad1b2',
     color: '#ffffff'
   },
   '& .lp-code-copy-btn.copied, & .lp-code-copy-btn.copied:hover': {

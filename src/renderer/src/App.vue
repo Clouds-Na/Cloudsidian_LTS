@@ -153,7 +153,11 @@ onBeforeUnmount(() => {
 // ---------- 底部合并状态栏计算（F-38 合并底栏，F-54 左侧改为当前激活笔记绝对路径） ----------
 // workspace.activeFilePath 由多标签唯一激活入口与改名/关闭逻辑同步维护，天然跟随当前激活标签
 const activeNotePathStatusText = computed<string>(() => {
-  return '当前笔记路径：' + (workspace.activeFilePath || '未打开笔记')
+  const path = workspace.activeFilePath
+  const root = workspace.rootPath
+  if (!path || !root || !path.startsWith(root)) return path || '未打开笔记'
+  const vault = root.split(/[\\/]/).filter(Boolean).pop() ?? root
+  return [vault, ...path.slice(root.length).split(/[\\/]/).filter(Boolean)].join(' / ')
 })
 const isDirty = computed<boolean>(
   () => Boolean(workspace.activeFilePath) && workspace.draft !== workspace.savedContent
@@ -202,7 +206,7 @@ const saveStatusText = computed<string>(() => {
             width="13"
             height="13"
             fill="none"
-            stroke="#60a5fa"
+            stroke="#807366"
             stroke-width="1.6"
             stroke-linejoin="round"
             aria-hidden="true"
@@ -210,7 +214,7 @@ const saveStatusText = computed<string>(() => {
           >
             <path
               d="M14 2.8H6.5c-.8 0-1.5.7-1.5 1.5v15.4c0 .8.7 1.5 1.5 1.5h11c.8 0 1.5-.7 1.5-1.5V8.3z"
-              fill="#60a5fa"
+              fill="#807366"
               fill-opacity="0.1"
             />
             <path d="M14 2.8v5.5h5.5M8.2 12.8h7.6M8.2 16.3h4.8" stroke-linecap="round" />
@@ -226,7 +230,7 @@ const saveStatusText = computed<string>(() => {
         <span v-if="workspace.activeFilePath" class="status-chars"
           >{{ workspace.draft.length }} 字</span
         >
-        <span class="status-version">Cloudsidian v3.1.0</span>
+        <span class="status-version">Cloudsidian v4.0.0-alpha.1</span>
         <button
           class="settings-gear-btn"
           type="button"
@@ -252,9 +256,9 @@ const saveStatusText = computed<string>(() => {
               cx="12"
               cy="12"
               r="3.3"
-              stroke="#a78bfa"
+              stroke="#a74c24"
               stroke-width="2.5"
-              fill="rgba(167, 139, 250, 0.22)"
+              fill="rgba(183, 86, 39, 0.22)"
             />
           </svg>
         </button>
@@ -290,11 +294,11 @@ const saveStatusText = computed<string>(() => {
   max-width: 520px;
   padding: 9px 16px;
   font-size: 12px;
-  color: #f0eef8;
-  background-color: #33304a;
-  border: 1px solid #5b5094;
+  color: #342b25;
+  background-color: #f8ebe0;
+  border: 1px solid #dec0a8;
   border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 8px 24px rgba(48, 37, 24, 0.12);
 }
 
 .sidebar-resizer {
@@ -311,11 +315,11 @@ const saveStatusText = computed<string>(() => {
 
 .sidebar-resizer:hover,
 .sidebar-resizer.dragging {
-  background-color: rgba(139, 124, 246, 0.5);
+  background-color: rgba(183, 86, 39, 0.5);
 }
 
 .status-bar {
-  height: 27px;
+  height: 29px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -323,9 +327,9 @@ const saveStatusText = computed<string>(() => {
   gap: 12px;
   padding: 0 12px;
   font-size: 11px;
-  color: #8d8c98;
-  background-color: #18181c;
-  border-top: 1px solid #2c2c33;
+  color: #807366;
+  background-color: #ebe6dc;
+  border-top: 1px solid #e1dbd1;
 }
 
 .status-left {
@@ -351,7 +355,7 @@ const saveStatusText = computed<string>(() => {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: #c8c4dc;
+  color: #50473f;
 }
 
 .status-right {
@@ -371,7 +375,7 @@ const saveStatusText = computed<string>(() => {
   border: none;
   border-radius: 5px;
   background: transparent;
-  color: #b8b4c8;
+  color: #695e54;
   cursor: pointer;
   flex-shrink: 0;
   transition:
@@ -380,8 +384,8 @@ const saveStatusText = computed<string>(() => {
 }
 
 .settings-gear-btn:hover {
-  background: rgba(255, 255, 255, 0.09);
-  color: #f0ebff;
+  background: rgba(95, 68, 40, 0.09);
+  color: #342b25;
 }
 
 .status-save-item {
@@ -396,30 +400,30 @@ const saveStatusText = computed<string>(() => {
   height: 6px;
   border-radius: 50%;
   display: inline-block;
-  background-color: #6d6b78;
+  background-color: #807366;
 }
 
 .status-dot.saved {
-  background-color: #4ade80;
+  background-color: #20765f;
 }
 
 .status-dot.dirty {
-  background-color: #c084fc;
+  background-color: #a74c24;
 }
 
 .status-text-saved {
-  color: #8fd6a4;
+  color: #20765f;
 }
 
 .status-text-dirty {
-  color: #d8b4fe;
+  color: #a74c24;
 }
 
 .status-chars {
-  color: #a5a3b3;
+  color: #695e54;
 }
 
 .status-version {
-  color: #666473;
+  color: #807366;
 }
 </style>

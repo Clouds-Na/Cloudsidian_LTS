@@ -18,6 +18,7 @@ import {
   renameSelectedAction,
   revealInExplorerAction,
   toggleExpandAction,
+  toggleQuickOpen,
   workspace
 } from '../workspace'
 
@@ -210,146 +211,49 @@ onBeforeUnmount(() => {
     :class="{ 'no-arrow-anim': !workspace.treeArrowAnim }"
     :style="{ width: workspace.sidebarWidth + 'px' }"
   >
-    <div class="vault-bar">
-      <span class="vault-name" :title="workspace.rootPath ?? ''">{{ vaultName }}</span>
+    <div class="shortcuts">
       <button
-        class="small-btn"
         type="button"
-        :disabled="workspace.loadingNote || workspace.switchingVault"
-        @click="chooseVaultAction"
-      >
-        切换仓库
-      </button>
-    </div>
-
-    <div class="toolbar">
-      <button
-        class="icon-tool-btn"
-        type="button"
+        class="quick-find"
+        title="按名称或路径快速找文件（Ctrl+P）"
         :disabled="!workspace.rootPath"
-        title="新建笔记（在选中文件夹或根目录下）"
-        aria-label="新建笔记"
-        @click="createNoteAction"
+        @click="toggleQuickOpen"
       >
         <svg
-          viewBox="0 0 24 24"
           width="16"
           height="16"
+          viewBox="0 0 24 24"
           fill="none"
-          stroke="#d4d4d8"
+          stroke="currentColor"
           stroke-width="1.8"
           stroke-linecap="round"
-          stroke-linejoin="round"
         >
-          <path d="M14 2.5H6.5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V8z" />
-          <path d="M14 2.5V8h5.5" />
-          <path d="M12 11.8v5.4M9.3 14.5h5.4" stroke="#a78bfa" stroke-width="2.3" />
+          <circle cx="10.5" cy="10.5" r="7.5" />
+          <path d="m16 16 5 5" />
         </svg>
+        快速查找 <kbd>Ctrl P</kbd>
       </button>
       <button
-        class="icon-tool-btn"
-        type="button"
-        :disabled="!workspace.rootPath"
-        title="新建文件夹（在选中文件夹或根目录下）"
-        aria-label="新建文件夹"
-        @click="createFolderAction"
-      >
-        <svg
-          viewBox="0 0 24 24"
-          width="16"
-          height="16"
-          fill="none"
-          stroke="#d4d4d8"
-          stroke-width="1.8"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <path
-            d="M21.5 18.5a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2h5l2 2.8h8a2 2 0 0 1 2 2z"
-          />
-          <path d="M12 11.2v5.6M9.2 14h5.6" stroke="#38bdf8" stroke-width="2.3" />
-        </svg>
-      </button>
-      <button
-        class="icon-tool-btn"
-        type="button"
-        :disabled="!canEditSelected"
-        title="重命名当前选中的文件或文件夹"
-        aria-label="重命名"
-        @click="renameSelectedAction"
-      >
-        <svg
-          viewBox="0 0 24 24"
-          width="16"
-          height="16"
-          fill="none"
-          stroke="#d4d4d8"
-          stroke-width="1.8"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <path d="M12 20.5h8.5" />
-          <path d="M16.6 3.4a2.12 2.12 0 0 1 3 3L7.5 18.5 3.5 19.5l1-4z" stroke="#fbbf24" />
-        </svg>
-      </button>
-      <button
-        class="icon-tool-btn"
-        type="button"
-        :disabled="!canEditSelected"
-        title="移入 Windows 系统回收站（可还原）"
-        aria-label="删除（移入回收站）"
-        @click="deleteSelectedAction"
-      >
-        <svg
-          viewBox="0 0 24 24"
-          width="16"
-          height="16"
-          fill="none"
-          stroke="#d4d4d8"
-          stroke-width="1.8"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <path d="M3.5 6.5h17" />
-          <path d="M8.5 6.5V4.8a1.5 1.5 0 0 1 1.5-1.5h4a1.5 1.5 0 0 1 1.5 1.5v1.7" />
-          <path d="M18.8 6.5l-.9 12.7a2 2 0 0 1-2 1.8H8.1a2 2 0 0 1-2-1.8L5.2 6.5" />
-          <path d="M10 10.8v5.7M14 10.8v5.7" stroke="#f87171" stroke-width="2.2" />
-        </svg>
-      </button>
-      <button
-        class="icon-tool-btn search-tool-btn"
-        :class="{ active: globalSearchState.view === 'search' }"
-        type="button"
-        :disabled="!workspace.rootPath"
-        title="搜索笔记正文（Ctrl+Shift+F）"
-        aria-label="搜索笔记正文"
-        data-action="open-global-search"
-        @click="openGlobalSearchAction"
-      >
-        <svg
-          viewBox="0 0 24 24"
-          width="16"
-          height="16"
-          fill="none"
-          stroke="#c4b5fd"
-          stroke-width="2"
-          stroke-linecap="round"
-        >
-          <circle cx="11" cy="11" r="7" />
-          <line x1="16.5" y1="16.5" x2="21" y2="21" />
-        </svg>
-      </button>
-      <button
-        class="tool-btn today-btn"
+        class="today-btn"
         type="button"
         :disabled="!workspace.rootPath"
         title="打开或新建今日日记（YYYY-MM-DD.md，保存在仓库根目录）"
         @click="openTodayNoteAction"
       >
-        今日
+        <svg
+          width="17"
+          height="17"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linecap="round"
+        >
+          <rect x="3" y="5" width="18" height="16" rx="3" />
+          <path d="M7 3v4m10-4v4M3 10h18m-14 5h3m4 0h3" /></svg
+        >今日笔记
       </button>
     </div>
-
     <div class="sidebar-view-tabs" role="tablist" aria-label="侧栏视图切换">
       <button
         type="button"
@@ -369,19 +273,116 @@ onBeforeUnmount(() => {
         role="tab"
         :aria-selected="globalSearchState.view === 'search'"
         data-view-tab="search"
+        data-action="open-global-search"
+        title="搜索笔记正文（Ctrl+Shift+F）"
         @click="openGlobalSearchAction"
       >
-        搜索
+        全文搜索
       </button>
     </div>
 
+    <div class="toolbar">
+      <button
+        class="icon-tool-btn"
+        type="button"
+        :disabled="!workspace.rootPath"
+        title="新建笔记（在选中文件夹或根目录下）"
+        aria-label="新建笔记"
+        @click="createNoteAction"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="#50473f"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M14 2.5H6.5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V8z" />
+          <path d="M14 2.5V8h5.5" />
+          <path d="M12 11.8v5.4M9.3 14.5h5.4" stroke="#a74c24" stroke-width="2.3" />
+        </svg>
+      </button>
+      <button
+        class="icon-tool-btn"
+        type="button"
+        :disabled="!workspace.rootPath"
+        title="新建文件夹（在选中文件夹或根目录下）"
+        aria-label="新建文件夹"
+        @click="createFolderAction"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="#50473f"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path
+            d="M21.5 18.5a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2h5l2 2.8h8a2 2 0 0 1 2 2z"
+          />
+          <path d="M12 11.2v5.6M9.2 14h5.6" stroke="#20765f" stroke-width="2.3" />
+        </svg>
+      </button>
+      <button
+        class="icon-tool-btn"
+        type="button"
+        :disabled="!canEditSelected"
+        title="重命名当前选中的文件或文件夹"
+        aria-label="重命名"
+        @click="renameSelectedAction"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="#50473f"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M12 20.5h8.5" />
+          <path d="M16.6 3.4a2.12 2.12 0 0 1 3 3L7.5 18.5 3.5 19.5l1-4z" stroke="#a74c24" />
+        </svg>
+      </button>
+      <button
+        class="icon-tool-btn"
+        type="button"
+        :disabled="!canEditSelected"
+        title="移入 Windows 系统回收站（可还原）"
+        aria-label="删除（移入回收站）"
+        @click="deleteSelectedAction"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="#50473f"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M3.5 6.5h17" />
+          <path d="M8.5 6.5V4.8a1.5 1.5 0 0 1 1.5-1.5h4a1.5 1.5 0 0 1 1.5 1.5v1.7" />
+          <path d="M18.8 6.5l-.9 12.7a2 2 0 0 1-2 1.8H8.1a2 2 0 0 1-2-1.8L5.2 6.5" />
+          <path d="M10 10.8v5.7M14 10.8v5.7" stroke="#b83d34" stroke-width="2.2" />
+        </svg>
+      </button>
+    </div>
     <ul
       v-show="globalSearchState.view === 'files'"
       class="file-list"
       @contextmenu="openContextMenu(null, $event)"
     >
       <li v-if="!workspace.rootPath" class="empty-tip">
-        尚未打开仓库。点击上方「切换仓库」选择一个本地文件夹。
+        尚未打开仓库。点击下方「切换仓库」选择一个本地文件夹。
       </li>
       <li v-else-if="visibleRows.length === 0" class="empty-tip">仓库内暂无笔记</li>
 
@@ -435,7 +436,7 @@ onBeforeUnmount(() => {
             <path
               d="M3.2 6.6c0-.8.6-1.4 1.4-1.4h4.3l1.9 2.2h8.6c.8 0 1.4.6 1.4 1.4v9.6c0 .8-.6 1.4-1.4 1.4H4.6c-.8 0-1.4-.6-1.4-1.4V6.6z"
               fill="none"
-              stroke="#c4a7ff"
+              stroke="#a74c24"
               stroke-width="1.7"
               stroke-linejoin="round"
             />
@@ -450,16 +451,16 @@ onBeforeUnmount(() => {
           >
             <path
               d="M14 2.8H6.5c-.8 0-1.5.7-1.5 1.5v15.4c0 .8.7 1.5 1.5 1.5h11c.8 0 1.5-.7 1.5-1.5V8.3z"
-              :fill="row.node.fullPath === workspace.activeFilePath ? '#7dd3fc' : '#60a5fa'"
+              :fill="row.node.fullPath === workspace.activeFilePath ? '#a74c24' : '#807366'"
               :fill-opacity="row.node.fullPath === workspace.activeFilePath ? 0.2 : 0.1"
-              :stroke="row.node.fullPath === workspace.activeFilePath ? '#7dd3fc' : '#60a5fa'"
+              :stroke="row.node.fullPath === workspace.activeFilePath ? '#a74c24' : '#807366'"
               stroke-width="1.6"
               stroke-linejoin="round"
             />
             <path
               d="M14 2.8v5.5h5.5M8.2 12.8h7.6M8.2 16.3h4.8"
               fill="none"
-              :stroke="row.node.fullPath === workspace.activeFilePath ? '#7dd3fc' : '#60a5fa'"
+              :stroke="row.node.fullPath === workspace.activeFilePath ? '#a74c24' : '#807366'"
               stroke-width="1.6"
               stroke-linecap="round"
             />
@@ -473,9 +474,38 @@ onBeforeUnmount(() => {
     <div v-if="workspace.errorText" class="error-bar" :title="workspace.errorText">
       {{ workspace.errorText }}
     </div>
-    <div class="sidebar-footer" :title="workspace.rootPath ?? ''">
-      {{ workspace.rootPath ? workspace.rootPath : '只读模式 · 已连接本地磁盘' }}
-    </div>
+
+    <button
+      type="button"
+      class="vault-bar"
+      aria-label="切换仓库"
+      :title="'切换仓库 · ' + (workspace.rootPath || '选择本地文件夹')"
+      :disabled="workspace.loadingNote || workspace.switchingVault"
+      @click="chooseVaultAction"
+    >
+      <svg
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.7"
+        stroke-linejoin="round"
+      >
+        <path d="M2 7 12 2l10 5-10 5zm0 5 10 5 10-5M2 17l10 5 10-5" />
+      </svg>
+      <span class="vault-name">{{ workspace.rootPath ? vaultName : '切换仓库' }}</span>
+      <svg
+        width="15"
+        height="15"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+      >
+        <path d="m7 10 5-5 5 5m-10 4 5 5 5-5" />
+      </svg>
+    </button>
     <Teleport to="body">
       <ul
         v-if="contextMenu.visible"
@@ -515,88 +545,103 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  background-color: #19191d;
-  border-right: 1px solid #2c2c33;
+  background-color: #f4f0e8;
+  border-right: 1px solid #e1dbd1;
 }
 
+.shortcuts {
+  padding: 15px 12px 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+}
+.quick-find,
+.today-btn,
 .vault-bar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 12px 14px;
-  border-bottom: 1px solid #28282e;
+  gap: 9px;
+  padding: 0 10px;
+  height: 35px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #50473f;
+  font-size: 13px;
+  border-radius: 7px;
+  cursor: pointer;
 }
-
+.quick-find {
+  color: #76695c;
+  border-color: #ded6c9;
+  background: #fffdf8;
+  box-shadow: 0 1px 2px #49332206;
+}
+.quick-find kbd {
+  margin-left: auto;
+  font:
+    11px 'Segoe UI',
+    sans-serif;
+  white-space: nowrap;
+}
+.today-btn svg,
+.vault-bar svg {
+  color: #9b6846;
+  flex-shrink: 0;
+}
+.quick-find:hover:not(:disabled),
+.today-btn:hover:not(:disabled),
+.vault-bar:hover:not(:disabled) {
+  background: #ede5d9;
+  color: #853f21;
+}
+.shortcuts button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.vault-bar {
+  height: 47px;
+  flex-shrink: 0;
+  border-radius: 0;
+  border-top: 1px solid #ded6c9;
+  padding: 0 17px;
+}
 .vault-name {
+  flex: 1;
+  text-align: left;
   font-weight: 600;
-  font-size: 14px;
-  color: #e8e8ee;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-
-.small-btn {
-  flex-shrink: 0;
-  font-size: 11px;
-  padding: 3px 8px;
-  color: #b9adff;
-  background-color: #252332;
-  border: 1px solid #3d3856;
-  border-radius: 4px;
-  cursor: pointer;
-}
-
-.small-btn:hover {
-  border-color: #8b7cf6;
-}
-
 .toolbar {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 5px;
-  padding: 10px 10px 6px;
+  justify-content: space-around;
+  padding: 5px 12px 0;
 }
-
 .sidebar-view-tabs {
   display: flex;
-  gap: 4px;
-  padding: 2px 10px 7px;
-  border-bottom: 1px solid #2b2a35;
-  margin-bottom: 2px;
+  gap: 6px;
+  margin: 0 13px;
+  border-bottom: 1px solid #ded6c9;
 }
-
 .sv-tab {
   flex: 1;
-  text-align: center;
-  font-size: 12px;
-  padding: 4px 0;
-  border-radius: 5px;
-  color: #a8a3be;
-  background: transparent;
-  border: 1px solid transparent;
+  font-size: 13px;
+  color: #75695f;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 7px 0;
   cursor: pointer;
-  user-select: none;
 }
-
 .sv-tab:hover {
-  background: #2a2836;
-  color: #dcd8ec;
+  color: #943e1a;
 }
-
 .sv-tab.active {
-  background: #302b44;
-  color: #ece5ff;
-  border-color: #4c416e;
+  color: #a74c24;
   font-weight: 600;
-}
-
-.icon-tool-btn.active {
-  background-color: rgba(124, 58, 237, 0.2);
-  border-color: rgba(139, 92, 246, 0.42);
+  border-color: currentColor;
 }
 
 .context-menu {
@@ -606,27 +651,27 @@ onBeforeUnmount(() => {
   margin: 0;
   padding: 5px;
   list-style: none;
-  background-color: #27262f;
-  border: 1px solid #3f3d52;
+  background-color: #fffdf8;
+  border: 1px solid #e1dbd1;
   border-radius: 8px;
-  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 10px 32px rgba(48, 37, 24, 0.18);
 }
 
 .menu-item {
   padding: 6px 12px;
   font-size: 12px;
-  color: #e2e0ec;
+  color: #342b25;
   border-radius: 5px;
   cursor: pointer;
   user-select: none;
 }
 
 .menu-item:hover {
-  background-color: #3a3458;
+  background-color: #f8ebe0;
 }
 
 .menu-item.disabled {
-  color: #666472;
+  color: #807366;
   cursor: default;
 }
 
@@ -635,23 +680,18 @@ onBeforeUnmount(() => {
 }
 
 .menu-item.danger {
-  color: #f18f8f;
+  color: #b83d34;
 }
 
 .menu-item.danger:hover {
-  background-color: #4a292f;
-  color: #ffb3b3;
+  background-color: #fbe3db;
+  color: #b83d34;
 }
 
 .menu-divider {
   height: 1px;
   margin: 4px 6px;
-  background-color: #3a3947;
-}
-
-.today-btn {
-  color: #cfc4ff;
-  border-color: #4a4170;
+  background-color: #e1dbd1;
 }
 
 .icon-tool-btn {
@@ -672,13 +712,13 @@ onBeforeUnmount(() => {
 }
 
 .icon-tool-btn:hover:not(:disabled) {
-  background-color: rgba(255, 255, 255, 0.07);
-  border-color: rgba(255, 255, 255, 0.14);
+  background-color: rgba(95, 68, 40, 0.07);
+  border-color: rgba(95, 68, 40, 0.14);
 }
 
-/* 悬停时外层轮廓（继承 svg stroke）变亮白，带自己 stroke 属性的彩色符号保持原色 */
+/* 悬停时外层轮廓（继承 svg stroke）加深，带自己 stroke 属性的彩色符号保持原色 */
 .icon-tool-btn:hover:not(:disabled) svg {
-  stroke: #ffffff;
+  stroke: #8c3b1a;
 }
 
 .icon-tool-btn:disabled {
@@ -688,35 +728,10 @@ onBeforeUnmount(() => {
   cursor: not-allowed;
 }
 
-.tool-btn {
-  font-size: 11px;
-  padding: 4px 7px;
-  color: #c2c1cc;
-  background-color: #24242b;
-  border: 1px solid #30303a;
-  border-radius: 4px;
-  cursor: pointer;
-}
-
-.tool-btn:hover:not(:disabled) {
-  border-color: #8b7cf6;
-}
-
-.tool-btn.danger:hover:not(:disabled) {
-  border-color: #ef6461;
-  color: #ff9d9a;
-}
-
-.tool-btn:disabled {
-  color: #666571;
-  background-color: #1e1e24;
-  cursor: not-allowed;
-}
-
 .file-list {
   flex: 1;
   margin: 0;
-  padding: 6px 8px;
+  padding: 7px 11px;
   list-style: none;
   overflow-y: auto;
 }
@@ -725,13 +740,13 @@ onBeforeUnmount(() => {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 6px;
-  min-height: 26px;
+  gap: 8px;
+  min-height: 33px;
   padding-top: 3px;
   padding-bottom: 3px;
   padding-right: 10px;
   border-radius: 5px;
-  color: #c6c6ce;
+  color: #50473f;
   white-space: nowrap;
   overflow: hidden;
   cursor: pointer;
@@ -744,7 +759,7 @@ onBeforeUnmount(() => {
   top: 0;
   bottom: 0;
   width: 0;
-  border-left: 1px solid rgba(167, 139, 250, 0.22);
+  border-left: 1px solid #ded5c8;
   pointer-events: none;
 }
 
@@ -762,16 +777,17 @@ onBeforeUnmount(() => {
 }
 
 .file-item:hover {
-  background-color: rgba(255, 255, 255, 0.04);
+  background-color: rgba(95, 68, 40, 0.04);
 }
 
 .file-item.selected {
-  background-color: rgba(139, 124, 246, 0.18);
+  background-color: #ede5d9;
 }
 
 .file-item.active {
-  color: #ffffff;
-  background-color: rgba(139, 124, 246, 0.28);
+  font-weight: 600;
+  color: #813716;
+  background-color: #f3ddcd;
 }
 
 .tree-arrow {
@@ -781,7 +797,7 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #c3aef5;
+  color: #a74c24;
 }
 
 .tree-arrow svg {
@@ -797,11 +813,11 @@ onBeforeUnmount(() => {
 }
 
 .file-item:hover .tree-arrow {
-  color: #e6dcff;
+  color: #8c3b1a;
 }
 
 .tree-arrow.open {
-  color: #d5c2ff;
+  color: #a74c24;
 }
 
 .tree-arrow.open svg {
@@ -812,25 +828,15 @@ onBeforeUnmount(() => {
   padding: 8px 10px;
   font-size: 12px;
   line-height: 1.6;
-  color: #777582;
+  color: #807366;
 }
 
 .error-bar {
   padding: 6px 12px;
   font-size: 11px;
   line-height: 1.5;
-  color: #ff8a8a;
+  color: #b83d34;
   background-color: rgba(255, 80, 80, 0.08);
   border-top: 1px solid rgba(255, 80, 80, 0.2);
-}
-
-.sidebar-footer {
-  padding: 8px 12px;
-  font-size: 11px;
-  color: #777582;
-  border-top: 1px solid #25252c;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 </style>

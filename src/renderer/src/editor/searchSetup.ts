@@ -1,5 +1,5 @@
 // 界面层 · CodeMirror 6 编辑器内搜索/替换配置（纯 TS，不 import Vue、不碰 window.api）
-// 接入官方 @codemirror/search：Ctrl+F 顶部中文查找替换面板 + 快捷键 + 选中词高亮 + 深色面板样式。
+// 接入官方 @codemirror/search：Ctrl+F 顶部中文查找替换面板 + 快捷键 + 选中词高亮 + 暖纸面板样式。
 import { EditorState, Prec } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
@@ -20,64 +20,64 @@ export const SEARCH_ZH_PHRASES: Record<string, string> = {
   close: '关闭'
 }
 
-// 覆盖 @codemirror/search 默认浅色按钮与荧光青(#00ffff8a)/品红(#ff00ff8a)高亮色，融入 Cloudsidian 深色紫调主题
-const searchDarkTheme = Prec.high(
+// 查找面板与命中高亮沿用暖纸配色
+const searchPanelTheme = Prec.high(
   EditorView.theme(
     {
       '.cm-panels': {
-        backgroundColor: '#232329',
-        color: '#d4d4d8'
+        backgroundColor: '#f4f0e8',
+        color: '#50473f'
       },
       '.cm-panels.cm-panels-top': {
-        borderBottom: '1px solid #3a3848'
+        borderBottom: '1px solid #e1dbd1'
       },
       '.cm-panel.cm-search': {
-        backgroundColor: '#232329',
-        color: '#d4d4d8',
+        backgroundColor: '#f4f0e8',
+        color: '#50473f',
         padding: '6px 10px',
         fontSize: '12px'
       },
       '& .cm-panel.cm-search input.cm-textfield': {
-        backgroundColor: '#19191e',
-        color: '#f4f4f8',
-        border: '1px solid #3f3d52',
+        backgroundColor: '#fffdf8',
+        color: '#342b25',
+        border: '1px solid #e1dbd1',
         borderRadius: '4px',
         padding: '3px 7px',
         outline: 'none'
       },
       '& .cm-panel.cm-search input.cm-textfield:focus': {
-        borderColor: '#8b7cf6',
-        backgroundColor: '#16161b'
+        borderColor: '#a74c24',
+        backgroundColor: '#fffdf8'
       },
       '& .cm-panel.cm-search button.cm-button': {
         backgroundImage: 'none',
-        backgroundColor: '#2e2d39',
-        color: '#e4e4ec',
-        border: '1px solid #3f3d52',
+        backgroundColor: '#f4f0e8',
+        color: '#342b25',
+        border: '1px solid #e1dbd1',
         borderRadius: '4px',
         padding: '2px 8px',
         font: 'inherit',
         cursor: 'pointer'
       },
       '& .cm-panel.cm-search button.cm-button:hover': {
-        backgroundColor: '#3a3652',
-        borderColor: '#8b7cf6'
+        backgroundColor: '#f8ebe0',
+        borderColor: '#a74c24'
       },
       '& .cm-panel.cm-search label': {
-        color: '#c8c6d4',
+        color: '#50473f',
         cursor: 'pointer'
       },
       '& .cm-panel.cm-search input[type=checkbox]': {
-        accentColor: '#8b7cf6'
+        accentColor: '#a74c24'
       },
       '& .cm-panel.cm-search button[name=close]': {
-        color: '#b8b6c8',
+        color: '#695e54',
         backgroundColor: 'transparent',
         cursor: 'pointer',
         fontSize: '16px'
       },
       '& .cm-panel.cm-search button[name=close]:hover': {
-        color: '#ffffff',
+        color: '#8c3b1a',
         backgroundColor: 'transparent'
       },
       // 注意：EditorView.theme 不支持 &dark 选择器（只有 baseTheme 支持），写普通类名即可自动作用于本编辑器
@@ -86,14 +86,14 @@ const searchDarkTheme = Prec.high(
         borderRadius: '2px'
       },
       '.cm-searchMatch-selected': {
-        backgroundColor: 'rgba(167, 139, 250, 0.52)',
+        backgroundColor: 'rgba(183, 86, 39, 0.52)',
         borderRadius: '2px'
       },
       '.cm-selectionMatch': {
-        backgroundColor: 'rgba(167, 139, 250, 0.2)'
+        backgroundColor: 'rgba(183, 86, 39, 0.2)'
       }
     },
-    { dark: true }
+    { dark: false }
   )
 )
 
@@ -104,6 +104,6 @@ export function searchSetup(): Extension {
     highlightSelectionMatches(),
     EditorState.phrases.of(SEARCH_ZH_PHRASES),
     keymap.of(searchKeymap),
-    searchDarkTheme
+    searchPanelTheme
   ]
 }

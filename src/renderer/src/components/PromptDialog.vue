@@ -97,7 +97,7 @@ function onKeydown(e: KeyboardEvent): void {
 .modal-mask {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.5);
+  background: rgba(48, 37, 24, 0.18);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -107,24 +107,24 @@ function onKeydown(e: KeyboardEvent): void {
 .modal-card {
   width: 380px;
   padding: 20px 22px;
-  background: #27272e;
-  border: 1px solid #3c3b48;
+  background: #fffdf8;
+  border: 1px solid #e1dbd1;
   border-radius: 10px;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 16px 40px rgba(48, 37, 24, 0.12);
 }
 
 .modal-title {
   margin: 0 0 10px;
   font-size: 15px;
   font-weight: 600;
-  color: #f4f4f6;
+  color: #342b25;
 }
 
 .modal-message {
   margin: 0 0 14px;
   font-size: 12px;
   line-height: 1.7;
-  color: #b5b4c0;
+  color: #695e54;
   white-space: pre-wrap;
 }
 
@@ -134,15 +134,15 @@ function onKeydown(e: KeyboardEvent): void {
   margin-bottom: 16px;
   box-sizing: border-box;
   font-size: 13px;
-  color: #f0f0f5;
-  background: #1c1c21;
-  border: 1px solid #45435a;
+  color: #342b25;
+  background: #fffdf8;
+  border: 1px solid #e1dbd1;
   border-radius: 6px;
   outline: none;
 }
 
 .modal-input:focus {
-  border-color: #8b7cf6;
+  border-color: #a74c24;
 }
 
 .modal-actions {
@@ -155,15 +155,15 @@ function onKeydown(e: KeyboardEvent): void {
   padding: 6px 14px;
   font-size: 12px;
   border-radius: 6px;
-  border: 1px solid #45434f;
-  background: #33313c;
-  color: #dcddde;
+  border: 1px solid #e1dbd1;
+  background: #f4f0e8;
+  color: #50473f;
   cursor: pointer;
 }
 
 .btn.primary {
-  background: #7c6cf0;
-  border-color: #7c6cf0;
+  background: #a74c24;
+  border-color: #a74c24;
   color: #fff;
 }
 

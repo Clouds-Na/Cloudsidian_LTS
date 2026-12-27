@@ -10,7 +10,7 @@ import type { QuoteRevealMode } from '../../../shared/settings'
 const blockStyles = EditorView.baseTheme({
   '& .lp-heading': {
     fontWeight: '700',
-    color: '#f4f4fa'
+    color: '#342b25'
   },
   '& .lp-h1': {
     fontSize: '1.85em'
@@ -29,19 +29,19 @@ const blockStyles = EditorView.baseTheme({
   },
   '& .lp-h6': {
     fontSize: '1em',
-    color: '#b8b6c8'
+    color: '#695e54'
   },
   '& .lp-quote-line': {
-    borderLeft: '3px solid #8b7cf6',
-    backgroundColor: '#262430',
-    color: '#d2d0de',
+    borderLeft: '3px solid #a74c24',
+    backgroundColor: '#f8ebe0',
+    color: '#50473f',
     paddingLeft: '10px'
   },
   '& .lp-bullet': {
     display: 'inline-block',
     width: '1.2em',
     textAlign: 'center',
-    color: '#a88bfa',
+    color: '#a74c24',
     fontWeight: '700'
   }
 })

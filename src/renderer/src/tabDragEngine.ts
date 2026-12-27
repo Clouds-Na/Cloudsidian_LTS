@@ -84,11 +84,11 @@ export class TabDragEngine {
     st.display = 'flex'
     st.alignItems = 'center'
     st.gap = '6px'
-    st.backgroundColor = '#2c2c38'
-    st.color = '#f0f0f5'
-    st.border = '1px solid rgba(167, 139, 250, 0.6)'
+    st.backgroundColor = '#fffdf8'
+    st.color = '#342b25'
+    st.border = '1px solid rgba(183, 86, 39, 0.6)'
     st.borderRadius = '7px'
-    st.boxShadow = '0 10px 26px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(167, 139, 250, 0.25)'
+    st.boxShadow = '0 10px 26px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(183, 86, 39, 0.25)'
     st.fontSize = '12px'
     st.fontFamily = getComputedStyle(sourceEl).fontFamily
     st.zIndex = '9999'
@@ -124,7 +124,7 @@ export class TabDragEngine {
     closeHint.style.width = '18px'
     closeHint.style.textAlign = 'center'
     closeHint.style.fontSize = '14px'
-    closeHint.style.color = '#8c8a99'
+    closeHint.style.color = '#807366'
     card.appendChild(closeHint)
 
     document.body.appendChild(card)

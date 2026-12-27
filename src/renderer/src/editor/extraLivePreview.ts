@@ -106,7 +106,7 @@ const extraStyles = EditorView.baseTheme({
     width: '13px',
     height: '13px',
     boxSizing: 'border-box',
-    border: '1.5px solid #7d7a99',
+    border: '1.5px solid #807366',
     borderRadius: '3px',
     marginRight: '6px',
     verticalAlign: 'middle',
@@ -115,22 +115,23 @@ const extraStyles = EditorView.baseTheme({
     fontSize: '11px',
     fontWeight: '700',
     cursor: 'pointer',
-    backgroundColor: '#26252f'
+    backgroundColor: '#f4f0e8'
   },
   '& .lp-checkbox-checked': {
-    backgroundColor: '#7c68ee',
-    borderColor: '#8b7cf6',
+    backgroundColor: '#a74c24',
+    borderColor: '#a74c24',
     color: '#ffffff'
   },
   '& .lp-hr-widget': {
     display: 'inline-block',
     width: '100%',
     height: '1px',
-    backgroundColor: '#454450',
+    backgroundColor: '#e1dbd1',
     verticalAlign: 'middle'
   },
   '& .lp-codeblock-line': {
-    backgroundColor: '#25252e',
+    backgroundColor: '#282832',
+    color: '#e8e6e0',
     fontFamily: "Consolas, 'JetBrains Mono', monospace",
     fontSize: '13px',
     paddingLeft: '12px'

@@ -300,7 +300,7 @@ onBeforeUnmount(() => {
   position: fixed;
   inset: 0;
   z-index: 90; /* 低于 PromptDialog(100)：外部冲突弹窗可盖在设置上方；高于普通界面 */
-  background: rgba(0, 0, 0, 0.52);
+  background: rgba(48, 37, 24, 0.28);
 }
 
 .settings-modal {
@@ -312,20 +312,20 @@ onBeforeUnmount(() => {
   max-width: 94vw;
   height: 550px;
   max-height: 88vh;
-  background: #232229;
-  border: 1px solid #454159;
+  background: #fffdf8;
+  border: 1px solid #e1dbd1;
   border-radius: 12px;
   box-shadow: 0 22px 64px rgba(0, 0, 0, 0.55);
   display: flex;
   overflow: hidden;
-  color: #e6e3f2;
+  color: #342b25;
 }
 
 .settings-nav {
   width: 178px;
   flex-shrink: 0;
-  background: #1d1c24;
-  border-right: 1px solid #33303f;
+  background: #f4f0e8;
+  border-right: 1px solid #e1dbd1;
   padding: 16px 10px;
   display: flex;
   flex-direction: column;
@@ -335,7 +335,7 @@ onBeforeUnmount(() => {
 .settings-nav-title {
   font-size: 15px;
   font-weight: 700;
-  color: #f3f1fc;
+  color: #342b25;
   padding: 0 10px 14px;
 }
 
@@ -343,7 +343,7 @@ onBeforeUnmount(() => {
   padding: 8px 11px;
   border-radius: 7px;
   font-size: 12.5px;
-  color: #b7b3c8;
+  color: #695e54;
   cursor: pointer;
   margin-bottom: 3px;
   user-select: none;
@@ -351,21 +351,21 @@ onBeforeUnmount(() => {
 }
 
 .settings-nav-item:hover {
-  background: rgba(255, 255, 255, 0.04);
-  color: #eae6ff;
+  background: rgba(95, 68, 40, 0.04);
+  color: #342b25;
 }
 
 .settings-nav-item.active {
-  background: rgba(139, 124, 246, 0.2);
-  color: #ffffff;
+  background: rgba(183, 86, 39, 0.2);
+  color: #813716;
   font-weight: 600;
 }
 
 .settings-nav-foot {
   font-size: 10.5px;
-  color: #6f6c80;
+  color: #807366;
   padding: 10px 10px 0;
-  border-top: 1px solid #2b2936;
+  border-top: 1px solid #e1dbd1;
   line-height: 1.65;
 }
 
@@ -381,7 +381,7 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   padding: 14px 20px;
-  border-bottom: 1px solid #32303d;
+  border-bottom: 1px solid #f8ebe0;
   flex-shrink: 0;
 }
 
@@ -389,7 +389,7 @@ onBeforeUnmount(() => {
   margin: 0;
   font-size: 15px;
   font-weight: 700;
-  color: #f3f1fc;
+  color: #342b25;
 }
 
 .s-close {
@@ -398,15 +398,15 @@ onBeforeUnmount(() => {
   border-radius: 6px;
   border: none;
   background: transparent;
-  color: #a8a4bc;
+  color: #695e54;
   font-size: 20px;
   cursor: pointer;
   line-height: 1;
 }
 
 .s-close:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: #ffffff;
+  background: rgba(95, 68, 40, 0.08);
+  color: #813716;
 }
 
 .settings-body {
@@ -420,7 +420,7 @@ onBeforeUnmount(() => {
 }
 
 .settings-body::-webkit-scrollbar-thumb {
-  background: #3d3b4e;
+  background: #d2c7b9;
   border-radius: 4px;
 }
 
@@ -430,7 +430,7 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   gap: 18px;
   padding: 14px 0;
-  border-bottom: 1px solid #2e2c38;
+  border-bottom: 1px solid #e1dbd1;
 }
 
 .s-opt-row:last-child {
@@ -444,12 +444,12 @@ onBeforeUnmount(() => {
 .s-opt-name {
   font-size: 13px;
   font-weight: 600;
-  color: #ece9f8;
+  color: #342b25;
 }
 
 .s-opt-desc {
   font-size: 11.5px;
-  color: #9490a6;
+  color: #695e54;
   margin-top: 3px;
   line-height: 1.5;
 }
@@ -459,7 +459,7 @@ onBeforeUnmount(() => {
   width: 36px;
   height: 20px;
   border-radius: 999px;
-  background: #3d3b4a;
+  background: #d2c7b9;
   border: none;
   cursor: pointer;
   flex-shrink: 0;
@@ -480,7 +480,7 @@ onBeforeUnmount(() => {
 }
 
 .s-switch.on {
-  background: #7c68ee;
+  background: #a74c24;
 }
 
 .s-switch.on::after {
@@ -488,9 +488,9 @@ onBeforeUnmount(() => {
 }
 
 .s-select {
-  background: #19191e;
-  color: #ece9f8;
-  border: 1px solid #47435c;
+  background: #fffdf8;
+  color: #342b25;
+  border: 1px solid #e1dbd1;
   border-radius: 6px;
   padding: 5px 10px;
   font-size: 12px;
@@ -501,7 +501,7 @@ onBeforeUnmount(() => {
 }
 
 .s-select:focus {
-  border-color: #8b7cf6;
+  border-color: #a74c24;
 }
 
 .settings-footer {
@@ -509,9 +509,9 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   padding: 12px 20px;
-  border-top: 1px solid #32303d;
+  border-top: 1px solid #f8ebe0;
   flex-shrink: 0;
-  background: #202027;
+  background: #f4f0e8;
   gap: 10px;
 }
 
@@ -519,15 +519,15 @@ onBeforeUnmount(() => {
   font-size: 12px;
   padding: 6px 12px;
   border-radius: 6px;
-  background: #2c2938;
-  color: #d5c9f5;
-  border: 1px solid #47405f;
+  background: #f9f6ef;
+  color: #a74c24;
+  border: 1px solid #e1dbd1;
   cursor: pointer;
 }
 
 .s-btn-reset:hover {
-  border-color: #8b7cf6;
-  background: #363049;
+  border-color: #a74c24;
+  background: #f8ebe0;
 }
 
 .s-foot-r {
@@ -538,7 +538,7 @@ onBeforeUnmount(() => {
 
 .s-saved-hint {
   font-size: 11px;
-  color: #86d69d;
+  color: #20765f;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -550,7 +550,7 @@ onBeforeUnmount(() => {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #4ade80;
+  background: #20765f;
   display: inline-block;
 }
 
@@ -558,14 +558,14 @@ onBeforeUnmount(() => {
   font-size: 12px;
   padding: 6px 16px;
   border-radius: 6px;
-  background: #7c68ee;
-  color: #ffffff;
+  background: #a74c24;
+  color: #fff;
   border: none;
   cursor: pointer;
   font-weight: 600;
 }
 
 .s-btn-done:hover {
-  background: #8d7cf5;
+  background: #8c3b1a;
 }
 </style>

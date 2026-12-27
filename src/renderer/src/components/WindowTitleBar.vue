@@ -102,17 +102,21 @@ onBeforeUnmount(() => {
 <template>
   <header class="window-titlebar" data-window-titlebar="1">
     <!-- 左侧固定品牌标识（紫霄星环简化矢量 + Cloudsidian，固定不随标签变） -->
-    <div class="titlebar-brand" title="Cloudsidian">
-      <svg class="brand-logo" viewBox="0 0 1024 1024" width="18" height="18" aria-hidden="true">
+    <div
+      class="titlebar-brand"
+      :style="{ width: workspace.sidebarWidth + 'px' }"
+      title="Cloudsidian"
+    >
+      <svg class="brand-logo" viewBox="0 0 1024 1024" width="27" height="27" aria-hidden="true">
         <defs>
           <linearGradient id="wtb-ring-grad" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stop-color="#38BDF8" />
-            <stop offset="50%" stop-color="#FDE68A" />
-            <stop offset="100%" stop-color="#F472B6" />
+            <stop offset="0%" stop-color="#9e4320" />
+            <stop offset="50%" stop-color="#c37143" />
+            <stop offset="100%" stop-color="#a44524" />
           </linearGradient>
           <linearGradient id="wtb-cloud-grad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#FFFFFF" />
-            <stop offset="100%" stop-color="#DDD6FE" />
+            <stop offset="0%" stop-color="#edd6c9" />
+            <stop offset="100%" stop-color="#bd7558" />
           </linearGradient>
         </defs>
         <ellipse
@@ -163,15 +167,15 @@ onBeforeUnmount(() => {
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none">
             <path
               d="M14 2.8H6.5c-.8 0-1.5.7-1.5 1.5v15.4c0 .8.7 1.5 1.5 1.5h11c.8 0 1.5-.7 1.5-1.5V8.3z"
-              fill="#60a5fa"
+              fill="currentColor"
               fill-opacity="0.12"
-              stroke="#60a5fa"
+              stroke="currentColor"
               stroke-width="1.7"
               stroke-linejoin="round"
             />
             <path
               d="M14 2.8v5.5h5.5M8.2 12.8h7.6"
-              stroke="#60a5fa"
+              stroke="currentColor"
               stroke-width="1.6"
               stroke-linecap="round"
             />
@@ -282,24 +286,25 @@ onBeforeUnmount(() => {
 <style scoped>
 /* 通栏本身默认 no-drag，只让指定拖拽空白区 drag，其余子控件全部显式 no-drag */
 .window-titlebar {
-  height: 38px;
+  height: 46px;
   flex-shrink: 0;
   display: flex;
   align-items: stretch;
-  background-color: #19191d;
-  border-bottom: 1px solid #2c2c33;
+  background-color: #ebe6dc;
+  border-bottom: 1px solid #e1dbd1;
   -webkit-app-region: no-drag;
   user-select: none;
 }
 
 .titlebar-brand {
+  max-width: 45vw;
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 0 12px 0 12px;
+  padding: 0 17px;
   flex-shrink: 0;
   -webkit-app-region: no-drag;
-  border-right: 1px solid #26252f;
+  border-right: 1px solid #f4f0e8;
 }
 
 .brand-logo {
@@ -308,9 +313,9 @@ onBeforeUnmount(() => {
 }
 
 .brand-name {
-  font-size: 12px;
+  font-size: 17px;
   font-weight: 600;
-  color: #dcd6f2;
+  color: #50473f;
   letter-spacing: 0.2px;
   white-space: nowrap;
 }
@@ -332,7 +337,7 @@ onBeforeUnmount(() => {
   display: none;
 }
 
-/* F-73 激活外框：常驻 1px 透明 border 占位，激活只改颜色不改宽度，切换标签文字零跳动 */
+/* 固定边框占位，激活时只变颜色，避免拖动时宽度跳变。 */
 .tab {
   display: flex;
   align-items: center;
@@ -340,32 +345,34 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
   min-width: 120px;
   max-width: 210px;
-  margin: 4px 0;
+  margin: 6px 0 0;
   padding: 0 8px 0 11px;
-  color: #9b9aa6;
+  color: #695e54;
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: 9px 9px 0 0;
   box-sizing: border-box;
-  font-size: 12px;
+  font-size: 13px;
   cursor: pointer;
   user-select: none;
   -webkit-app-region: no-drag;
 }
 
 .tab:hover {
-  background-color: rgba(255, 255, 255, 0.04);
+  background-color: rgba(95, 68, 40, 0.04);
 }
 
 .tab.active {
-  color: #f0f0f5;
-  background-color: #2b2b36;
-  border-color: rgba(139, 124, 246, 0.85);
+  color: #923d18;
+  background-color: #fffdf8;
+  border-color: #e1dbd1;
+  border-bottom-color: transparent;
+  box-shadow: inset 0 2px #ad5025;
 }
 
 /* F-74 流内半透明占位槽（真正的跟手卡片由 body 下顶层浮层绘制，不被本容器 overflow 裁剪） */
 .tab.drag-placeholder {
-  background-color: rgba(139, 124, 246, 0.1);
-  border-color: rgba(139, 124, 246, 0.28);
+  background-color: rgba(183, 86, 39, 0.1);
+  border-color: rgba(183, 86, 39, 0.28);
   opacity: 0.55;
 }
 
@@ -393,7 +400,7 @@ onBeforeUnmount(() => {
   border: none;
   border-radius: 4px;
   background: transparent;
-  color: #8c8a99;
+  color: #807366;
   font-size: 14px;
   line-height: 1;
   cursor: pointer;
@@ -401,13 +408,13 @@ onBeforeUnmount(() => {
 }
 
 .tab-close:hover {
-  background-color: rgba(255, 255, 255, 0.12);
-  color: #ffffff;
+  background-color: rgba(95, 68, 40, 0.12);
+  color: #813716;
 }
 
 .dirty-dot {
   font-size: 10px;
-  color: #a88bfa;
+  color: #a74c24;
 }
 
 .titlebar-drag-space {
@@ -432,34 +439,34 @@ onBeforeUnmount(() => {
   gap: 6px;
   padding: 2px 10px;
   font-size: 11px;
-  color: #a3a2ae;
-  background-color: #26262e;
-  border: 1px solid #34343e;
+  color: #695e54;
+  background-color: #f4f0e8;
+  border: 1px solid #e1dbd1;
   border-radius: 12px;
   cursor: pointer;
   -webkit-app-region: no-drag;
 }
 
 .mode-btn:hover {
-  background-color: #2e2e38;
-  color: #e0dff0;
+  background-color: #f4f0e8;
+  color: #50473f;
 }
 
 .mode-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background-color: #6d6b78;
+  background-color: #807366;
 }
 
 .mode-btn.active {
-  color: #d8d2fa;
-  border-color: #544894;
-  background-color: #2a263d;
+  color: #a74c24;
+  border-color: #dec0a8;
+  background-color: #f8ebe0;
 }
 
 .mode-btn.active .mode-dot {
-  background-color: #a88bfa;
+  background-color: #a74c24;
 }
 
 /* 样式 1：经典直角贴边按钮 */
@@ -478,7 +485,7 @@ onBeforeUnmount(() => {
   border: none;
   border-radius: 0;
   background: transparent;
-  color: #d2cce6;
+  color: #50473f;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -490,12 +497,12 @@ onBeforeUnmount(() => {
 }
 
 .win-btn:hover {
-  background-color: rgba(255, 255, 255, 0.1);
-  color: #ffffff;
+  background-color: rgba(95, 68, 40, 0.1);
+  color: #813716;
 }
 
 .win-btn.close-btn:hover {
   background-color: #e81123;
-  color: #ffffff;
+  color: #fff;
 }
 </style>

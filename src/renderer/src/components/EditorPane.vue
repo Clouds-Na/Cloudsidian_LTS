@@ -328,21 +328,21 @@ function toggleLivePreview(): void {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  background-color: #1e1e22;
+  background-color: #fffdf8;
 }
 
 .pane-header {
-  height: 32px;
+  height: 41px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   padding: 0 16px;
-  font-size: 12px;
-  color: #a3a2ae;
-  background-color: #212126;
-  border-bottom: 1px solid #2a2a31;
+  font-size: 13px;
+  color: #695e54;
+  background-color: #fffdf8;
+  border-bottom: 1px solid #e7e0d6;
 }
 
 .breadcrumb {
@@ -356,18 +356,18 @@ function toggleLivePreview(): void {
 }
 
 .crumb-sep {
-  color: #5f5d6e;
+  color: #807366;
   flex-shrink: 0;
 }
 
 .crumb-dir {
-  color: #8d8b9c;
+  color: #807366;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .crumb-current {
-  color: #dcdae8;
+  color: #50473f;
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -378,35 +378,35 @@ function toggleLivePreview(): void {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 2px 10px;
-  font-size: 11px;
-  color: #a3a2ae;
-  background-color: #26262e;
-  border: 1px solid #34343e;
+  padding: 4px 11px;
+  font-size: 12px;
+  color: #695e54;
+  background-color: #f4f0e8;
+  border: 1px solid #e1dbd1;
   border-radius: 12px;
   cursor: pointer;
 }
 
 .mode-btn:hover {
-  background-color: #2e2e38;
-  color: #e0dff0;
+  background-color: #f4f0e8;
+  color: #50473f;
 }
 
 .mode-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background-color: #6d6b78;
+  background-color: #807366;
 }
 
 .mode-btn.active {
-  color: #d8d2fa;
-  border-color: #544894;
-  background-color: #2a263d;
+  color: #a74c24;
+  border-color: #dec0a8;
+  background-color: #f8ebe0;
 }
 
 .mode-btn.active .mode-dot {
-  background-color: #a88bfa;
+  background-color: #a74c24;
 }
 
 .editor-host-wrap {
@@ -426,11 +426,11 @@ function toggleLivePreview(): void {
 
 .editor-host :deep(.cm-editor) {
   height: 100%;
-  background-color: #1e1e22;
+  background-color: #fffdf8;
 }
 
 .editor-host :deep(.cm-gutters) {
-  background-color: #1b1b1f;
+  background-color: #f9f6ef;
 }
 
 .editor-placeholder {
@@ -439,7 +439,7 @@ function toggleLivePreview(): void {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #6d6b78;
+  color: #807366;
   font-size: 14px;
   pointer-events: none;
 }

@@ -10,6 +10,8 @@ body,
 }
 
 body {
+  color-scheme: light;
+  scrollbar-color: #d3cabe transparent;
   font-family:
     system-ui,
     -apple-system,
@@ -17,8 +19,22 @@ body {
     'Microsoft YaHei',
     sans-serif;
   font-size: 13px;
-  background-color: #1e1e22;
-  color: #dcddde;
+  background-color: #fffdf8;
+  color: #50473f;
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
+}
+
+* {
+  scrollbar-width: thin;
+}
+button,
+input,
+select {
+  font-family: inherit;
+  accent-color: #a74c24;
+}
+button:focus-visible {
+  outline: 2px solid #b7653d;
+  outline-offset: -2px;
 }

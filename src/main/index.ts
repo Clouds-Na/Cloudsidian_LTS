@@ -65,7 +65,7 @@ async function createWindow(userDataDir: string): Promise<void> {
     minHeight: MIN_WINDOW_HEIGHT,
     // F-57：无边框全自绘一体化顶栏（去掉系统白色标题栏，顶栏由界面 WindowTitleBar 绘制）
     frame: false,
-    backgroundColor: '#1b1b22',
+    backgroundColor: '#fffdf8',
     show: false,
     autoHideMenuBar: true,
     // Windows 与 Linux 都显式指定窗口图标（脚手架原本只在 Linux 传，导致 Windows 任务栏一直用默认原子图标）

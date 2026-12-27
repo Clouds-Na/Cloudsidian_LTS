@@ -14,10 +14,14 @@ import {
   highlightActiveLine
 } from '@codemirror/view'
 import { history, defaultKeymap, historyKeymap } from '@codemirror/commands'
-import { bracketMatching } from '@codemirror/language'
+import {
+  bracketMatching,
+  syntaxHighlighting,
+  defaultHighlightStyle,
+  HighlightStyle
+} from '@codemirror/language'
 import { markdown, markdownKeymap } from '@codemirror/lang-markdown'
 import { GFM } from '@lezer/markdown'
-import { oneDark } from '@codemirror/theme-one-dark'
 import { searchSetup } from './searchSetup'
 import { smartEnterContinue } from './enterContinue'
 
@@ -31,12 +35,22 @@ export interface EditorExtensionHandlers {
   onSave: () => void
 }
 
-// 与应用深色面板融合的编辑器外观覆盖（叠加在 oneDark 之上，保留其语法高亮色）
+// 默认浅色高亮同时给标题和链接加下划线。标题沿用原有粗体层级。
+const markdownStyle = HighlightStyle.define(
+  defaultHighlightStyle.specs.map((rule) =>
+    rule.fontWeight === 'bold' && rule.textDecoration === 'underline'
+      ? { ...rule, textDecoration: 'none' }
+      : rule
+  )
+)
+
+// 保持编辑器全宽和原有滚动机制，使用浅色 Markdown 高亮。
 const panelTheme = EditorView.theme(
   {
     '&': {
       height: '100%',
-      backgroundColor: '#1e1e22',
+      color: '#40372f',
+      backgroundColor: '#fffdf8',
       fontSize: '14px'
     },
     '.cm-content, .cm-gutter': {
@@ -44,26 +58,30 @@ const panelTheme = EditorView.theme(
     },
     '.cm-content': {
       padding: '16px 0',
-      caretColor: '#a88bfa'
+      caretColor: '#a74c24'
     },
     '.cm-gutters': {
-      backgroundColor: '#1b1b1f',
-      color: '#6d6b78',
+      backgroundColor: '#f9f6ef',
+      color: '#807366',
       border: 'none',
       paddingLeft: '4px'
     },
     '.cm-activeLineGutter': {
-      backgroundColor: '#25252d',
-      color: '#c8c6d4'
+      backgroundColor: '#e1dbd1',
+      color: '#50473f'
     },
     '.cm-activeLine': {
-      backgroundColor: '#26262e66'
+      backgroundColor: '#f7f1e9'
+    },
+    '.cm-cursor, .cm-dropCursor': { borderLeftColor: '#a74c24' },
+    '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection': {
+      backgroundColor: 'rgba(207, 129, 64, 0.34)'
     },
     '.cm-scroller': {
       overflow: 'auto',
       lineHeight: '1.75',
       scrollbarWidth: 'thin',
-      scrollbarColor: '#3d3b4e transparent'
+      scrollbarColor: '#d2c7b9 transparent'
     },
     '& .cm-scroller::-webkit-scrollbar': {
       width: '8px',
@@ -73,13 +91,13 @@ const panelTheme = EditorView.theme(
       backgroundColor: 'transparent'
     },
     '& .cm-scroller::-webkit-scrollbar-thumb': {
-      backgroundColor: '#3d3b4e',
+      backgroundColor: '#d2c7b9',
       borderRadius: '999px',
       border: '2px solid transparent',
       backgroundClip: 'padding-box'
     },
     '& .cm-scroller::-webkit-scrollbar-thumb:hover': {
-      backgroundColor: '#5b5680',
+      backgroundColor: '#807366',
       backgroundClip: 'padding-box'
     },
     '& .cm-scroller::-webkit-scrollbar-corner': {
@@ -89,7 +107,7 @@ const panelTheme = EditorView.theme(
       outline: 'none'
     }
   },
-  { dark: true }
+  { dark: false }
 )
 
 /**
@@ -160,7 +178,7 @@ export function createEditorExtensions(
     highlightActiveLine(),
     // 软换行（显示层折行，不在磁盘 Markdown 里插入换行符；用 Compartment 支持设置热切）
     lineWrapCompartment.of(lineWrapEnabled ? EditorView.lineWrapping : []),
-    // Ctrl+F 查找替换面板、中文短语与深色主题（自带 searchKeymap）
+    // Ctrl+F 查找替换面板、中文短语与暖纸配色（自带 searchKeymap）
     searchSetup(),
     // 智能回车：markdown() 默认会用 Prec.high 挂载官方 markdownKeymap（会盖过普通 keymap），
     // 因此在下方 markdown({ addKeymap: false }) 关闭自动挂载，改为在这里显式合并：
@@ -172,7 +190,7 @@ export function createEditorExtensions(
     ]),
     keymap.of([...historyKeymap, ...defaultKeymap]),
     markdown({ extensions: [GFM], addKeymap: false }),
-    oneDark,
+    syntaxHighlighting(markdownStyle),
     panelTheme,
     EditorView.updateListener.of((update) => {
       if (update.docChanged) {

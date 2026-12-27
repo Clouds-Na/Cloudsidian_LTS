@@ -189,10 +189,10 @@ function onInputKeydown(e: KeyboardEvent): void {
   transform: translateX(-50%);
   width: 540px;
   max-width: 88vw;
-  background-color: #24242b;
-  border: 1px solid #3d3b4f;
+  background-color: #f4f0e8;
+  border: 1px solid #e1dbd1;
   border-radius: 10px;
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 16px 48px rgba(48, 37, 24, 0.18);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -203,15 +203,15 @@ function onInputKeydown(e: KeyboardEvent): void {
   box-sizing: border-box;
   border: none;
   outline: none;
-  background-color: #1e1e24;
-  color: #f0eff7;
+  background-color: #fffdf8;
+  color: #342b25;
   font-size: 14px;
   padding: 13px 16px;
-  border-bottom: 1px solid #353442;
+  border-bottom: 1px solid #e1dbd1;
 }
 
 .quick-open-input::placeholder {
-  color: #777586;
+  color: #807366;
 }
 
 .quick-open-list {
@@ -230,13 +230,13 @@ function onInputKeydown(e: KeyboardEvent): void {
   padding: 8px 12px;
   border-radius: 6px;
   cursor: pointer;
-  color: #d8d6e3;
+  color: #50473f;
   font-size: 13px;
 }
 
 .quick-open-item.is-active {
-  background-color: #383252;
-  color: #ffffff;
+  background-color: #f8ebe0;
+  color: #813716;
 }
 
 .item-name {
@@ -251,8 +251,8 @@ function onInputKeydown(e: KeyboardEvent): void {
 
 .recent-tag {
   font-size: 10px;
-  color: #b7a8ff;
-  background-color: rgba(139, 124, 246, 0.16);
+  color: #a74c24;
+  background-color: rgba(183, 86, 39, 0.16);
   padding: 1px 5px;
   border-radius: 4px;
   flex-shrink: 0;
@@ -260,7 +260,7 @@ function onInputKeydown(e: KeyboardEvent): void {
 
 .item-dir {
   font-size: 11px;
-  color: #8a8899;
+  color: #807366;
   flex-shrink: 0;
   max-width: 45%;
   overflow: hidden;
@@ -271,7 +271,7 @@ function onInputKeydown(e: KeyboardEvent): void {
 .quick-open-empty {
   padding: 22px 16px;
   text-align: center;
-  color: #8d8b9c;
+  color: #807366;
   font-size: 13px;
 }
 
@@ -280,8 +280,8 @@ function onInputKeydown(e: KeyboardEvent): void {
   justify-content: space-between;
   padding: 7px 14px;
   font-size: 11px;
-  color: #8a8898;
-  background-color: #1d1d23;
-  border-top: 1px solid #32313e;
+  color: #807366;
+  background-color: #f4f0e8;
+  border-top: 1px solid #e1dbd1;
 }
 </style>

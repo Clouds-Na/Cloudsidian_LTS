@@ -17,19 +17,19 @@ const lpStyles = EditorView.baseTheme({
   '& .lp-code': {
     fontFamily: "Consolas, 'JetBrains Mono', monospace",
     fontSize: '0.92em',
-    backgroundColor: '#2c2c37',
-    color: '#ecd7a1',
+    backgroundColor: '#f9f6ef',
+    color: '#814116',
     borderRadius: '4px',
     padding: '1px 4px'
   },
   '& .lp-strike': {
     textDecoration: 'line-through',
-    color: '#9b99a8'
+    color: '#695e54'
   },
   // F-43 高亮荧光笔（用户定稿方案 A 柔雾琥珀黄）：不设 padding 使光标显隐 == 时文字间距零跳动
   '& .lp-highlight': {
     backgroundColor: 'rgba(250, 204, 21, 0.22)',
-    color: '#fde68a',
+    color: '#814116',
     borderRadius: '3px'
   }
 })
