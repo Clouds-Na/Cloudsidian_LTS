@@ -144,7 +144,7 @@ function onInputKeydown(e: KeyboardEvent): void {
       />
 
       <div v-if="!workspace.rootPath" class="quick-open-empty">
-        请先点击左上角「切换仓库」打开一个本地文件夹
+        请先点击左下角「打开仓库」打开一个本地文件夹
       </div>
       <div v-else-if="displayItems.length === 0" class="quick-open-empty">没有找到匹配的笔记</div>
 

@@ -158,6 +158,8 @@ export interface AppStateFile {
   lastNotePath?: string | null
   /** 左侧栏宽度（像素，用户拖拽松手时持久化） */
   sidebarWidth?: number
+  /** 左侧栏是否收起（F-79，布尔） */
+  sidebarCollapsed?: boolean
   /** 应用设置（独立子对象存储，合并写不触碰兄弟顶层字段） */
   settings?: Partial<AppSettings>
   /** 窗口普通状态安全位置与尺寸 + 最大化标记（F-37，独立字段合并写） */

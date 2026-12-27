@@ -69,11 +69,16 @@ export async function rememberLastNote(
 }
 
 /**
- * 侧边栏宽度合法化：非有限数字回退默认 248（F-75 定稿参考宽度），合法数字取整并夹紧在 160~600（纯函数，便于单测）。
+ * 侧边栏宽度合法化：非有限数字回退默认 232（F-76 定稿参考宽度，F-75 时为 248），合法数字取整并夹紧在 160~600（纯函数，便于单测）。
  */
-export function normalizeSidebarWidth(raw: unknown, fallback = 248): number {
+export function normalizeSidebarWidth(raw: unknown, fallback = 232): number {
   if (typeof raw !== 'number' || !Number.isFinite(raw)) return fallback
   return Math.max(160, Math.min(600, Math.round(raw)))
+}
+
+/** 侧边栏收起状态合法化：仅布尔生效，非布尔回退 fallback（纯函数）。 */
+export function normalizeSidebarCollapsed(raw: unknown, fallback = false): boolean {
+  return typeof raw === 'boolean' ? raw : fallback
 }
 
 /** 记忆侧栏宽度：合并写入全局配置文件，绝不覆盖 lastVaultPath / lastNotePath 等兄弟字段 */
@@ -82,6 +87,20 @@ export async function rememberSidebarWidth(width: number, userDataDir: string): 
   currentStateFilePath = stateFile
   const normalized = normalizeSidebarWidth(width)
   await updateAppState(stateFile, { sidebarWidth: normalized })
+  return normalized
+}
+
+/**
+ * 记忆左侧栏收起状态：合并写入全局配置顶层 sidebarCollapsed（F-79），不动 sidebarWidth 等兄弟字段。
+ */
+export async function rememberSidebarCollapsed(
+  collapsed: boolean,
+  userDataDir: string
+): Promise<boolean> {
+  const stateFile = join(userDataDir, STATE_FILE_NAME)
+  currentStateFilePath = stateFile
+  const normalized = normalizeSidebarCollapsed(collapsed)
+  await updateAppState(stateFile, { sidebarCollapsed: normalized })
   return normalized
 }
 
@@ -112,6 +131,7 @@ export async function saveSettingsInState(
 export async function getCurrentVaultState(): Promise<VaultState> {
   const appState = currentStateFilePath ? await readAppState(currentStateFilePath) : {}
   const savedSidebarWidth = normalizeSidebarWidth(appState.sidebarWidth)
+  const savedSidebarCollapsed = normalizeSidebarCollapsed(appState.sidebarCollapsed)
   const settings = normalizeSettings(appState.settings)
 
   if (!currentRootPath) {
@@ -120,6 +140,7 @@ export async function getCurrentVaultState(): Promise<VaultState> {
       nodes: [],
       lastNotePath: null,
       sidebarWidth: savedSidebarWidth,
+      sidebarCollapsed: savedSidebarCollapsed,
       settings
     }
   }
@@ -130,6 +151,7 @@ export async function getCurrentVaultState(): Promise<VaultState> {
       nodes: [],
       lastNotePath: null,
       sidebarWidth: savedSidebarWidth,
+      sidebarCollapsed: savedSidebarCollapsed,
       settings
     }
   }
@@ -155,6 +177,7 @@ export async function getCurrentVaultState(): Promise<VaultState> {
     nodes,
     lastNotePath: validLastNote,
     sidebarWidth: savedSidebarWidth,
+    sidebarCollapsed: savedSidebarCollapsed,
     settings
   }
 }

@@ -7,6 +7,7 @@ import {
   closeTabAction,
   focusEditor,
   reorderTabsAction,
+  toggleSidebarCollapsedAction,
   updateSettingAction,
   workspace
 } from '../workspace'
@@ -106,6 +107,32 @@ onBeforeUnmount(() => {
 <template>
   <header class="window-titlebar" data-window-titlebar="1">
     <!-- 左侧固定品牌标识（紫霄星环简化矢量 + Cloudsidian，固定不随标签变） -->
+    <button
+      class="sidebar-toggle-btn"
+      :class="{ 'is-collapsed': workspace.sidebarCollapsed }"
+      type="button"
+      :title="workspace.sidebarCollapsed ? '展开左侧栏 (Ctrl+B)' : '收起左侧栏 (Ctrl+B)'"
+      aria-label="切换左侧栏显示"
+      :aria-expanded="!workspace.sidebarCollapsed"
+      data-action="toggle-sidebar"
+      @click="toggleSidebarCollapsedAction"
+    >
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <g class="sidebar-toggle-icon-inner">
+          <rect
+            x="3.5"
+            y="4.5"
+            width="17"
+            height="15"
+            rx="2.6"
+            stroke="currentColor"
+            stroke-width="1.7"
+          />
+          <rect x="5.7" y="6.7" width="4.3" height="10.6" rx="1.2" fill="currentColor" />
+        </g>
+      </svg>
+    </button>
+
     <div class="titlebar-brand" title="Cloudsidian">
       <svg class="brand-logo" viewBox="0 0 1024 1024" width="18" height="18" aria-hidden="true">
         <defs>
@@ -576,5 +603,42 @@ onBeforeUnmount(() => {
 .win-btn.close-btn:hover {
   background-color: var(--win-close-hover-bg);
   color: var(--text-on-accent);
+}
+
+/* F-79 左栏整体收缩开关（顶栏最左常驻，no-drag 防误拖窗口，镜像翻转图标） */
+.sidebar-toggle-btn {
+  flex-shrink: 0;
+  align-self: center;
+  width: 28px;
+  height: 28px;
+  margin: 0 4px 0 8px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--icon-primary);
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
+}
+
+.sidebar-toggle-btn:hover {
+  background-color: var(--bg-hover);
+  color: var(--text-1);
+}
+
+.sidebar-toggle-icon-inner {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+  transition: transform 0.18s ease;
+}
+
+.sidebar-toggle-btn.is-collapsed .sidebar-toggle-icon-inner {
+  transform: scaleX(-1);
 }
 </style>

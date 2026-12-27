@@ -9,6 +9,7 @@ import {
   openVault,
   rememberLastNote,
   rememberSidebarWidth,
+  rememberSidebarCollapsed,
   saveSettingsInState
 } from '../services/vaultService'
 import { startWatchService } from '../services/watchService'
@@ -66,6 +67,16 @@ export function registerVaultIpc(userDataDir: string): void {
     }
     return rememberSidebarWidth(width, userDataDir)
   })
+
+  ipcMain.handle(
+    VAULT_IPC.saveSidebarCollapsed,
+    async (_event, collapsed: unknown): Promise<boolean> => {
+      if (typeof collapsed !== 'boolean') {
+        throw new Error('sidebarCollapsed 参数必须是布尔值')
+      }
+      return rememberSidebarCollapsed(collapsed, userDataDir)
+    }
+  )
 
   // 通用设置合并保存：具体内容校验在业务层 settingsRules / saveSettingsInState 完成，返回完整最新设置
   ipcMain.handle(VAULT_IPC.saveSettings, async (_event, patch: unknown): Promise<AppSettings> => {

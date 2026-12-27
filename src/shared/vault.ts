@@ -9,6 +9,7 @@ export const VAULT_IPC = {
   getCurrent: 'vault:getCurrent',
   rememberNote: 'vault:rememberNote',
   saveSidebarWidth: 'vault:saveSidebarWidth',
+  saveSidebarCollapsed: 'vault:saveSidebarCollapsed',
   saveSettings: 'vault:saveSettings'
 } as const
 
@@ -52,6 +53,8 @@ export interface VaultState {
   lastNotePath?: string | null
   /** 已持久化的左侧栏宽度（合法像素值） */
   sidebarWidth?: number
+  /** 已持久化的左侧栏收起状态（F-79，默认 false 展开） */
+  sidebarCollapsed?: boolean
   /** 已校验规范化的应用设置（当前共 12 项，见 shared/settings.ts） */
   settings: AppSettings
 }
@@ -88,6 +91,7 @@ export interface VaultApi extends WindowControlApi {
   getCurrentVault: () => Promise<VaultState>
   rememberLastNote: (fullPath: string | null) => Promise<void>
   saveSidebarWidth: (width: number) => Promise<number>
+  saveSidebarCollapsed: (collapsed: boolean) => Promise<boolean>
   /** 合并保存设置 patch 并返回规范化后的完整最新设置 */
   saveSettings: (patch: Partial<AppSettings>) => Promise<AppSettings>
   onVaultExternalEvent: (callback: (event: ExternalVaultEvent) => void) => () => void

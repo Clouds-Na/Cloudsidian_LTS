@@ -107,6 +107,8 @@
   --small-btn-fg: #b54e31;
   --small-btn-border: #e3d5c8;
   --small-btn-hover-border: #d97757;
+  /* F-76 左下角仓库名字色（浅色暖墨黑） */
+  --vault-name-fg: #1f1d1a;
   --seg-bg: #e7e3d9;
   --seg-tab-fg: #7c756a;
   --seg-tab-hover-bg: rgba(255, 255, 255, 0.5);
@@ -392,6 +394,8 @@
   --small-btn-fg: #eb8c6d;
   --small-btn-border: #4a3f38;
   --small-btn-hover-border: #d97757;
+  /* F-76 左下角仓库名字色（暗色浅米白保证可读） */
+  --vault-name-fg: #ece8e0;
   --seg-bg: #2a2825;
   --seg-tab-fg: #a39c90;
   --seg-tab-hover-bg: rgba(255, 255, 255, 0.05);

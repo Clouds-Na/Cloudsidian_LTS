@@ -91,14 +91,15 @@ export const workspace = reactive({
   activeFilePath: null as string | null,
   /** 正在打开（读盘）请求计数，供兼容属性 loadingNote 使用 */
   openingCount: 0,
-  /** 切换仓库两段式流程进行中标记（防连点重入，并用于禁用切换按钮） */
+  /** 切换仓库两段式流程进行中标记（防连点重入，并用于禁用左下角仓库入口） */
   switchingVault: false,
   tabs: [] as NoteTab[],
   errorText: '',
   expandedPaths: [] as string[],
   recentPaths: [] as string[],
   /** 左侧文件栏宽度（像素）：启动时从全局配置恢复，拖拽中仅改内存，松手才持久化 */
-  sidebarWidth: 248,
+  sidebarWidth: 232,
+  sidebarCollapsed: false,
   // —— 设置面板 12 项状态（F-40 起，含 F-75 colorMode 明暗外观；启动从全局配置恢复并持久化）——
   livePreviewEnabled: DEFAULT_SETTINGS.livePreviewEnabled,
   lineWrapEnabled: DEFAULT_SETTINGS.lineWrapEnabled,
@@ -410,6 +411,9 @@ export async function loadWorkspace(): Promise<void> {
     if (typeof state.sidebarWidth === 'number' && Number.isFinite(state.sidebarWidth)) {
       workspace.sidebarWidth = Math.max(160, Math.min(600, Math.round(state.sidebarWidth)))
     }
+    if (typeof state.sidebarCollapsed === 'boolean') {
+      workspace.sidebarCollapsed = state.sidebarCollapsed
+    }
     // 第一阶段重启恢复：只恢复最后激活的 1 篇笔记作为首个标签（受 restoreLastNote 开关控制）
     if (state.lastNotePath && workspace.restoreLastNote) {
       await openNoteAction(state.lastNotePath)
@@ -417,6 +421,15 @@ export async function loadWorkspace(): Promise<void> {
   } catch (e) {
     workspace.errorText = errMsg(e)
   }
+}
+
+/** 切换左侧栏收起/展开（F-79）：只切显示宽度，不动编辑器与侧栏宽度值，异步持久化顶层 sidebarCollapsed */
+export function toggleSidebarCollapsedAction(): void {
+  workspace.sidebarCollapsed = !workspace.sidebarCollapsed
+  const next = workspace.sidebarCollapsed
+  void window.api.saveSidebarCollapsed(next).catch((e: unknown) => {
+    console.warn('[sidebar] 保存侧栏收起状态失败:', e)
+  })
 }
 
 // ---------- F-40 设置面板：状态读写、即时生效、乐观更新失败回滚与持久化 ----------

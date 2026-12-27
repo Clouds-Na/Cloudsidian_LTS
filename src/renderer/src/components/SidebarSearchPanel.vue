@@ -237,7 +237,7 @@ function onInputKeydown(e: KeyboardEvent): void {
       </div>
 
       <div v-if="!workspace.rootPath" class="sp-empty">
-        尚未打开仓库。<br />点击左上方「切换仓库」选择本地文件夹后即可全局搜索。
+        尚未打开仓库。<br />点击下方「打开仓库」选择本地文件夹后即可全局搜索。
       </div>
       <div v-else-if="!globalSearchState.query.trim()" class="sp-empty">
         输入关键词立即搜索全部 .md 笔记正文<br />

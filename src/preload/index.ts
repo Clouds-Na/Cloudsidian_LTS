@@ -24,6 +24,8 @@ const api: VaultApi = {
     ipcRenderer.invoke(VAULT_IPC.rememberNote, fullPath),
   saveSidebarWidth: (width: number): Promise<number> =>
     ipcRenderer.invoke(VAULT_IPC.saveSidebarWidth, width),
+  saveSidebarCollapsed: (collapsed: boolean): Promise<boolean> =>
+    ipcRenderer.invoke(VAULT_IPC.saveSidebarCollapsed, collapsed),
   saveSettings: (patch: Partial<AppSettings>): Promise<AppSettings> =>
     ipcRenderer.invoke(VAULT_IPC.saveSettings, patch),
   onVaultExternalEvent: (callback: (event: ExternalVaultEvent) => void): (() => void) => {

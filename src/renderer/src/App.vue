@@ -19,6 +19,7 @@ import {
   toastState,
   toggleQuickOpen,
   toggleSettings,
+  toggleSidebarCollapsedAction,
   workspace
 } from './workspace'
 
@@ -59,6 +60,16 @@ function onCaptureKeydown(e: KeyboardEvent): void {
     return
   }
 
+  // Ctrl+B：切换左侧栏显示（F-79，与 Ctrl+W 同守卫：先拦截系统默认，弹窗/设置/快速找浮层开着时不切换）
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'b') {
+    e.preventDefault()
+    e.stopPropagation()
+    if (!dialogState.visible && !quickOpenState.visible && !workspace.settingsOpen) {
+      toggleSidebarCollapsedAction()
+    }
+    return
+  }
+
   // Ctrl+W：任何弹窗状态下都拦截默认「关闭整个窗口」行为；仅在无弹窗时关闭当前标签
   if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'w') {
     e.preventDefault()
@@ -87,7 +98,7 @@ onMounted(() => {
 })
 
 // ---------- 侧栏宽度拖拽（F-44）：拖动中只改内存，松手/双击才持久化写配置 ----------
-const SIDEBAR_DEFAULT_WIDTH = 248
+const SIDEBAR_DEFAULT_WIDTH = 232
 const SIDEBAR_MIN_WIDTH = 180
 const sidebarDragging = ref(false)
 let dragStartX = 0
@@ -180,6 +191,7 @@ const saveStatusText = computed<string>(() => {
     <div class="app-body">
       <Sidebar />
       <div
+        v-show="!workspace.sidebarCollapsed"
         class="sidebar-resizer"
         :class="{ dragging: sidebarDragging }"
         title="左右拖动调整侧栏宽度（双击恢复默认宽度）"
@@ -226,7 +238,7 @@ const saveStatusText = computed<string>(() => {
         <span v-if="workspace.activeFilePath" class="status-chars"
           >{{ workspace.draft.length }} 字</span
         >
-        <span class="status-version">Cloudsidian v3.2.0</span>
+        <span class="status-version">Cloudsidian v3.3.0</span>
         <button
           class="settings-gear-btn"
           type="button"
@@ -274,6 +286,7 @@ const saveStatusText = computed<string>(() => {
   flex: 1;
   min-height: 0;
   display: flex;
+  overflow: hidden;
 }
 
 .app-toast {

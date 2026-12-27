@@ -1,0 +1,1303 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>F-76 左下角仓库入口样式预览（仓库图标 + 加粗黑字）</title>
+  <style>
+    /* ===== 与产品 themeTokens.css 1:1 对齐的色票（仅用于预览稿） ===== */
+    :root,
+    :root[data-theme='claude-light'] {
+      color-scheme: light;
+      --ui-font: 'Noto Sans SC', 'Segoe UI', 'Microsoft YaHei', system-ui, sans-serif;
+      --serif-font: 'Noto Serif SC', Georgia, 'Times New Roman', serif;
+      --mono-font: Consolas, 'JetBrains Mono', 'Source Code Pro', monospace;
+      --bg-window: #f0ede6;
+      --bg-titlebar: #e9e5dc;
+      --bg-sidebar: #f0ede6;
+      --bg-subbar: #faf9f5;
+      --bg-editor: #faf9f5;
+      --bg-elev: #ffffff;
+      --bg-btn: #f3efe7;
+      --bg-footer: #ebe7de;
+      --bg-hover: rgba(75, 60, 45, 0.055);
+      --bg-hover-strong: rgba(75, 60, 45, 0.1);
+      --text-1: #2b2926;
+      --text-2: #6c665c;
+      --text-3: #8e877b;
+      --text-muted: #7c756a;
+      --text-faint: #a39b8e;
+      --accent: #d97757;
+      --accent-fg: #b54e31;
+      --accent-soft: rgba(217, 119, 87, 0.12);
+      --accent-soft-strong: rgba(217, 119, 87, 0.22);
+      --border: #e3dfd5;
+      --border-subtle: #eae6dd;
+      --border-strong: #cfc8bb;
+      --icon-primary: #6c665c;
+      --icon-accent: #d97757;
+      --icon-warm: #c98a2e;
+      --icon-danger: #d9534f;
+      --icon-folder: #c58d5c;
+      --icon-note: #a67c58;
+      --icon-note-active: #bf5638;
+      --icon-gear-core: #d97757;
+      --seg-bg: #e7e3d9;
+      --seg-tab-fg: #7c756a;
+      --seg-tab-active-bg: #faf9f5;
+      --seg-tab-active-fg: #b54e31;
+      --seg-tab-active-border: rgba(217, 119, 87, 0.22);
+      --tree-guide: rgba(183, 138, 104, 0.24);
+      --tree-arrow: #a79b8a;
+      --tree-arrow-open: #8e6c52;
+      --tree-row-active-bg: #e7e1d6;
+      --tree-row-active-fg: #b54e31;
+      --tab-fg: #6c665c;
+      --tab-active-bg: rgba(217, 119, 87, 0.13);
+      --tab-active-fg: #b54e31;
+      --tab-dot: #d97757;
+      --tab-close-fg: #9b9488;
+      --win-btn-fg: #6c665c;
+      --crumb-sep: #b9b1a4;
+      --crumb-dir: #7c756a;
+      --crumb-current: #3d382f;
+      --mode-btn-fg: #6c665c;
+      --mode-btn-bg: #f3efe7;
+      --mode-btn-border: #e3dfd5;
+      --theme-btn-fg: #b54e31;
+      --theme-btn-bg: #f7f1ea;
+      --theme-btn-border: #ecd9cb;
+      --lp-heading-color: #2b2926;
+      --lp-code-bg: #f2efe9;
+      --syn-badge: #8e877b;
+      --syn-code-kw: #a84328;
+      --syn-code-str: #466b28;
+      --syn-code-cmt: #6f685c;
+      --syn-code-num: #8a5b18;
+      --toast-bg: #2f2b26;
+      --toast-fg: #faf7f0;
+      --toast-border: rgba(217, 119, 87, 0.45);
+      --page-bg: #e7e2d8;
+      --panel-bg: #fcfaf5;
+      --card-bg: #ffffff;
+    }
+
+    :root[data-theme='claude-dark'] {
+      color-scheme: dark;
+      --bg-window: #211f1d;
+      --bg-titlebar: #1b1a18;
+      --bg-sidebar: #211f1d;
+      --bg-subbar: #272623;
+      --bg-editor: #272623;
+      --bg-elev: #302e2a;
+      --bg-btn: #2d2b27;
+      --bg-footer: #1e1d1b;
+      --bg-hover: rgba(255, 250, 240, 0.05);
+      --bg-hover-strong: rgba(255, 250, 240, 0.09);
+      --text-1: #ece8e0;
+      --text-2: #ada69a;
+      --text-3: #857e73;
+      --text-muted: #968f83;
+      --text-faint: #6e685e;
+      --accent: #d97757;
+      --accent-fg: #eb8c6d;
+      --accent-soft: rgba(217, 119, 87, 0.15);
+      --accent-soft-strong: rgba(217, 119, 87, 0.25);
+      --border: #35322d;
+      --border-subtle: #2f2d28;
+      --border-strong: #47433c;
+      --icon-primary: #b5aea2;
+      --icon-accent: #eb8c6d;
+      --icon-warm: #e0b563;
+      --icon-danger: #eb8379;
+      --icon-folder: #d8b28a;
+      --icon-note: #c9b39c;
+      --icon-note-active: #eb8c6d;
+      --icon-gear-core: #eb8c6d;
+      --seg-bg: #2a2825;
+      --seg-tab-fg: #a39c90;
+      --seg-tab-active-bg: #36322d;
+      --seg-tab-active-fg: #f3c9b8;
+      --seg-tab-active-border: rgba(217, 119, 87, 0.3);
+      --tree-guide: rgba(217, 160, 125, 0.2);
+      --tree-arrow: #9c9488;
+      --tree-arrow-open: #e2b394;
+      --tree-row-active-bg: rgba(217, 119, 87, 0.16);
+      --tree-row-active-fg: #f3c3ad;
+      --tab-fg: #ada69a;
+      --tab-active-bg: rgba(217, 119, 87, 0.18);
+      --tab-active-fg: #f3b49b;
+      --tab-dot: #eb8c6d;
+      --tab-close-fg: #8f887b;
+      --win-btn-fg: #b5aea2;
+      --crumb-sep: #6e685e;
+      --crumb-dir: #9a9387;
+      --crumb-current: #ece8e0;
+      --mode-btn-fg: #ada69a;
+      --mode-btn-bg: #2c2a27;
+      --mode-btn-border: #3b3833;
+      --theme-btn-fg: #eb8c6d;
+      --theme-btn-bg: #2c2a27;
+      --theme-btn-border: #3f3b35;
+      --lp-heading-color: #ece8e0;
+      --lp-code-bg: #1e1d1b;
+      --syn-badge: #8a8479;
+      --syn-code-kw: #ec8c6c;
+      --syn-code-str: #a7c080;
+      --syn-code-cmt: #8f887b;
+      --syn-code-num: #d3a6e0;
+      --toast-bg: #35322d;
+      --toast-fg: #f0ece4;
+      --toast-border: rgba(217, 119, 87, 0.45);
+      --page-bg: #1c1b19;
+      --panel-bg: #262522;
+      --card-bg: #2d2b27;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: var(--ui-font);
+      background: var(--page-bg);
+      color: var(--text-1);
+      font-size: 13px;
+    }
+
+    .page-wrap {
+      max-width: 1560px;
+      margin: 0 auto;
+      padding: 14px 18px 20px;
+    }
+
+    .top-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .top-head h1 {
+      margin: 0 0 4px;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+    .top-head .sub {
+      margin: 0;
+      font-size: 12px;
+      color: var(--text-2);
+    }
+
+    .sim-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .sim-btn {
+      height: 30px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--card-bg);
+      color: var(--text-2);
+      font-family: var(--ui-font);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+    }
+    .sim-btn:hover { border-color: var(--accent); color: var(--accent-fg); }
+    .sim-btn.active {
+      background: var(--accent-soft-strong);
+      border-color: var(--accent);
+      color: var(--accent-fg);
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(720px, 1fr) 380px;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 1180px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+
+    /* ===== 模拟 App 窗口 ===== */
+    .app-window {
+      background: var(--bg-window);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 16px 42px rgba(60, 45, 30, 0.12), 0 2px 8px rgba(60, 45, 30, 0.06);
+      display: flex;
+      flex-direction: column;
+      height: 668px;
+      user-select: none;
+    }
+
+    .app-titlebar {
+      height: 38px;
+      flex-shrink: 0;
+      background: var(--bg-titlebar);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 10px 0 12px;
+    }
+    .brand-mini {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-1);
+      padding-right: 6px;
+    }
+    .win-tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+    }
+    .w-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 26px;
+      padding: 0 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      color: var(--tab-fg);
+      white-space: nowrap;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .w-tab::before {
+      content: '';
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: transparent;
+      flex-shrink: 0;
+    }
+    .w-tab.active {
+      background: var(--tab-active-bg);
+      color: var(--tab-active-fg);
+      font-weight: 600;
+    }
+    .w-tab.active::before {
+      background: var(--tab-dot);
+      box-shadow: 0 0 0 3px rgba(217, 119, 87, 0.16);
+    }
+    .w-tab .x { color: var(--tab-close-fg); font-size: 13px; margin-left: 2px; }
+    .win-ctrl { display: flex; align-items: center; gap: 4px; flex-shrink: 0; color: var(--win-btn-fg); }
+    .win-ctrl span {
+      width: 28px; height: 26px; border-radius: 6px;
+      display: inline-flex; align-items: center; justify-content: center; font-size: 13px;
+    }
+
+    .app-body {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      position: relative;
+    }
+
+    /* ===== 侧栏 ===== */
+    .sidebar-mock {
+      width: 248px;
+      flex-shrink: 0;
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .toolbar-mock {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      margin: 8px 10px 4px;
+      padding: 3px 4px;
+      background-color: var(--bg-hover);
+      border-radius: 9px;
+    }
+    .icon-tool-mock {
+      width: 29px;
+      height: 28px;
+      box-sizing: border-box;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--icon-primary);
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 6px;
+    }
+
+    .seg-tabs {
+      display: flex;
+      gap: 3px;
+      padding: 3px;
+      margin: 4px 10px 7px;
+      background: var(--seg-bg);
+      border-radius: 9px;
+    }
+    .seg-tab {
+      flex: 1;
+      text-align: center;
+      font-size: 12px;
+      height: 26px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+      color: var(--seg-tab-fg);
+      cursor: pointer;
+    }
+    .seg-tab.active {
+      background: var(--seg-tab-active-bg);
+      color: var(--seg-tab-active-fg);
+      font-weight: 600;
+      border: 1px solid var(--seg-tab-active-border);
+    }
+
+    .tree-mock {
+      flex: 1;
+      overflow: hidden;
+      padding: 4px 8px;
+    }
+    .t-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 27px;
+      padding: 3px 10px 3px 6px;
+      border-radius: 7px;
+      font-size: 12.5px;
+      color: var(--text-2);
+      position: relative;
+      white-space: nowrap;
+    }
+    .t-row.active {
+      background: var(--tree-row-active-bg);
+      color: var(--tree-row-active-fg);
+      font-weight: 600;
+    }
+    .t-arrow {
+      width: 12px;
+      height: 15px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--tree-arrow);
+      flex-shrink: 0;
+      font-size: 11px;
+    }
+    .t-arrow.open { color: var(--tree-arrow-open); transform: rotate(90deg); }
+    .t-guide-line {
+      position: absolute;
+      top: 24px;
+      bottom: 2px;
+      left: 17px;
+      width: 1px;
+      background: var(--tree-guide);
+    }
+
+    .search-mock {
+      flex: 1;
+      padding: 8px 10px;
+      display: none;
+    }
+    .app-window[data-pane='search'] .search-mock { display: block; }
+    .app-window[data-pane='search'] .tree-mock { display: none; }
+    .search-input-mock {
+      height: 30px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-editor);
+      display: flex;
+      align-items: center;
+      padding: 0 9px;
+      font-size: 12px;
+      color: var(--text-faint);
+    }
+
+    /* ===== 本次主角：底部仓库名入口 + 下方原绿框绝对路径 ===== */
+    .vault-entry-zone {
+      flex-shrink: 0;
+      border-top: 1px solid var(--border-subtle);
+      background: var(--bg-sidebar);
+      position: relative;
+    }
+    .app-window[data-layout='card'] .vault-entry-zone {
+      padding: 6px 8px 4px;
+    }
+    .vault-entry-btn {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      min-height: 34px;
+      padding: 5px 12px;
+      box-sizing: border-box;
+      font-family: var(--ui-font);
+      text-align: left;
+      background-color: transparent;
+      border: none;
+      border-radius: 0;
+      cursor: pointer;
+      outline: none;
+      transition: background-color 0.12s ease;
+    }
+    .app-window[data-layout='card'] .vault-entry-btn {
+      border-radius: 8px;
+    }
+
+    .ve-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      width: 24px;
+      height: 24px;
+      transition: color 0.12s ease, transform 0.12s ease;
+    }
+    .ve-name {
+      min-width: 0;
+      flex: 0 1 auto;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      line-height: 1.35;
+      letter-spacing: 0.1px;
+      transition: color 0.12s ease;
+      color: var(--ve-fg);
+    }
+
+    /* 浅色下三档黑色，暗色下统一映射浅米白保证可读 */
+    .app-window[data-fg='ink'] { --ve-fg: #1f1d1a; }
+    .app-window[data-fg='pure'] { --ve-fg: #111111; }
+    .app-window[data-fg='soft'] { --ve-fg: #2b2926; }
+    .app-window[data-theme='claude-dark'][data-fg] { --ve-fg: #ece8e0; }
+
+    .app-window[data-size='13'] .ve-name { font-size: 13px; }
+    .app-window[data-size='13.5'] .ve-name { font-size: 13.5px; }
+    .app-window[data-size='14'] .ve-name { font-size: 14px; }
+    .app-window[data-weight='600'] .ve-name { font-weight: 600; }
+    .app-window[data-weight='700'] .ve-name { font-weight: 700; }
+
+    /* 无仓库时「打开仓库」配色：随字色设置但用陶土强调引导（保持加粗） */
+    .app-window[data-vault-open='false'] .ve-name { color: var(--accent-fg); }
+
+    /* 悬停反馈三选一 */
+    .app-window[data-hover='link'] .vault-entry-btn:hover {
+      background-color: var(--bg-hover);
+    }
+    .app-window[data-hover='link'] .vault-entry-btn:hover .ve-name {
+      color: var(--accent-fg);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    .app-window[data-hover='bgOnly'] .vault-entry-btn:hover {
+      background-color: var(--bg-hover-strong);
+    }
+    .app-window[data-hover='bgOnly'] .vault-entry-btn:hover .ve-icon {
+      transform: translateY(-0.5px);
+    }
+    .app-window[data-hover='textOnly'] .vault-entry-btn:hover .ve-name {
+      color: var(--accent-fg);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .footer-path-mock {
+      flex-shrink: 0;
+      padding: 7px 12px 8px;
+      font-size: 11px;
+      color: var(--text-3);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-family: var(--ui-font);
+    }
+
+    /* 参考虚线标注（可一键关闭） */
+    .app-window.show-annot .vault-entry-zone::after {
+      content: '';
+      position: absolute;
+      inset: 1px;
+      border: 1.5px dashed rgba(217, 119, 87, 0.85);
+      border-radius: 3px;
+      pointer-events: none;
+      z-index: 5;
+    }
+    .app-window[data-layout='card'].show-annot .vault-entry-zone::after {
+      inset: 5px 7px 3px;
+    }
+    .annot-layer {
+      position: absolute;
+      pointer-events: none;
+      z-index: 20;
+    }
+    .annot-tag {
+      position: absolute;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 4px;
+      white-space: nowrap;
+      line-height: 1.4;
+    }
+
+    /* ===== 右侧编辑区 mock ===== */
+    .editor-mock {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-editor);
+    }
+    .subbar-mock {
+      height: 38px;
+      flex-shrink: 0;
+      background: var(--bg-subbar);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px 0 14px;
+      font-size: 12px;
+    }
+    .crumb { display: flex; align-items: center; gap: 6px; color: var(--crumb-dir); min-width: 0; }
+    .crumb b { color: var(--crumb-current); font-weight: 500; }
+    .crumb .sep { color: var(--crumb-sep); }
+    .mode-wrap { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .mode-pill {
+      font-size: 11px;
+      color: var(--mode-btn-fg);
+      background: var(--mode-btn-bg);
+      border: 1px solid var(--mode-btn-border);
+      border-radius: 999px;
+      padding: 3px 9px;
+    }
+    .sun-btn {
+      width: 24px; height: 24px; border-radius: 50%;
+      background: var(--theme-btn-bg); border: 1px solid var(--theme-btn-border);
+      color: var(--theme-btn-fg);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 12px;
+    }
+
+    .cm-mock {
+      flex: 1;
+      overflow: hidden;
+      display: flex;
+      font-family: var(--serif-font);
+      padding: 12px 0 0 0;
+    }
+    .cm-gutter {
+      width: 34px;
+      flex-shrink: 0;
+      text-align: right;
+      padding-right: 9px;
+      font-family: var(--mono-font);
+      font-size: 10.5px;
+      line-height: 23px;
+      color: var(--text-faint);
+      border-right: 1px solid var(--border-subtle);
+    }
+    .cm-lines {
+      padding-left: 16px;
+      font-size: 13px;
+      line-height: 23px;
+      color: var(--text-1);
+      overflow: hidden;
+    }
+    .cm-h1 { font-size: 20px; font-weight: 700; color: var(--lp-heading-color); line-height: 30px; margin: 2px 0 4px; }
+    .cm-h2 { font-size: 15.5px; font-weight: 700; color: var(--lp-heading-color); margin-top: 4px; }
+    .cb-mock {
+      background: var(--lp-code-bg);
+      border-radius: 9px;
+      margin-top: 4px;
+      padding: 0 10px 8px;
+      width: 94%;
+      font-family: var(--mono-font);
+      font-size: 11.5px;
+      line-height: 20px;
+      position: relative;
+    }
+    .cb-badge {
+      display: flex; justify-content: space-between; align-items: center;
+      font-family: var(--ui-font); font-size: 10px; color: var(--syn-badge);
+      padding: 3px 0 2px;
+    }
+    .ck { color: var(--syn-code-kw); }
+    .cs { color: var(--syn-code-str); }
+    .cc { color: var(--syn-code-cmt); }
+
+    .statusbar-mock {
+      height: 26px;
+      flex-shrink: 0;
+      background: var(--bg-footer);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 10px 0 12px;
+      font-size: 11px;
+      color: var(--text-2);
+      position: relative;
+      z-index: 30;
+    }
+    .st-left { display: flex; align-items: center; gap: 5px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .st-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+    .ok-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #4d9b63; margin-right: 3px; }
+    .gear-s { color: var(--icon-gear-core); font-weight: 700; }
+
+    /* ===== 控制面板 ===== */
+    .ctrl-panel {
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px 14px;
+      box-shadow: 0 4px 16px rgba(60, 45, 30, 0.05);
+    }
+    .ctrl-panel h2 {
+      margin: 0 0 4px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .ctrl-hint {
+      margin: 0 0 10px;
+      font-size: 11.5px;
+      color: var(--text-2);
+      line-height: 1.55;
+    }
+    .legend {
+      font-size: 11px;
+      color: var(--text-2);
+      background: var(--bg-btn);
+      border: 1px dashed var(--border-strong);
+      border-radius: 7px;
+      padding: 6px 8px;
+      margin-bottom: 10px;
+      line-height: 1.6;
+    }
+    .dot-orange { color: #c9603d; font-weight: 700; }
+    .dot-green { color: #3a8f5b; font-weight: 700; }
+
+    .opt-group {
+      background: var(--card-bg);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 9px 10px 10px;
+      margin-bottom: 9px;
+    }
+    .opt-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-1);
+      margin-bottom: 7px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .opt-title .tip { font-weight: 400; font-size: 11px; color: var(--text-3); }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      padding: 5px 9px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg-btn);
+      color: var(--text-2);
+      font-size: 11.5px;
+      font-family: var(--ui-font);
+      cursor: pointer;
+      transition: all 0.12s ease;
+      line-height: 1.35;
+    }
+    .chip:hover { border-color: var(--accent); color: var(--accent-fg); }
+    .chip.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent-fg);
+      font-weight: 600;
+    }
+    .chip-wide { flex: 1 1 100%; text-align: left; }
+    .chip-half { flex: 1 1 calc(50% - 3px); }
+
+    .icon-opt-btn { display: flex; align-items: center; gap: 7px; padding: 6px 9px; }
+    .icon-opt-preview { display: inline-flex; width: 24px; height: 24px; align-items: center; justify-content: center; }
+
+    .slider-row { display: flex; align-items: center; gap: 10px; }
+    .slider-row input { flex: 1; accent-color: #d97757; }
+    .slider-val { font-family: var(--mono-font); font-size: 12px; color: var(--accent-fg); min-width: 48px; text-align: right; }
+
+    /* 定稿栏 */
+    .final-card {
+      margin-top: 14px;
+      background: var(--panel-bg);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 12px;
+      align-items: center;
+    }
+    @media (max-width: 900px) { .final-card { grid-template-columns: 1fr; } }
+    .final-card h3 { margin: 0 0 6px; font-size: 13.5px; font-weight: 700; }
+    .final-card p { margin: 0 0 8px; font-size: 11.5px; color: var(--text-2); }
+    #finalText {
+      width: 100%;
+      box-sizing: border-box;
+      font-family: var(--ui-font);
+      font-size: 12.5px;
+      line-height: 1.6;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-editor);
+      color: var(--text-1);
+      resize: vertical;
+      min-height: 86px;
+    }
+    .final-actions { display: flex; flex-direction: column; gap: 8px; min-width: 170px; }
+    .primary-btn {
+      height: 40px;
+      border: none;
+      border-radius: 8px;
+      background: #d97757;
+      color: #ffffff;
+      font-family: var(--ui-font);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 0.12s ease;
+    }
+    .primary-btn:hover { background: #c46040; }
+    .ghost-btn {
+      height: 32px;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      background: var(--card-bg);
+      color: var(--text-2);
+      font-family: var(--ui-font);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .ghost-btn:hover { border-color: var(--accent); color: var(--accent-fg); }
+
+    .toast {
+      position: fixed;
+      right: 22px;
+      bottom: 22px;
+      background: var(--toast-bg);
+      color: var(--toast-fg);
+      border: 1px solid var(--toast-border);
+      border-radius: 9px;
+      padding: 10px 14px;
+      font-size: 12.5px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: opacity 0.16s ease, transform 0.16s ease;
+      z-index: 999;
+      max-width: 460px;
+      line-height: 1.5;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+  <div class="page-wrap">
+    <div class="top-head">
+      <div>
+        <h1>F-76 左下角仓库入口样式预览（仓库图标 + 加粗黑字）</h1>
+        <p class="sub">左边是接近真实软件的界面（上方仓库行已去掉、放大镜和「今日」已去掉），仓库入口就在<strong>橙虚线框</strong>位置：紧贴<strong>绿虚线框（原仓库绝对路径）</strong>正上方。</p>
+      </div>
+      <div class="sim-bar">
+        <button type="button" class="sim-btn active" id="simOpenBtn" data-open="true">已打开仓库（显示仓库名）</button>
+        <button type="button" class="sim-btn" id="simClosedBtn" data-open="false">未打开仓库（显示「打开仓库」）</button>
+        <button type="button" class="sim-btn active" id="themeLightBtn">Claude 暖纸浅色</button>
+        <button type="button" class="sim-btn" id="themeDarkBtn">暖墨深色（看暗色适配）</button>
+      </div>
+    </div>
+
+    <div class="main-grid">
+      <!-- 模拟 App 窗口 -->
+      <div class="app-window show-annot" id="appWindow" data-theme="claude-light" data-pane="files" data-icon="box" data-fg="ink" data-size="14" data-weight="700" data-hover="link" data-layout="bar" data-vault-open="true">
+        <div class="app-titlebar">
+          <div class="brand-mini">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none">
+              <ellipse cx="12" cy="12" rx="10" ry="5.5" transform="rotate(-20 12 12)" stroke="var(--icon-warm)" stroke-width="1.4" opacity="0.8" />
+              <path d="M6.5 15.5a3.2 3.2 0 0 1-.4-6.37A4.4 4.4 0 0 1 14.8 8a3 3 0 0 1 2.7 7.5z" fill="var(--accent)" />
+            </svg>
+            <span>Cloudsidian</span>
+          </div>
+          <div class="win-tabs">
+            <span class="w-tab">子目录笔记.md <span class="x">×</span></span>
+            <span class="w-tab active">防漏功能体验.md <span class="x">×</span></span>
+            <span class="w-tab">欢迎.md <span class="x">×</span></span>
+            <span class="w-tab">xzwd.md <span class="x">×</span></span>
+          </div>
+          <div class="win-ctrl"><span>—</span><span>□</span><span>×</span></div>
+        </div>
+
+        <div class="app-body">
+          <aside class="sidebar-mock" id="sbMock">
+            <!-- 顶部原 .vault-bar 已按要求去掉 -->
+            <div class="toolbar-mock">
+              <span class="icon-tool-mock" title="新建笔记">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2.5H6.5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V8z" /><path d="M14 2.5V8h5.5" /><path d="M12 11.8v5.4M9.3 14.5h5.4" style="stroke:var(--icon-accent)" stroke-width="2.3" /></svg>
+              </span>
+              <span class="icon-tool-mock" title="新建文件夹">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 18.5a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2h5l2 2.8h8a2 2 0 0 1 2 2z" /><path d="M12 11.2v5.6M9.2 14h5.6" style="stroke:var(--icon-warm)" stroke-width="2.3" /></svg>
+              </span>
+              <span class="icon-tool-mock" title="重命名">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5h8.5" /><path d="M16.6 3.4a2.12 2.12 0 0 1 3 3L7.5 18.5 3.5 19.5l1-4z" style="stroke:var(--icon-warm)" /></svg>
+              </span>
+              <span class="icon-tool-mock" title="删除">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6.5h17" /><path d="M8.5 6.5V4.8a1.5 1.5 0 0 1 1.5-1.5h4a1.5 1.5 0 0 1 1.5 1.5v1.7" /><path d="M18.8 6.5l-.9 12.7a2 2 0 0 1-2 1.8H8.1a2 2 0 0 1-2-1.8L5.2 6.5" /><path d="M10 10.8v5.7M14 10.8v5.7" style="stroke:var(--icon-danger)" stroke-width="2.2" /></svg>
+              </span>
+            </div>
+
+            <div class="seg-tabs">
+              <div class="seg-tab active" id="segFilesBtn">文件</div>
+              <div class="seg-tab" id="segSearchBtn">搜索</div>
+            </div>
+
+            <div class="tree-mock">
+              <div class="t-row"><span class="t-arrow">›</span><span class="t-ic-folder" style="color:var(--icon-folder)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg></span>空文件夹</div>
+              <div class="t-row"><span class="t-arrow open">›</span><span style="color:var(--icon-folder)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg></span>子目录</div>
+              <div style="position:relative">
+                <div class="t-guide-line" style="top:2px;bottom:2px"></div>
+                <div class="t-row" style="padding-left:24px"><span style="color:var(--icon-note)"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.8"><path d="M6 3h8l4 4v14H6z" /><path d="M14 3v4h4" fill="none" /></svg></span>2026-12-25.md</div>
+                <div class="t-row" style="padding-left:24px"><span style="color:var(--icon-note)"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.8"><path d="M6 3h8l4 4v14H6z" /><path d="M14 3v4h4" fill="none" /></svg></span>第二篇笔记.md</div>
+                <div class="t-row active" style="padding-left:24px"><span style="color:var(--icon-note-active)"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.8"><path d="M6 3h8l4 4v14H6z" /><path d="M14 3v4h4" fill="none" /></svg></span>防漏功能体验.md</div>
+              </div>
+              <div class="t-row"><span class="t-arrow"></span><span style="color:var(--icon-note)"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.8"><path d="M6 3h8l4 4v14H6z" /><path d="M14 3v4h4" fill="none" /></svg></span>外部测试.md</div>
+              <div class="t-row"><span class="t-arrow"></span><span style="color:var(--icon-note)"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.8"><path d="M6 3h8l4 4v14H6z" /><path d="M14 3v4h4" fill="none" /></svg></span>欢迎.md</div>
+              <div class="t-row"><span class="t-arrow"></span><span style="color:var(--icon-note)"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.8"><path d="M6 3h8l4 4v14H6z" /><path d="M14 3v4h4" fill="none" /></svg></span>S2体验测试.md</div>
+              <div class="t-row"><span class="t-arrow"></span><span style="color:var(--icon-note)"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.8"><path d="M6 3h8l4 4v14H6z" /><path d="M14 3v4h4" fill="none" /></svg></span>S4.md</div>
+            </div>
+
+            <div class="search-mock">
+              <div class="search-input-mock">搜索笔记正文…</div>
+            </div>
+
+            <!-- 新仓库入口（橙框处：绿框正上方） -->
+            <div class="vault-entry-zone">
+              <button type="button" class="vault-entry-btn" id="vaultEntryBtn" title="点击体验「名字即链接」">
+                <span class="ve-icon" id="veIcon"></span>
+                <span class="ve-name" id="veName">dev-test-vault</span>
+              </button>
+            </div>
+            <!-- 原绿框：仓库绝对路径（保留不动） -->
+            <div class="footer-path-mock" id="footerPathMock">D:\Thrid_D\dev-test-vault</div>
+          </aside>
+
+          <div class="editor-mock">
+            <div class="subbar-mock">
+              <div class="crumb"><span id="crumbRoot">dev-test-vault</span><span class="sep">›</span><b>防漏功能体验.md</b></div>
+              <div class="mode-wrap"><span class="mode-pill">实时预览</span><span class="sun-btn">☀</span></div>
+            </div>
+            <div class="cm-mock">
+              <div class="cm-gutter">1<br />2<br />3<br />4<br />5<br />6<br />7<br />8<br />9<br />10<br />11<br />12<br />13<br />14<br />15<br />16<br />17<br />18<br />19<br />20</div>
+              <div class="cm-lines">
+                <div class="cm-h1">格式防漏补充包体验</div>
+                <div>这是一篇专门用来试刚刚做好的三个功能，把光标停在普通段落上看看：</div>
+                <div class="cm-h2">任务列表（可以直接点方框打勾！）</div>
+                <div>☑ <strong>含格式的任务</strong>：加粗重点与代码也能跟方框一起共存</div>
+                <div>☑ 缩进子任务同样可以勾选</div>
+                <div class="cm-h2">二、分割线</div>
+                <div style="border-bottom:1px solid var(--border-strong);margin:6px 0 8px;height:2px;"></div>
+                <div class="cm-h2">三、代码块美化</div>
+                <div class="cb-mock">
+                  <div class="cb-badge"><span>JavaScript</span><span>⧉ 复制</span></div>
+                  <div><span class="ck">function</span> greet(name) {</div>
+                  <div>&nbsp;&nbsp;<span class="ck">return</span> <span class="cs">"你好, "</span> + name; <span class="cc">// 注释</span></div>
+                  <div>}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="statusbar-mock">
+          <div class="st-left">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--icon-folder)" stroke-width="1.8"><path d="M6 3h8l4 4v14H6z" /></svg>
+            <span>当前笔记路径：D:\Thrid_D\dev-test-vault\防漏功能体验.md</span>
+          </div>
+          <div class="st-right">
+            <span><span class="ok-dot"></span>已保存</span>
+            <span>551 字</span>
+            <span>Cloudsidian v3.2.0</span>
+            <span class="gear-s">⚙</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右侧控制面板 -->
+      <div class="ctrl-panel">
+        <h2>自由混搭你的「仓库名链接」</h2>
+        <p class="ctrl-hint">默认已按你的想法设好：<strong>仓库图标 + 加粗黑字仓库名</strong>。下面每一项都可以单独换，换完左边实时生效；鼠标移到左下角仓库行可以亲手试悬停手感，点一下可以看提示。</p>
+
+        <div class="legend">
+          <span class="dot-orange">橙色虚线框</span> = 新仓库入口（你指定的橙框位置）<br />
+          <span class="dot-green">绿色虚线框</span> = 原仓库绝对路径行（你说的绿框，保留不动）<br />
+          <label style="display:inline-flex;align-items:center;gap:5px;margin-top:3px;cursor:pointer;user-select:none">
+            <input type="checkbox" id="annotToggle" checked /> 显示橙/绿参考虚线（取消勾选看纯净效果）
+          </label>
+        </div>
+
+        <div class="opt-group">
+          <div class="opt-title">1. 仓库图标款式 <span class="tip">左侧小图标</span></div>
+          <div class="chips" data-group="icon">
+            <button type="button" class="chip chip-half icon-opt-btn active" data-val="box" style="white-space:nowrap"><span class="icon-opt-preview" data-icon-preview="box"></span>1 托槽·档案箱</button>
+            <button type="button" class="chip chip-half icon-opt-btn" data-val="folder" style="white-space:nowrap"><span class="icon-opt-preview" data-icon-preview="folder"></span>2 文件夹·轻线框</button>
+            <button type="button" class="chip chip-half icon-opt-btn" data-val="cloud" style="white-space:nowrap"><span class="icon-opt-preview" data-icon-preview="cloud"></span>3 徽章·云环小库</button>
+            <button type="button" class="chip chip-half icon-opt-btn" data-val="cube" style="white-space:nowrap"><span class="icon-opt-preview" data-icon-preview="cube"></span>4 实心方块·随字色</button>
+          </div>
+        </div>
+
+        <div class="opt-group">
+          <div class="opt-title">2. 仓库名字色（黑色系） <span class="tip">暗色自动浅米白</span></div>
+          <div class="chips" data-group="fg">
+            <button type="button" class="chip chip-half active" data-val="ink">暖墨黑 #1f1d1a（推荐）</button>
+            <button type="button" class="chip chip-half" data-val="pure">深纯黑 #111111</button>
+            <button type="button" class="chip chip-half" data-val="soft">柔和黑 #2b2926（同正文）</button>
+          </div>
+        </div>
+
+        <div class="opt-group">
+          <div class="opt-title">3. 字号与字重 <span class="tip">已默认 700 加粗</span></div>
+          <div class="chips" data-group="size" style="margin-bottom:6px">
+            <button type="button" class="chip chip-half" data-val="13">字号 13px</button>
+            <button type="button" class="chip chip-half" data-val="13.5">字号 13.5px</button>
+            <button type="button" class="chip chip-half" data-val="14" style="flex:1 1 100%">字号 14px（与原顶部仓库名同大）</button>
+          </div>
+          <div class="chips" data-group="weight">
+            <button type="button" class="chip chip-half active" data-val="700" style="font-weight:700">700 加粗（推荐）</button>
+            <button type="button" class="chip chip-half" data-val="600" style="font-weight:600">600 半粗</button>
+          </div>
+        </div>
+
+        <div class="opt-group">
+          <div class="opt-title">4. 鼠标移上去的手感 <span class="tip">「名字即链接」反馈</span></div>
+          <div class="chips" data-group="hover">
+            <button type="button" class="chip chip-wide active" data-val="link">A 浅暖底 + 转陶土色 + 下划线（链接感最明确）</button>
+            <button type="button" class="chip chip-wide" data-val="bgOnly">B 浅暖底加深 + 图标微浮，<strong>黑字保持不变</strong>（最干净）</button>
+            <button type="button" class="chip chip-wide" data-val="textOnly">C 只字色转陶土 + 下划线（不加底色）</button>
+          </div>
+        </div>
+
+        <div class="opt-group">
+          <div class="opt-title">5. 这一行的外框摆法</div>
+          <div class="chips" data-group="layout">
+            <button type="button" class="chip chip-half active" data-val="bar">通栏整行（一条顶分隔线）</button>
+            <button type="button" class="chip chip-half" data-val="card">内嵌圆角条（左右留白）</button>
+          </div>
+        </div>
+
+        <div class="opt-group">
+          <div class="opt-title">6. 侧栏宽度与抗压测试 <span class="tip">测长名字会不会挤坏</span></div>
+          <div class="slider-row" style="margin-bottom:8px">
+            <span style="font-size:11.5px;color:var(--text-2)">侧栏宽</span>
+            <input type="range" id="sbWidthRange" min="180" max="320" step="1" value="248" />
+            <span class="slider-val" id="sbWidthVal">248px</span>
+          </div>
+          <div class="chips">
+            <button type="button" class="chip chip-half" id="longNameBtn">模拟超长仓库名</button>
+            <button type="button" class="chip chip-half" id="resetBtn">一键恢复推荐默认</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 底部定稿复制 -->
+    <div class="final-card">
+      <div>
+        <h3>定稿组合（选好搭配后一键复制发给我）</h3>
+        <p>文本会随上面的选择实时更新；你也可以在方框末尾手动补一句想法，再点右侧复制。定稿后我再把这套仓库入口正式写进软件（顶部仓库行、放大镜、今日按钮同步按已定规则移除且保留逻辑）。</p>
+        <textarea id="finalText" spellcheck="false"></textarea>
+      </div>
+      <div class="final-actions">
+        <button type="button" class="primary-btn" id="btnCopyFinal">一键复制定稿组合</button>
+        <button type="button" class="ghost-btn" id="btnSelectAll">全选文本框内容</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (function () {
+      var isTestMode = new URLSearchParams(location.search).get('testMode') === '1';
+      window.__lastCopied = '';
+
+      var state = {
+        icon: 'box',
+        fg: 'ink',
+        size: '14',
+        weight: '700',
+        hover: 'link',
+        layout: 'bar',
+        vaultOpen: true,
+        theme: 'claude-light',
+        longName: false,
+        sbWidth: 248,
+        pane: 'files'
+      };
+      window.__previewState = state;
+
+      var ICON_META = {
+        box: { label: '图标 1（浅陶土圆角托槽 + 线性档案箱）', darkLabel: '浅陶土圆角托槽（--accent-soft）+ 陶土线性档案箱（--accent-fg）' },
+        folder: { label: '图标 2（暖棕文件夹轻线框 + 陶土小十字，无托槽）', darkLabel: '暖棕文件夹线条（--icon-folder）+ 陶土小十字（--accent-fg），无托槽' },
+        cloud: { label: '图标 3（浅色圆角徽章托槽 + 云朵星环小图标）', darkLabel: '圆角徽章托槽（--bg-elev 配 --border 细边）+ 陶土云朵（--accent）与暖金小环（--icon-warm）' },
+        cube: { label: '图标 4（实心立体方块，无托槽，跟随字色）', darkLabel: '实心立体方块（currentColor，浅色下跟所选黑字同色、暗色下跟浅米白字同色）' }
+      };
+      var FG_META = {
+        ink: { label: '暖墨黑', hex: '#1f1d1a' },
+        pure: { label: '深纯黑', hex: '#111111' },
+        soft: { label: '柔和黑（同正文 --text-1）', hex: '#2b2926' }
+      };
+      var HOVER_META = {
+        link: 'A 浅暖底高亮（--bg-hover）+ 文字转陶土（--accent-fg）+ 下划线',
+        bgOnly: 'B 浅暖底加深（--bg-hover-strong）+ 图标微浮，黑字颜色保持不变、不加下划线',
+        textOnly: 'C 只文字转陶土（--accent-fg）+ 下划线，背景不变'
+      };
+      var LAYOUT_META = {
+        bar: '通栏整行（顶部一条分隔线 var(--border-subtle)，下方紧贴原仓库绝对路径行）',
+        card: '内嵌圆角条（行高区上下留白，行本身圆角 8px 内嵌，带顶部分隔线）'
+      };
+
+      // Icon SVG builders: tokens inside inline SVG reference CSS vars on the app window
+      function iconSvg(kind, small) {
+        if (kind === 'box') {
+          return '<span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:6px;background:var(--accent-soft)">' +
+            '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent-fg)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+            '<rect x="3" y="3" width="18" height="5" rx="1.2" /><path d="M5 8v10.5A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V8" /><path d="M10 12.5h4" /></svg></span>';
+        }
+        if (kind === 'folder') {
+          return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">' +
+            '<path d="M2.8 18.5V6.8A1.8 1.8 0 0 1 4.6 5h4.3l2.2 2.2h8.3a1.8 1.8 0 0 1 1.8 1.8v9.5a1.8 1.8 0 0 1-1.8 1.8H4.6a1.8 1.8 0 0 1-1.8-1.8z" stroke="var(--icon-folder)" stroke-width="1.8" fill="var(--icon-folder)" fill-opacity="0.1"/>' +
+            '<path d="M12 11.4v4.2M9.9 13.5h4.2" stroke="var(--accent-fg)" stroke-width="1.8" /></svg>';
+        }
+        if (kind === 'cloud') {
+          return '<span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:7px;background:var(--bg-elev);border:1px solid var(--border)">' +
+            '<svg width="16" height="16" viewBox="0 0 24 24" fill="none">' +
+            '<ellipse cx="12" cy="12" rx="10" ry="5.5" transform="rotate(-20 12 12)" stroke="var(--icon-warm)" stroke-width="1.5" opacity="0.85" />' +
+            '<path d="M6.8 16.2a3.4 3.4 0 0 1-.4-6.77A4.7 4.7 0 0 1 15.6 8.6a3.2 3.2 0 0 1 1.4 7.6z" fill="var(--accent)" /></svg></span>';
+        }
+        // cube: solid isometric cube following text color via currentColor
+        return '<svg width="18" height="18" viewBox="0 0 24 24" style="color:var(--ve-fg)" fill="currentColor" stroke-linejoin="round">' +
+          '<path d="M12 2.6l8.2 4.5v9.6L12 21.4l-8.2-4.7V7.1z" />' +
+          '<path d="M12 12.1l8.2-4.9M12 12.1L3.8 7.2M12 12.1v9.3" stroke="var(--bg-sidebar)" stroke-width="1.3" fill="none" /></svg>';
+      }
+
+      var elWin = document.getElementById('appWindow');
+      var elIcon = document.getElementById('veIcon');
+      var elName = document.getElementById('veName');
+      var elFooterPath = document.getElementById('footerPathMock');
+      var elCrumbRoot = document.getElementById('crumbRoot');
+      var elFinal = document.getElementById('finalText');
+      var toastTimer = null;
+
+      function showToast(msg) {
+        var t = document.getElementById('toast');
+        t.textContent = msg;
+        t.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2600);
+      }
+
+      function syncGroupChips() {
+        document.querySelectorAll('[data-group]').forEach(function (grp) {
+          var key = grp.getAttribute('data-group');
+          grp.querySelectorAll('.chip').forEach(function (c) {
+            c.classList.toggle('active', c.getAttribute('data-val') === state[key]);
+          });
+        });
+        document.getElementById('simOpenBtn').classList.toggle('active', state.vaultOpen);
+        document.getElementById('simClosedBtn').classList.toggle('active', !state.vaultOpen);
+        document.getElementById('themeLightBtn').classList.toggle('active', state.theme === 'claude-light');
+        document.getElementById('themeDarkBtn').classList.toggle('active', state.theme === 'claude-dark');
+        document.getElementById('longNameBtn').classList.toggle('active', state.longName);
+        document.getElementById('segFilesBtn').classList.toggle('active', state.pane === 'files');
+        document.getElementById('segSearchBtn').classList.toggle('active', state.pane === 'search');
+      }
+
+      function renderFinalText() {
+        var fg = FG_META[state.fg];
+        var nameDesc = state.vaultOpen
+          ? (state.longName ? '我的超长前端笔记本仓库 dev-test-vault-2026' : 'dev-test-vault')
+          : '打开仓库';
+        elFinal.value =
+          'F-76 左下角仓库入口视觉定稿组合：仓库图标 = ' + ICON_META[state.icon].label +
+          '（实现用色：' + ICON_META[state.icon].darkLabel + '）；仓库名字色 = ' + fg.label +
+          '（浅色用 ' + fg.hex + '，写入集中色票表 themeTokens.css 的专属变量如 --vault-name-fg，暗色自动映射浅米白 var(--text-1) 即 #ece8e0 保证可读）；字号 = ' + state.size +
+          'px；字重 = ' + state.weight + (state.weight === '700' ? ' 加粗' : ' 半粗') +
+          '；悬停反馈 = ' + HOVER_META[state.hover] +
+          '；入口摆法 = ' + LAYOUT_META[state.layout] +
+          '；当前侧栏参考宽度 = ' + state.sbWidth + 'px；截图当时状态 = ' + (state.vaultOpen ? '已打开仓库（显示「' + nameDesc + '」）' : '未打开仓库（显示「打开仓库」）') +
+          '；无仓库态固定规则 = 同一款仓库图标 + 加粗「打开仓库」文字（陶土强调色 --accent-fg 引导点击）。' +
+          '其余已确认规则不变：删掉侧栏顶部原仓库行（仓库名 + 切换仓库按钮）；删掉工具栏搜索放大镜图标与「今日」文字按钮（openGlobalSearchAction 与 openTodayNoteAction 背后逻辑完整保留不删），其余 4 个图标居中保留；下方原仓库绝对路径行（.sidebar-footer）保留不动；点击底部仓库名整行触发原 chooseVaultAction（保留 F-48 先存草稿与冲突保护）。\n（补充想法可在这里手动接着写：）';
+      }
+
+      function renderAll() {
+        elWin.setAttribute('data-icon', state.icon);
+        elWin.setAttribute('data-fg', state.fg);
+        elWin.setAttribute('data-size', state.size);
+        elWin.setAttribute('data-weight', state.weight);
+        elWin.setAttribute('data-hover', state.hover);
+        elWin.setAttribute('data-layout', state.layout);
+        elWin.setAttribute('data-vault-open', String(state.vaultOpen));
+        elWin.setAttribute('data-pane', state.pane);
+        elWin.setAttribute('data-theme', state.theme);
+        document.documentElement.setAttribute('data-theme', state.theme);
+
+        elIcon.innerHTML = iconSvg(state.icon, false);
+        // Cube icon uses currentColor of button's --ve-fg; for non-hover feedback keep it simple
+        if (state.vaultOpen) {
+          elName.textContent = state.longName ? '我的超长前端笔记本仓库 dev-test-vault-2026' : 'dev-test-vault';
+          elFooterPath.textContent = 'D:\\Thrid_D\\dev-test-vault';
+          elCrumbRoot.textContent = 'dev-test-vault';
+          document.getElementById('vaultEntryBtn').title = '点击切换仓库（预览演示，不弹系统窗口）';
+        } else {
+          elName.textContent = '打开仓库';
+          elFooterPath.textContent = '只读模式 · 已连接本地磁盘';
+          elCrumbRoot.textContent = '未打开仓库';
+          document.getElementById('vaultEntryBtn').title = '点击选择并打开一个本地文件夹';
+        }
+
+        document.getElementById('sbMock').style.width = state.sbWidth + 'px';
+        document.getElementById('sbWidthRange').value = state.sbWidth;
+        document.getElementById('sbWidthVal').textContent = state.sbWidth + 'px';
+
+        // Sync icon preview swatches inside option buttons
+        document.querySelectorAll('[data-icon-preview]').forEach(function (sp) {
+          var k = sp.getAttribute('data-icon-preview');
+          sp.innerHTML = iconSvg(k, true);
+        });
+
+        syncGroupChips();
+        renderFinalText();
+      }
+
+      // Option groups click delegation
+      document.querySelectorAll('[data-group]').forEach(function (grp) {
+        grp.addEventListener('click', function (e) {
+          var btn = e.target.closest('.chip');
+          if (!btn) return;
+          var key = grp.getAttribute('data-group');
+          state[key] = btn.getAttribute('data-val');
+          renderAll();
+        });
+      });
+
+      document.getElementById('simOpenBtn').addEventListener('click', function () {
+        state.vaultOpen = true; renderAll();
+      });
+      document.getElementById('simClosedBtn').addEventListener('click', function () {
+        state.vaultOpen = false; renderAll();
+      });
+      document.getElementById('themeLightBtn').addEventListener('click', function () {
+        state.theme = 'claude-light'; renderAll();
+      });
+      document.getElementById('themeDarkBtn').addEventListener('click', function () {
+        state.theme = 'claude-dark'; renderAll();
+      });
+      document.getElementById('annotToggle').addEventListener('change', function (e) {
+        elWin.classList.toggle('show-annot', e.target.checked);
+      });
+      document.getElementById('segFilesBtn').addEventListener('click', function () {
+        state.pane = 'files'; renderAll();
+      });
+      document.getElementById('segSearchBtn').addEventListener('click', function () {
+        state.pane = 'search'; renderAll();
+      });
+
+      document.getElementById('sbWidthRange').addEventListener('input', function (e) {
+        state.sbWidth = parseInt(e.target.value, 10);
+        document.getElementById('sbMock').style.width = state.sbWidth + 'px';
+        document.getElementById('sbWidthVal').textContent = state.sbWidth + 'px';
+        renderFinalText();
+      });
+      document.getElementById('longNameBtn').addEventListener('click', function () {
+        state.longName = !state.longName;
+        renderAll();
+      });
+      document.getElementById('resetBtn').addEventListener('click', function () {
+        state.icon = 'box';
+        state.fg = 'ink';
+        state.size = '14';
+        state.weight = '700';
+        state.hover = 'link';
+        state.layout = 'bar';
+        state.vaultOpen = true;
+        state.longName = false;
+        state.sbWidth = 248;
+        state.pane = 'files';
+        document.getElementById('annotToggle').checked = true;
+        elWin.classList.add('show-annot');
+        renderAll();
+        showToast('已恢复推荐默认组合');
+      });
+
+      // Clicking the vault entry demonstrates "名字即链接"
+      document.getElementById('vaultEntryBtn').addEventListener('click', function () {
+        if (!state.vaultOpen) {
+          state.vaultOpen = true;
+          renderAll();
+          showToast('已模拟「打开仓库」→ 现在显示加粗仓库名 dev-test-vault（真实软件这里会弹出选文件夹窗口）');
+        } else {
+          showToast('「名字即链接」：真实软件这里直接弹出切换仓库窗口（自动先保存草稿），无需单独的「切换仓库」按钮');
+        }
+      });
+
+      document.getElementById('btnSelectAll').addEventListener('click', function () {
+        elFinal.focus();
+        elFinal.select();
+      });
+
+      document.getElementById('btnCopyFinal').addEventListener('click', async function () {
+        var text = elFinal.value;
+        if (isTestMode) {
+          window.__lastCopied = text;
+          showToast('测试模式：已模拟复制（未触碰系统剪贴板）');
+          return;
+        }
+        var ok = false;
+        try {
+          if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(text);
+            ok = true;
+          }
+        } catch (_) {}
+        if (!ok) {
+          elFinal.focus();
+          elFinal.select();
+          try { ok = document.execCommand('copy'); } catch (_) {}
+        }
+        showToast(ok ? '已复制！直接粘贴发给我就行（可在文本框末尾接着写补充想法）' : '浏览器拦截了自动写入：已为你全选文本，按 Ctrl+C 即可');
+      });
+
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

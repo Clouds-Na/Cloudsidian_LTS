@@ -13,7 +13,6 @@ import {
   globalSearchState,
   openGlobalSearchAction,
   openNoteAction,
-  openTodayNoteAction,
   pasteClipboardAction,
   renameSelectedAction,
   revealInExplorerAction,
@@ -27,6 +26,24 @@ interface FlatRow {
   /** 该行应显示的缩进引导竖线中心 X 坐标（相对 li 左边缘像素，F-50 方案 A） */
   guides: number[]
 }
+
+// F-79 抽屉滑出动画临时过渡类：只在用户切换收起/展开后的 210ms 内挂过渡，平时拖拽宽度零过渡延迟
+const drawerAnim = ref(false)
+let drawerTimer: ReturnType<typeof setTimeout> | null = null
+watch(
+  () => workspace.sidebarCollapsed,
+  () => {
+    if (drawerTimer) clearTimeout(drawerTimer)
+    drawerAnim.value = true
+    drawerTimer = setTimeout(() => {
+      drawerAnim.value = false
+      drawerTimer = null
+    }, 210)
+  }
+)
+onBeforeUnmount(() => {
+  if (drawerTimer) clearTimeout(drawerTimer)
+})
 
 // 当前激活文件变化时（含快速打开深层文件自动展开后），确保左侧高亮项在可视区域内
 watch(
@@ -207,21 +224,16 @@ onBeforeUnmount(() => {
 <template>
   <aside
     class="sidebar"
-    :class="{ 'no-arrow-anim': !workspace.treeArrowAnim }"
-    :style="{ width: workspace.sidebarWidth + 'px' }"
+    :class="{
+      'no-arrow-anim': !workspace.treeArrowAnim,
+      'sb-drawer-anim': drawerAnim,
+      'is-collapsed': workspace.sidebarCollapsed
+    }"
+    :style="{
+      width: workspace.sidebarWidth + 'px',
+      marginLeft: workspace.sidebarCollapsed ? -(workspace.sidebarWidth + 1) + 'px' : '0px'
+    }"
   >
-    <div class="vault-bar">
-      <span class="vault-name" :title="workspace.rootPath ?? ''">{{ vaultName }}</span>
-      <button
-        class="small-btn"
-        type="button"
-        :disabled="workspace.loadingNote || workspace.switchingVault"
-        @click="chooseVaultAction"
-      >
-        切换仓库
-      </button>
-    </div>
-
     <div class="toolbar">
       <button
         class="icon-tool-btn"
@@ -316,38 +328,6 @@ onBeforeUnmount(() => {
           <path d="M10 10.8v5.7M14 10.8v5.7" class="ico-danger-part" stroke-width="2.2" />
         </svg>
       </button>
-      <button
-        class="icon-tool-btn search-tool-btn"
-        :class="{ active: globalSearchState.view === 'search' }"
-        type="button"
-        :disabled="!workspace.rootPath"
-        title="搜索笔记正文（Ctrl+Shift+F）"
-        aria-label="搜索笔记正文"
-        data-action="open-global-search"
-        @click="openGlobalSearchAction"
-      >
-        <svg
-          viewBox="0 0 24 24"
-          width="16"
-          height="16"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-        >
-          <circle cx="11" cy="11" r="7" />
-          <line x1="16.5" y1="16.5" x2="21" y2="21" />
-        </svg>
-      </button>
-      <button
-        class="tool-btn today-btn"
-        type="button"
-        :disabled="!workspace.rootPath"
-        title="打开或新建今日日记（YYYY-MM-DD.md，保存在仓库根目录）"
-        @click="openTodayNoteAction"
-      >
-        今日
-      </button>
     </div>
 
     <div class="sidebar-view-tabs" role="tablist" aria-label="侧栏视图切换">
@@ -381,7 +361,7 @@ onBeforeUnmount(() => {
       @contextmenu="openContextMenu(null, $event)"
     >
       <li v-if="!workspace.rootPath" class="empty-tip">
-        尚未打开仓库。点击上方「切换仓库」选择一个本地文件夹。
+        尚未打开仓库。点击下方「打开仓库」选择一个本地文件夹。
       </li>
       <li v-else-if="visibleRows.length === 0" class="empty-tip">仓库内暂无笔记</li>
 
@@ -473,6 +453,40 @@ onBeforeUnmount(() => {
     <div v-if="workspace.errorText" class="error-bar" :title="workspace.errorText">
       {{ workspace.errorText }}
     </div>
+    <div class="vault-entry-bar">
+      <button
+        class="vault-entry-btn"
+        :class="{ 'vault-entry-btn--empty': !workspace.rootPath }"
+        type="button"
+        :disabled="workspace.loadingNote || workspace.switchingVault"
+        :title="
+          workspace.rootPath
+            ? '点击切换仓库（当前：' + workspace.rootPath + '）'
+            : '点击选择并打开本地文件夹作为仓库'
+        "
+        data-action="vault-entry"
+        @click="chooseVaultAction"
+      >
+        <span class="vault-entry-icon" aria-hidden="true">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            stroke-linejoin="round"
+          >
+            <path d="M12 2.6l8.2 4.5v9.6L12 21.4l-8.2-4.7V7.1z" />
+            <path
+              d="M12 12.1l8.2-4.9M12 12.1L3.8 7.2M12 12.1v9.3"
+              stroke="var(--bg-sidebar)"
+              stroke-width="1.3"
+              fill="none"
+            />
+          </svg>
+        </span>
+        <span class="vault-entry-name">{{ workspace.rootPath ? vaultName : '打开仓库' }}</span>
+      </button>
+    </div>
     <div class="sidebar-footer" :title="workspace.rootPath ?? ''">
       {{ workspace.rootPath ? workspace.rootPath : '只读模式 · 已连接本地磁盘' }}
     </div>
@@ -518,43 +532,6 @@ onBeforeUnmount(() => {
   font-family: var(--ui-font);
   background-color: var(--bg-sidebar);
   border-right: 1px solid var(--border);
-}
-
-.vault-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 12px 14px 10px;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.vault-name {
-  font-weight: 700;
-  font-size: 14px;
-  color: var(--text-1);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.small-btn {
-  flex-shrink: 0;
-  font-size: 11px;
-  padding: 3px 9px;
-  color: var(--small-btn-fg);
-  background-color: var(--small-btn-bg);
-  border: 1px solid var(--small-btn-border);
-  border-radius: 6px;
-  cursor: pointer;
-  transition:
-    background-color 0.12s ease,
-    border-color 0.12s ease;
-}
-
-.small-btn:hover:not(:disabled) {
-  background-color: var(--accent-soft);
-  border-color: var(--small-btn-hover-border);
 }
 
 .toolbar {
@@ -606,12 +583,6 @@ onBeforeUnmount(() => {
   color: var(--seg-tab-active-fg);
   border-color: var(--seg-tab-active-border);
   font-weight: 600;
-}
-
-.icon-tool-btn.active {
-  background-color: var(--accent-soft);
-  border-color: var(--accent-border);
-  color: var(--accent-fg);
 }
 
 /* 右键菜单 Teleport 到 body：颜色全部走 <html> 上的 CSS 变量以支持跟随主题 */
@@ -668,12 +639,6 @@ onBeforeUnmount(() => {
   background-color: var(--border);
 }
 
-.today-btn {
-  color: var(--accent-fg);
-  border-color: var(--small-btn-border);
-  background-color: var(--small-btn-bg);
-}
-
 .icon-tool-btn {
   width: 29px;
   height: 28px;
@@ -706,10 +671,6 @@ onBeforeUnmount(() => {
   stroke: var(--icon-danger);
 }
 
-.search-tool-btn {
-  color: var(--icon-search);
-}
-
 .icon-tool-btn:hover:not(:disabled) {
   background-color: var(--bg-elev);
   border-color: var(--border);
@@ -724,33 +685,6 @@ onBeforeUnmount(() => {
   opacity: 0.35;
   background-color: transparent;
   border-color: transparent;
-  cursor: not-allowed;
-}
-
-.tool-btn {
-  font-family: var(--ui-font);
-  font-size: 11px;
-  padding: 4px 8px;
-  color: var(--text-2);
-  background-color: var(--bg-btn);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.tool-btn:hover:not(:disabled) {
-  border-color: var(--small-btn-hover-border);
-  background-color: var(--accent-soft);
-}
-
-.tool-btn.danger:hover:not(:disabled) {
-  border-color: var(--danger);
-  color: var(--danger-fg);
-}
-
-.tool-btn:disabled {
-  color: var(--text-faint);
-  background-color: var(--bg-btn-disabled);
   cursor: not-allowed;
 }
 
@@ -891,9 +825,88 @@ onBeforeUnmount(() => {
   padding: 8px 12px;
   font-size: 11px;
   color: var(--text-3);
-  border-top: 1px solid var(--border-subtle);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* F-76 左下角仓库入口（图标 + 加粗仓库名，内嵌圆角条；颜色全部走主题变量） */
+.vault-entry-bar {
+  flex-shrink: 0;
+  padding: 6px 8px 4px;
+  border-top: 1px solid var(--border-subtle);
+  background-color: var(--bg-sidebar);
+}
+
+.vault-entry-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  padding: 5px 12px;
+  box-sizing: border-box;
+  font-family: var(--ui-font);
+  text-align: left;
+  color: var(--vault-name-fg);
+  background-color: transparent;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  outline: none;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
+}
+
+.vault-entry-icon {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  color: inherit;
+}
+
+.vault-entry-name {
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: 0.1px;
+  color: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vault-entry-btn--empty {
+  color: var(--accent-fg);
+}
+
+.vault-entry-btn:hover:not(:disabled),
+.vault-entry-btn:focus-visible:not(:disabled) {
+  background-color: var(--bg-hover);
+  color: var(--accent-fg);
+}
+
+.vault-entry-btn:hover:not(:disabled) .vault-entry-name,
+.vault-entry-btn:focus-visible:not(:disabled) .vault-entry-name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.vault-entry-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.sidebar {
+  overflow: hidden;
+}
+
+.sidebar.sb-drawer-anim {
+  transition: margin-left 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 </style>
