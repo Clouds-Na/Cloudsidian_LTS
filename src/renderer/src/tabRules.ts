@@ -68,3 +68,92 @@ export function nextCycleIndex(currentIndex: number, length: number, direction: 
   if (currentIndex < 0) return 0
   return (((currentIndex + direction) % length) + length) % length
 }
+
+// —— F-73 标签拖拽排序纯规则（零 Vue / DOM 依赖，可在 Node 直接单测） ——
+
+/** 鼠标按下后位移达到该像素阈值才进入拖拽（小于该值视为普通单击切换） */
+export const TAB_DRAG_THRESHOLD_PX = 5
+/** 拖拽时纵向允许超出标签栏上下的容差（像素），超出后松手取消飞回原位 */
+export const TAB_DRAG_VERTICAL_TOLERANCE_PX = 20
+/** 标签栏左右触发自动横向滚动的热区宽度（像素） */
+export const TAB_DRAG_EDGE_SCROLL_ZONE_PX = 28
+/** 自动横向滚动每步像素步长 */
+export const TAB_DRAG_EDGE_SCROLL_STEP_PX = 12
+
+/** 判断位移是否达到开始拖拽阈值 */
+export function shouldStartTabDrag(
+  dx: number,
+  dy: number,
+  threshold = TAB_DRAG_THRESHOLD_PX
+): boolean {
+  return Math.hypot(dx, dy) >= threshold
+}
+
+/** 垂直方向是否仍在标签栏投放容差带内（横向不限制，允许滑过最后标签右侧排到末尾） */
+export function isPointerInTabDropBand(
+  pointerY: number,
+  barTop: number,
+  barBottom: number,
+  toleranceY = TAB_DRAG_VERTICAL_TOLERANCE_PX
+): boolean {
+  return pointerY >= barTop - toleranceY && pointerY <= barBottom + toleranceY
+}
+
+/** 计算横向边缘自动滚动增量（正数向右滚、负数向左滚、中间 0 不滚） */
+export function computeTabEdgeScrollDelta(
+  pointerX: number,
+  barLeft: number,
+  barRight: number,
+  edgeZone = TAB_DRAG_EDGE_SCROLL_ZONE_PX,
+  step = TAB_DRAG_EDGE_SCROLL_STEP_PX
+): number {
+  if (barRight <= barLeft) return 0
+  if (pointerX < barLeft + edgeZone) return -step
+  if (pointerX > barRight - edgeZone) return step
+  return 0
+}
+
+/** 返回把列表中 fromIndex 元素移动到 toIndex 后的新数组（不修改原数组；非法下标或相等时返回等值副本） */
+export function moveItemToIndex<T>(list: readonly T[], fromIndex: number, toIndex: number): T[] {
+  if (
+    list.length === 0 ||
+    fromIndex < 0 ||
+    fromIndex >= list.length ||
+    toIndex < 0 ||
+    toIndex >= list.length ||
+    fromIndex === toIndex
+  ) {
+    return list.slice()
+  }
+  const next = list.slice()
+  const [item] = next.splice(fromIndex, 1)
+  next.splice(toIndex, 0, item)
+  return next
+}
+
+/**
+ * 按指定 id 顺序重排对象列表（纯函数）：
+ * 只有当 orderedIds 与原列表元素一一对应（长度相等、无重复、集合完全一致）时才返回新顺序数组；
+ * 若拖拽途中外部关闭了标签导致集合不一致，返回 null 拒绝替换，保护标签数据不丢失、不重复。
+ */
+export function reorderByIds<T extends { id: number }>(
+  list: readonly T[],
+  orderedIds: readonly number[]
+): T[] | null {
+  if (orderedIds.length !== list.length) return null
+  const map = new Map<number, T>()
+  for (const item of list) {
+    if (map.has(item.id)) return null
+    map.set(item.id, item)
+  }
+  const seen = new Set<number>()
+  const next: T[] = []
+  for (const id of orderedIds) {
+    if (seen.has(id)) return null
+    const item = map.get(id)
+    if (!item) return null
+    seen.add(id)
+    next.push(item)
+  }
+  return next
+}

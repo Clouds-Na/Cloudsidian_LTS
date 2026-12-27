@@ -22,6 +22,7 @@ import {
   nextActiveIndexAfterClose,
   nextCycleIndex,
   normalizePathKey,
+  reorderByIds,
   replacePathPrefixSafe
 } from './tabRules'
 
@@ -657,6 +658,18 @@ export function cycleTabAction(direction: 1 | -1 = 1): void {
   const curIdx = cur ? findTabIndexById(cur.id) : -1
   const nextIdx = nextCycleIndex(curIdx, workspace.tabs.length, direction)
   if (nextIdx >= 0) activateTabAction(workspace.tabs[nextIdx].fullPath)
+}
+
+/**
+ * F-73：按给定标签 id 顺序调整内存中已打开标签的排列顺序（拖拽排序用）。
+ * 只改 workspace.tabs 数组顺序：不碰 activeTabId/activeFilePath/recentPaths、不调 setActiveTabInternal、不读盘不写盘、不持久化重启顺序。
+ * id 集合必须与当前已打开标签完全一致（防拖拽途中关闭标签导致数据错乱），否则拒绝并返回 false。
+ */
+export function reorderTabsAction(orderedIds: number[]): boolean {
+  const next = reorderByIds(workspace.tabs, orderedIds)
+  if (!next) return false
+  workspace.tabs.splice(0, workspace.tabs.length, ...next)
+  return true
 }
 
 /** 从状态数组与定时器中移除指定下标标签（不负责保存），返回被移除对象 */

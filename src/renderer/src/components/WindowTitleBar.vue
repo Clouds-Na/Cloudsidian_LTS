@@ -6,14 +6,38 @@ import {
   activateTabAction,
   closeTabAction,
   focusEditor,
+  reorderTabsAction,
   updateSettingAction,
   workspace
 } from '../workspace'
 import type { NoteTab } from '../workspace'
+import { TabDragEngine } from '../tabDragEngine'
 
 const tabsListRef = ref<HTMLDivElement | null>(null)
 const isMaximized = ref<boolean>(false)
 let unsubscribeMaximize: (() => void) | null = null
+
+// F-73 / F-74 标签拖拽排序：规则 A（拖非激活标签只整理位置，不改当前激活阅读）；
+// 流内原标签仅作半透明占位，跟手卡片由顶层独立浮层渲染（不被标签栏 overflow 裁剪）；普通单击仍走下方原生 @click 激活
+const draggingTabId = ref<number | null>(null)
+const dragEngine = new TabDragEngine({
+  getListEl: () => tabsListRef.value,
+  getTabIds: () => workspace.tabs.map((t) => t.id),
+  applyOrder: (orderedIds) => reorderTabsAction(orderedIds),
+  onPlaceholderChange: (placeholderId) => {
+    draggingTabId.value = placeholderId
+  }
+})
+
+function onTabPointerDown(tabId: number, e: PointerEvent): void {
+  dragEngine.onPointerDown(tabId, e)
+}
+
+function onCloseTabClick(fullPath: string): void {
+  // 若正拖着其它标签时点击了 × 关闭按钮，先安全结束拖拽再执行正常关闭保护逻辑
+  dragEngine.cancelActiveDrag()
+  void closeTabAction(fullPath)
+}
 
 function tabDisplayName(tab: NoteTab): string {
   return tab.fullPath.split(/[\\/]/).pop() ?? tab.fullPath
@@ -67,6 +91,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  dragEngine.destroy()
   if (unsubscribeMaximize) {
     unsubscribeMaximize()
     unsubscribeMaximize = null
@@ -123,10 +148,15 @@ onBeforeUnmount(() => {
         v-for="tab in workspace.tabs"
         :key="tab.id"
         class="tab"
-        :class="{ active: isTabActive(tab) }"
+        :class="{
+          active: isTabActive(tab),
+          'drag-placeholder': draggingTabId === tab.id
+        }"
+        :data-tab-id="tab.id"
         :title="tab.fullPath"
         role="tab"
         :aria-selected="isTabActive(tab)"
+        @pointerdown="onTabPointerDown(tab.id, $event)"
         @click="activateTabAction(tab.fullPath)"
       >
         <span class="tab-icon" aria-hidden="true">
@@ -154,7 +184,8 @@ onBeforeUnmount(() => {
           type="button"
           title="关闭标签（Ctrl+W）"
           aria-label="关闭标签"
-          @click.stop="closeTabAction(tab.fullPath)"
+          @pointerdown.stop
+          @click.stop="onCloseTabClick(tab.fullPath)"
         >
           ×
         </button>
@@ -285,6 +316,7 @@ onBeforeUnmount(() => {
 }
 
 .tabs-list {
+  position: relative;
   display: flex;
   align-items: stretch;
   gap: 3px;
@@ -300,6 +332,7 @@ onBeforeUnmount(() => {
   display: none;
 }
 
+/* F-73 激活外框：常驻 1px 透明 border 占位，激活只改颜色不改宽度，切换标签文字零跳动 */
 .tab {
   display: flex;
   align-items: center;
@@ -307,9 +340,12 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
   min-width: 120px;
   max-width: 210px;
+  margin: 4px 0;
   padding: 0 8px 0 11px;
   color: #9b9aa6;
-  border-bottom: 2px solid transparent;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  box-sizing: border-box;
   font-size: 12px;
   cursor: pointer;
   user-select: none;
@@ -322,8 +358,15 @@ onBeforeUnmount(() => {
 
 .tab.active {
   color: #f0f0f5;
-  background-color: #24242b;
-  border-bottom-color: #8b7cf6;
+  background-color: #2b2b36;
+  border-color: rgba(139, 124, 246, 0.85);
+}
+
+/* F-74 流内半透明占位槽（真正的跟手卡片由 body 下顶层浮层绘制，不被本容器 overflow 裁剪） */
+.tab.drag-placeholder {
+  background-color: rgba(139, 124, 246, 0.1);
+  border-color: rgba(139, 124, 246, 0.28);
+  opacity: 0.55;
 }
 
 .tab-icon {

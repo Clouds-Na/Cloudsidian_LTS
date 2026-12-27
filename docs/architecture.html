@@ -156,7 +156,7 @@
 <body>
 
 <header>
-      <h1>Cloudsidian 架构分层图（对应 v3.0.0 现状）</h1>
+      <h1>Cloudsidian 架构分层图（对应 v3.1.0 现状）</h1>
       <p class="principle">
         核心原则：<strong>单向依赖 —— 上层调用下层，下层不 import 上层</strong>（下层可通过约定 IPC 频道向桥推送事件，由上层订阅响应，不构成代码依赖）。
     本图配合《备忘录.md》第五章使用：图管全局结构，表管改代码时的具体落点。
@@ -178,10 +178,10 @@
     <div class="row">
       <span class="label">典型文件</span>
       <code>App.vue</code>、<code>workspace.ts</code>（多标签与界面共享状态）<br />
-      <code>components/*.vue</code>（WindowTitleBar[无边框自绘顶栏+多标签] / Sidebar / SidebarSearchPanel / EditorPane / QuickOpen / SettingsModal 等）<br />
+      <code>components/*.vue</code>（WindowTitleBar[无边框自绘顶栏+多标签+拖拽与外框] / Sidebar / SidebarSearchPanel / EditorPane / QuickOpen / SettingsModal 等）<br />
       <code>editor/</code>（CM6 扩展：纯规则 + 薄封装；代码高亮扫描与分发在 <code>pythonHighlightRules.ts</code> / <code>clikeHighlightRules.ts</code> / <code>markupHighlightRules.ts</code> / <code>styleDataHighlightRules.ts</code> / <code>rustSwiftHighlightRules.ts</code> / <code>phpRubyHighlightRules.ts</code> / <code>jsxHighlightRules.ts</code> / <code>shellHighlightRules.ts</code> / <code>sqlHighlightRules.ts</code> / <code>configFormatHighlightRules.ts</code> / <code>devopsHighlightRules.ts</code> / <code>docTextHighlightRules.ts</code> / <code>patternQueryHighlightRules.ts</code> / <code>mathScriptHighlightRules.ts</code> / <code>hdlHighlightRules.ts</code>（共 43 个语言标签），占位色表在 <code>syntaxTheme.ts</code>）<br />
       <code>codeCopyButton.ts</code>（F-42 代码块悬停复制按钮薄封装）与 <code>codeCopyRules.ts</code>（复制纯规则）<br />
-      <code>tabRules.ts</code>、<code>fileSearch.ts</code>、<code>dailyNote.ts</code>、<code>treeGuideRules.ts</code>、<code>treeExpandRules.ts</code>（纯规则模块）
+      <code>tabRules.ts</code>（含 F-73 拖拽纯规则）、<code>tabDragEngine.ts</code>（F-73 标签丝滑拖拽引擎）、<code>fileSearch.ts</code>、<code>dailyNote.ts</code>、<code>treeGuideRules.ts</code>、<code>treeExpandRules.ts</code>（纯规则模块）
     </div>
     <div class="ban">红线：禁止 import fs 直接读写硬盘；复杂业务规则不堆进 .vue 组件。</div>
   </div>
