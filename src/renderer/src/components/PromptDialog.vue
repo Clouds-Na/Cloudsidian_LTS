@@ -1,7 +1,6 @@
 <script setup lang="ts">
+import { dialogState, resolveDialog } from '../core/stores/uiStore'
 import { nextTick, ref, watch } from 'vue'
-import { dialogState, resolveDialog } from '../workspace'
-
 const inputRef = ref<HTMLInputElement | null>(null)
 const confirmBtnRef = ref<HTMLButtonElement | null>(null)
 const inputValue = ref('')

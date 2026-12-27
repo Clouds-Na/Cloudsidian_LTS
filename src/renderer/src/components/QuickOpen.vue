@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { openFromQuickOpen } from '../core/flows/tabFlow'
+import { settingsState } from '../core/stores/settingsStore'
+import { closeQuickOpen, quickOpenState } from '../core/stores/uiStore'
+import { vaultState } from '../core/stores/vaultStore'
 import { computed, nextTick, ref, watch } from 'vue'
-import { closeQuickOpen, openFromQuickOpen, quickOpenState, workspace } from '../workspace'
 import { collectMarkdownFiles, rankMarkdownFiles } from '../fileSearch'
 import type { FlatNoteItem } from '../fileSearch'
 
@@ -15,11 +18,11 @@ const inputRef = ref<HTMLInputElement | null>(null)
 const listRef = ref<HTMLUListElement | null>(null)
 
 const allFiles = computed<FlatNoteItem[]>(() =>
-  collectMarkdownFiles(workspace.nodes, workspace.rootPath)
+  collectMarkdownFiles(vaultState.nodes, vaultState.rootPath)
 )
 
 const displayItems = computed<DisplayItem[]>(() => {
-  if (!workspace.rootPath) return []
+  if (!vaultState.rootPath) return []
 
   if (query.value.trim()) {
     return rankMarkdownFiles(allFiles.value, query.value)
@@ -28,7 +31,7 @@ const displayItems = computed<DisplayItem[]>(() => {
   }
 
   // 设置开关关闭「优先显示最近打开」时：直接按常规文件名排序展示，不插最近列表
-  if (!workspace.quickOpenRecent) {
+  if (!settingsState.quickOpenRecent) {
     return allFiles.value.slice(0, MAX_DISPLAY).map((f) => ({ ...f, isRecent: false }))
   }
 
@@ -36,7 +39,7 @@ const displayItems = computed<DisplayItem[]>(() => {
   const fileMap = new Map(allFiles.value.map((f) => [f.fullPath, f]))
   const used = new Set<string>()
   const recentItems: DisplayItem[] = []
-  for (const path of workspace.recentPaths) {
+  for (const path of vaultState.recentPaths) {
     const found = fileMap.get(path)
     if (found && !used.has(path)) {
       used.add(path)
@@ -52,7 +55,7 @@ const displayItems = computed<DisplayItem[]>(() => {
 })
 
 const totalMatchedCount = computed<number>(() => {
-  if (!workspace.rootPath) return 0
+  if (!vaultState.rootPath) return 0
   if (query.value.trim()) return rankMarkdownFiles(allFiles.value, query.value).length
   return allFiles.value.length
 })
@@ -143,7 +146,7 @@ function onInputKeydown(e: KeyboardEvent): void {
         @keydown="onInputKeydown"
       />
 
-      <div v-if="!workspace.rootPath" class="quick-open-empty">
+      <div v-if="!vaultState.rootPath" class="quick-open-empty">
         请先点击左下角「打开仓库」打开一个本地文件夹
       </div>
       <div v-else-if="displayItems.length === 0" class="quick-open-empty">没有找到匹配的笔记</div>

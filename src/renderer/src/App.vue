@@ -1,93 +1,78 @@
 <script setup lang="ts">
+import { disposeExternalFileSync, initExternalFileSync } from './core/flows/externalSyncFlow'
+import { closeTabAction, cycleTabAction, loadWorkspace } from './core/flows/tabFlow'
+import { openGlobalSearchShortcutAction } from './core/stores/searchStore'
+import { settingsState } from './core/stores/settingsStore'
+import { saveActiveNote, tabsState } from './core/stores/tabsStore'
+import {
+  dialogState,
+  quickOpenState,
+  toastState,
+  toggleQuickOpen,
+  toggleSettings,
+  uiState
+} from './core/stores/uiStore'
+import {
+  toggleSidebarCollapsedAction,
+  vaultState,
+  setSidebarWidthPreview
+} from './core/stores/vaultStore'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { resolveBubbleShortcut, resolveCaptureShortcut } from './shortcutRules'
+import type { ShortcutDecision, ShortcutUiContext } from './shortcutRules'
 import Sidebar from './components/Sidebar.vue'
 import EditorPane from './components/EditorPane.vue'
 import WindowTitleBar from './components/WindowTitleBar.vue'
 import PromptDialog from './components/PromptDialog.vue'
 import QuickOpen from './components/QuickOpen.vue'
 import SettingsModal from './components/SettingsModal.vue'
-import {
-  closeTabAction,
-  cycleTabAction,
-  dialogState,
-  disposeExternalFileSync,
-  initExternalFileSync,
-  loadWorkspace,
-  openGlobalSearchShortcutAction,
-  quickOpenState,
-  saveActiveNote,
-  toastState,
-  toggleQuickOpen,
-  toggleSettings,
-  toggleSidebarCollapsedAction,
-  workspace
-} from './workspace'
+
+function getShortcutUiContext(): ShortcutUiContext {
+  return {
+    settingsOpen: uiState.settingsOpen,
+    dialogVisible: dialogState.visible,
+    quickOpenVisible: quickOpenState.visible
+  }
+}
+
+function applyShortcutDecision(d: ShortcutDecision | null, e: KeyboardEvent): void {
+  if (!d) return
+  if (d.preventDefault) e.preventDefault()
+  if (d.stopPropagation) e.stopPropagation()
+  const action = d.action
+  if (!action) return
+  switch (action.type) {
+    case 'toggleSettings':
+      toggleSettings()
+      break
+    case 'openGlobalSearch':
+      openGlobalSearchShortcutAction()
+      break
+    case 'toggleQuickOpen':
+      toggleQuickOpen()
+      break
+    case 'toggleSidebarCollapsed':
+      toggleSidebarCollapsedAction()
+      break
+    case 'closeActiveTab':
+      void closeTabAction(tabsState.activeFilePath)
+      break
+    case 'cycleTab':
+      cycleTabAction(action.direction)
+      break
+    case 'saveActiveNote':
+      void saveActiveNote()
+      break
+  }
+}
 
 function onGlobalKeydown(e: KeyboardEvent): void {
-  if (!workspace.settingsOpen && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-    e.preventDefault()
-    void saveActiveNote()
-  }
-  // 浮层打开期间兜底拦截 Esc（防止焦点不在 input 时 Esc 不关闭）
-  if (e.key === 'Escape' && quickOpenState.visible) {
-    e.preventDefault()
-  }
+  applyShortcutDecision(resolveBubbleShortcut(e, getShortcutUiContext()), e)
 }
 
 // 捕获阶段拦截 Ctrl+,（设置）、Ctrl/Cmd+P（防打印）以及 Ctrl+W / Ctrl+Tab（防默认关闭整个窗口）
 function onCaptureKeydown(e: KeyboardEvent): void {
-  // Ctrl+,：开关设置面板（设置开着时也能用它直接关闭）
-  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key === ',') {
-    e.preventDefault()
-    e.stopPropagation()
-    toggleSettings()
-    return
-  }
-
-  // Ctrl+Shift+F：打开左栏全局正文搜索并聚焦输入框（设置/确认弹窗/快速找浮层开着时不叠层触发）
-  if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f') {
-    e.preventDefault()
-    e.stopPropagation()
-    openGlobalSearchShortcutAction()
-    return
-  }
-
-  // Ctrl+P：设置弹窗打开期间忽略，不叠快速找浮层
-  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'p') {
-    e.preventDefault()
-    e.stopPropagation()
-    if (!workspace.settingsOpen) toggleQuickOpen()
-    return
-  }
-
-  // Ctrl+B：切换左侧栏显示（F-79，与 Ctrl+W 同守卫：先拦截系统默认，弹窗/设置/快速找浮层开着时不切换）
-  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'b') {
-    e.preventDefault()
-    e.stopPropagation()
-    if (!dialogState.visible && !quickOpenState.visible && !workspace.settingsOpen) {
-      toggleSidebarCollapsedAction()
-    }
-    return
-  }
-
-  // Ctrl+W：任何弹窗状态下都拦截默认「关闭整个窗口」行为；仅在无弹窗时关闭当前标签
-  if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'w') {
-    e.preventDefault()
-    e.stopPropagation()
-    if (!dialogState.visible && !quickOpenState.visible && !workspace.settingsOpen) {
-      void closeTabAction(workspace.activeFilePath)
-    }
-    return
-  }
-
-  // Ctrl+Tab / Ctrl+Shift+Tab：同样先拦截默认再按弹窗状态决定是否循环切标签
-  if (e.ctrlKey && !e.altKey && e.key === 'Tab') {
-    e.preventDefault()
-    e.stopPropagation()
-    if (!dialogState.visible && !quickOpenState.visible && !workspace.settingsOpen) {
-      cycleTabAction(e.shiftKey ? -1 : 1)
-    }
-  }
+  applyShortcutDecision(resolveCaptureShortcut(e, getShortcutUiContext()), e)
 }
 
 onMounted(() => {
@@ -123,7 +108,7 @@ function onResizerPointerDown(e: PointerEvent): void {
   e.preventDefault()
   sidebarDragging.value = true
   dragStartX = e.clientX
-  dragStartWidth = workspace.sidebarWidth
+  dragStartWidth = vaultState.sidebarWidth
   const target = e.currentTarget as HTMLElement | null
   try {
     target?.setPointerCapture(e.pointerId)
@@ -136,7 +121,7 @@ function onResizerPointerDown(e: PointerEvent): void {
 
 function onResizerPointerMove(e: PointerEvent): void {
   if (!sidebarDragging.value) return
-  workspace.sidebarWidth = clampSidebarWidth(dragStartWidth + (e.clientX - dragStartX))
+  setSidebarWidthPreview(clampSidebarWidth(dragStartWidth + (e.clientX - dragStartX)))
 }
 
 function finishSidebarResize(): void {
@@ -145,11 +130,11 @@ function finishSidebarResize(): void {
   document.body.style.userSelect = ''
   document.body.style.cursor = ''
   // 松手时才持久化一次，避免拖动过程频繁写硬盘
-  persistSidebarWidth(workspace.sidebarWidth)
+  persistSidebarWidth(vaultState.sidebarWidth)
 }
 
 function onResizerDblClick(): void {
-  workspace.sidebarWidth = SIDEBAR_DEFAULT_WIDTH
+  setSidebarWidthPreview(SIDEBAR_DEFAULT_WIDTH)
   persistSidebarWidth(SIDEBAR_DEFAULT_WIDTH)
 }
 
@@ -162,24 +147,24 @@ onBeforeUnmount(() => {
 })
 
 // ---------- 底部合并状态栏计算（F-38 合并底栏，F-54 左侧改为当前激活笔记绝对路径） ----------
-// workspace.activeFilePath 由多标签唯一激活入口与改名/关闭逻辑同步维护，天然跟随当前激活标签
+// tabsState.activeFilePath 由多标签唯一激活入口与改名/关闭逻辑同步维护，天然跟随当前激活标签
 const activeNotePathStatusText = computed<string>(() => {
-  return '当前笔记路径：' + (workspace.activeFilePath || '未打开笔记')
+  return '当前笔记路径：' + (tabsState.activeFilePath || '未打开笔记')
 })
 const isDirty = computed<boolean>(
-  () => Boolean(workspace.activeFilePath) && workspace.draft !== workspace.savedContent
+  () => Boolean(tabsState.activeFilePath) && tabsState.draft !== tabsState.savedContent
 )
 const saveStatusKind = computed<'idle' | 'dirty' | 'saved'>(() => {
-  if (!workspace.activeFilePath) return 'idle'
-  if (workspace.saving || isDirty.value) return 'dirty'
+  if (!tabsState.activeFilePath) return 'idle'
+  if (tabsState.saving || isDirty.value) return 'dirty'
   return 'saved'
 })
 const saveStatusText = computed<string>(() => {
-  if (!workspace.activeFilePath) return '未打开笔记'
-  if (workspace.loadingNote) return '正在读取…'
-  if (workspace.saving) return '保存中…'
+  if (!tabsState.activeFilePath) return '未打开笔记'
+  if (tabsState.loadingNote) return '正在读取…'
+  if (tabsState.saving) return '保存中…'
   if (isDirty.value) {
-    return `未保存 · ${workspace.autosaveDelayMs / 1000} 秒后自动保存（或 Ctrl+S）`
+    return `未保存 · ${settingsState.autosaveDelayMs / 1000} 秒后自动保存（或 Ctrl+S）`
   }
   return '已保存'
 })
@@ -191,7 +176,7 @@ const saveStatusText = computed<string>(() => {
     <div class="app-body">
       <Sidebar />
       <div
-        v-show="!workspace.sidebarCollapsed"
+        v-show="!vaultState.sidebarCollapsed"
         class="sidebar-resizer"
         :class="{ dragging: sidebarDragging }"
         title="左右拖动调整侧栏宽度（双击恢复默认宽度）"
@@ -207,7 +192,7 @@ const saveStatusText = computed<string>(() => {
     </div>
 
     <footer class="status-bar">
-      <div class="status-left" :title="workspace.activeFilePath || '当前未打开笔记'">
+      <div class="status-left" :title="tabsState.activeFilePath || '当前未打开笔记'">
         <span class="status-path-item">
           <svg
             viewBox="0 0 24 24"
@@ -235,10 +220,10 @@ const saveStatusText = computed<string>(() => {
           <span class="status-dot" :class="saveStatusKind" aria-hidden="true"></span>
           <span :class="'status-text-' + saveStatusKind">{{ saveStatusText }}</span>
         </span>
-        <span v-if="workspace.activeFilePath" class="status-chars"
-          >{{ workspace.draft.length }} 字</span
+        <span v-if="tabsState.activeFilePath" class="status-chars"
+          >{{ tabsState.draft.length }} 字</span
         >
-        <span class="status-version">Cloudsidian v3.3.0</span>
+        <span class="status-version">Cloudsidian v4.0.0</span>
         <button
           class="settings-gear-btn"
           type="button"

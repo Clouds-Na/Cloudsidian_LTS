@@ -1,0 +1,1456 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cloudsidian V4.0.0 · 当前框架解剖与目标架构设计预览</title>
+  <style>
+    :root {
+      --bg: #faf9f5;
+      --bg-soft: #f0ede6;
+      --bg-top: #e9e5dc;
+      --bg-card: #ffffff;
+      --bg-hover: #f3efe7;
+      --border: #e3ded3;
+      --border-strong: #d2cbbd;
+      --text-1: #2b2926;
+      --text-2: #5f594f;
+      --text-3: #8a8275;
+      --accent: #d97757;
+      --accent-fg: #b54e31;
+      --accent-soft: rgba(217, 119, 87, 0.12);
+      --accent-border: rgba(217, 119, 87, 0.38);
+      --green: #3e7a4c;
+      --green-soft: rgba(62, 122, 76, 0.11);
+      --blue: #3c6a92;
+      --blue-soft: rgba(60, 106, 146, 0.11);
+      --amber: #9a6b17;
+      --amber-soft: rgba(190, 135, 30, 0.13);
+      --red: #b23b2c;
+      --red-soft: rgba(178, 59, 44, 0.1);
+      --shadow: 0 4px 18px rgba(60, 48, 30, 0.06);
+      --shadow-lg: 0 12px 32px rgba(60, 48, 30, 0.12);
+      --serif: 'Noto Serif SC', Georgia, 'Songti SC', serif;
+      --sans: 'Noto Sans SC', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+      --mono: Consolas, 'Cascadia Code', monospace;
+    }
+    html[data-preview-dark="1"] {
+      --bg: #272623;
+      --bg-soft: #2e2c28;
+      --bg-top: #242320;
+      --bg-card: #31302c;
+      --bg-hover: #3a3833;
+      --border: #45423b;
+      --border-strong: #57534a;
+      --text-1: #ece8e0;
+      --text-2: #c9c2b6;
+      --text-3: #989082;
+      --accent: #eb8c6d;
+      --accent-fg: #eb8c6d;
+      --accent-soft: rgba(235, 140, 109, 0.15);
+      --accent-border: rgba(235, 140, 109, 0.42);
+      --green: #7fc68d;
+      --green-soft: rgba(127, 198, 141, 0.14);
+      --blue: #8abbe8;
+      --blue-soft: rgba(138, 187, 232, 0.14);
+      --amber: #e8ba61;
+      --amber-soft: rgba(232, 186, 97, 0.15);
+      --red: #f08a7b;
+      --red-soft: rgba(240, 138, 123, 0.14);
+      --shadow: 0 4px 18px rgba(0, 0, 0, 0.22);
+      --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text-1);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    button, input, textarea, select { font-family: inherit; font-size: inherit; color: inherit; }
+    code, pre { font-family: var(--mono); }
+    code { background: var(--bg-soft); padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+
+    /* Top header */
+    .topbar {
+      position: sticky; top: 0; z-index: 50;
+      background: var(--bg-top);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+    }
+    .topbar-inner {
+      max-width: 1480px; margin: 0 auto; padding: 10px 22px 0;
+    }
+    .top-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .brand-badge {
+      background: var(--accent-soft); color: var(--accent-fg); border: 1px solid var(--accent-border);
+      padding: 3px 10px; border-radius: 999px; font-weight: 700; font-size: 12px; letter-spacing: 0.3px;
+    }
+    h1 { font-family: var(--serif); font-size: 20px; margin: 0; font-weight: 700; letter-spacing: 0.3px; }
+    .top-sub { color: var(--text-2); font-size: 12px; margin-left: auto; display: flex; gap: 10px; align-items: center; }
+    .mini-btn {
+      border: 1px solid var(--border-strong); background: var(--bg-card); border-radius: 7px;
+      padding: 4px 10px; cursor: pointer; font-size: 12px; transition: background .15s, border-color .15s;
+    }
+    .mini-btn:hover { background: var(--bg-hover); border-color: var(--accent); }
+    .nav-tabs { display: flex; gap: 4px; margin-top: 8px; overflow-x: auto; }
+    .nav-tab {
+      border: none; background: transparent; padding: 9px 16px; cursor: pointer; color: var(--text-2);
+      border-bottom: 2.5px solid transparent; font-weight: 600; white-space: nowrap; border-radius: 8px 8px 0 0;
+      transition: background .15s, color .15s;
+    }
+    .nav-tab:hover { background: var(--bg-hover); color: var(--text-1); }
+    .nav-tab.active { color: var(--accent-fg); border-bottom-color: var(--accent); background: var(--accent-soft); }
+
+    .wrap { max-width: 1480px; margin: 0 auto; padding: 20px 22px 30px; }
+    .panel { display: none; }
+    .panel.active { display: block; animation: fadeIn .2s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+
+    .section-head { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+    .section-head h2 { font-family: var(--serif); font-size: 21px; margin: 0; }
+    .section-head p { margin: 0; color: var(--text-2); font-size: 13px; }
+
+    .metric-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .metric-card {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; box-shadow: var(--shadow);
+    }
+    .metric-card .num { font-size: 24px; font-weight: 700; font-family: var(--serif); line-height: 1.2; }
+    .metric-card .lbl { font-weight: 600; font-size: 12px; margin-top: 4px; }
+    .metric-card .sub { font-size: 11px; color: var(--text-3); margin-top: 3px; line-height: 1.4; }
+    .metric-card.good .num { color: var(--green); }
+    .metric-card.warn .num { color: var(--accent-fg); }
+    .metric-card.bad { border-color: var(--accent-border); background: linear-gradient(180deg, var(--accent-soft), var(--bg-card)); }
+    .metric-card.bad .num { color: var(--red); }
+
+    /* Architecture Explorer */
+    .explorer { display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 16px; align-items: start; }
+    .arch-box { background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+    .arch-toolbar {
+      padding: 10px 14px; background: var(--bg-soft); border-bottom: 1px solid var(--border);
+      display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+    }
+    .seg-btn {
+      border: 1px solid transparent; background: transparent; padding: 5px 11px; border-radius: 7px;
+      cursor: pointer; font-size: 12px; font-weight: 600; color: var(--text-2);
+    }
+    .seg-btn:hover { background: var(--bg-hover); color: var(--text-1); }
+    .seg-btn.active { background: var(--bg-card); color: var(--accent-fg); border-color: var(--accent-border); box-shadow: 0 1px 3px rgba(0,0,0,.05); }
+    .arch-canvas { padding: 16px; position: relative; }
+    .arch-main-row { display: grid; grid-template-columns: minmax(0, 1fr) 158px; gap: 14px; align-items: stretch; }
+    .layers { display: flex; flex-direction: column; gap: 4px; }
+    .layer-block {
+      border: 1px solid var(--border); border-radius: 11px; background: var(--bg-soft); padding: 10px 12px;
+      transition: box-shadow .2s, border-color .2s;
+    }
+    .layer-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
+    .layer-tag {
+      background: var(--bg-card); border: 1px solid var(--border-strong); padding: 1px 8px; border-radius: 5px;
+      font-size: 11px; font-weight: 700; color: var(--text-2); font-family: var(--mono);
+    }
+    .layer-name { font-weight: 700; font-size: 14px; }
+    .layer-stat { margin-left: auto; font-size: 11px; color: var(--text-3); font-family: var(--mono); }
+    .node-grid { display: grid; gap: 8px; }
+    .node-grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .node-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .node-card {
+      position: relative; text-align: left; background: var(--bg-card); border: 1px solid var(--border-strong);
+      border-radius: 9px; padding: 8px 10px; cursor: pointer; transition: all .16s ease; min-height: 64px;
+    }
+    .node-card:hover { transform: translateY(-1px); border-color: var(--accent); box-shadow: var(--shadow); }
+    .node-card.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+    .node-card .n-title { font-weight: 700; font-size: 12.5px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .node-card .n-meta { font-size: 11px; color: var(--text-3); font-family: var(--mono); margin-top: 2px; }
+    .node-card .n-desc { font-size: 11px; color: var(--text-2); margin-top: 3px; line-height: 1.4; }
+    .node-card .dep-badge, .node-card .hot-badge { display: none; }
+    .pill-mini { font-size: 10px; padding: 0 6px; border-radius: 999px; font-weight: 600; }
+    .pill-ok { background: var(--green-soft); color: var(--green); }
+    .pill-hot { background: var(--red-soft); color: var(--red); }
+    .pill-blue { background: var(--blue-soft); color: var(--blue); }
+
+    .flow-arrow { display: flex; align-items: center; justify-content: center; gap: 8px; height: 26px; color: var(--text-3); font-size: 11px; position: relative; }
+    .flow-arrow::before { content: ''; width: 1.5px; height: 100%; background: var(--border-strong); position: absolute; left: 50%; top: 0; z-index: 0; }
+    .flow-arrow span { position: relative; background: var(--bg-card); padding: 0 8px; border-radius: 999px; border: 1px solid var(--border); font-family: var(--mono); font-size: 10.5px; }
+    .flow-arrow .flow-dot { position: relative; background: none; border: none; padding: 0; color: var(--accent-fg); font-weight: 700; }
+
+    .shared-rail {
+      border: 1.5px dashed var(--blue); background: var(--blue-soft); border-radius: 11px; padding: 10px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .shared-rail .rail-title { font-weight: 700; font-size: 12.5px; color: var(--blue); }
+    .shared-rail .node-card { background: var(--bg-card); }
+
+    /* Hotspot overlay mode */
+    #archCanvas.mode-deps .node-card .dep-badge { display: inline-block; margin-top: 5px; background: var(--blue-soft); color: var(--blue); border-radius: 4px; padding: 1px 6px; font-size: 10px; }
+    #archCanvas.mode-deps .layer-block { border-color: var(--border-strong); }
+    #archCanvas.mode-hotspots .node-card[data-hot="high"] {
+      border: 2px solid var(--red); background: linear-gradient(180deg, var(--red-soft), var(--bg-card));
+      animation: pulseHot 2s infinite;
+    }
+    #archCanvas.mode-hotspots .node-card[data-hot="mid"] { border-color: var(--amber); background: linear-gradient(180deg, var(--amber-soft), var(--bg-card)); }
+    #archCanvas.mode-hotspots .node-card .hot-badge { display: inline-block; margin-top: 4px; background: var(--red); color: #fff; border-radius: 4px; padding: 1px 6px; font-size: 10px; font-weight: 700; }
+    #archCanvas.mode-hotspots .node-card[data-hot="mid"] .hot-badge { background: var(--amber); }
+    @keyframes pulseHot { 0%, 100% { box-shadow: 0 0 0 0 rgba(178, 59, 44, 0.22); } 50% { box-shadow: 0 0 0 6px rgba(178, 59, 44, 0.03); } }
+    .hot-banner {
+      display: none; margin-top: 12px; border: 1px solid var(--red); background: var(--red-soft);
+      border-radius: 10px; padding: 10px 14px; font-size: 12.5px; line-height: 1.6;
+    }
+    #archCanvas.mode-hotspots .hot-banner { display: block; }
+
+    /* Inspector */
+    .inspector {
+      position: sticky; top: 112px; background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px; box-shadow: var(--shadow);
+    }
+    .inspector h3 { font-family: var(--serif); font-size: 17px; margin: 0 0 6px; }
+    .insp-path { font-family: var(--mono); font-size: 11px; color: var(--accent-fg); background: var(--accent-soft); border-radius: 5px; padding: 4px 7px; word-break: break-all; }
+    .insp-stats { font-size: 12px; color: var(--text-2); margin: 10px 0; font-family: var(--mono); }
+    .insp-block { margin-top: 10px; font-size: 12.5px; }
+    .insp-block .lbl { font-weight: 700; font-size: 12px; margin-bottom: 3px; display: flex; align-items: center; gap: 5px; }
+    .insp-block p { margin: 0; color: var(--text-2); line-height: 1.55; }
+    .insp-code { background: #f4f1ea; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin-top: 10px; font-size: 11px; line-height: 1.5; overflow-x: auto; white-space: pre; color: #2b2926; }
+    html[data-preview-dark="1"] .insp-code { background: #22211e; color: #ece8e0; }
+
+    /* Strengths & Pain cards */
+    .strength-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 22px; }
+    .strength-card { background: var(--green-soft); border: 1px solid rgba(62, 122, 76, 0.28); border-radius: 12px; padding: 13px 14px; }
+    .strength-card h4 { margin: 0 0 5px; font-size: 13.5px; color: var(--green); }
+    .strength-card p { margin: 0; font-size: 12px; color: var(--text-2); }
+    .pain-list { display: grid; gap: 10px; }
+    .pain-item { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; box-shadow: var(--shadow); }
+    .pain-item.open { border-color: var(--accent-border); }
+    .pain-head { width: 100%; text-align: left; background: transparent; border: none; padding: 13px 16px; cursor: pointer; display: flex; align-items: center; gap: 12px; }
+    .pain-head:hover { background: var(--bg-hover); }
+    .pain-id { font-family: var(--mono); font-weight: 700; font-size: 12px; background: var(--red-soft); color: var(--red); padding: 2px 8px; border-radius: 6px; flex-shrink: 0; }
+    .pain-title { font-weight: 700; font-size: 14px; }
+    .pain-tag { margin-left: auto; font-size: 11px; color: var(--text-3); flex-shrink: 0; }
+    .pain-arrow { color: var(--text-3); transition: transform .18s; }
+    .pain-item.open .pain-arrow { transform: rotate(90deg); }
+    .pain-body { display: none; padding: 0 16px 15px 16px; border-top: 1px solid var(--border); padding-top: 12px; background: var(--bg); }
+    .pain-item.open .pain-body { display: block; }
+    .pain-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+    .pain-info h5 { margin: 8px 0 4px; font-size: 12.5px; color: var(--accent-fg); }
+    .pain-info h5:first-child { margin-top: 0; }
+    .pain-info p { margin: 0; font-size: 12.5px; color: var(--text-2); }
+    .code-block { background: #f4f1ea; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-family: var(--mono); font-size: 11.5px; line-height: 1.55; overflow-x: auto; white-space: pre; color: #2b2926; }
+    html[data-preview-dark="1"] .code-block { background: #22211e; color: #ece8e0; }
+
+    /* Plans comparison */
+    .plan-switch { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .plan-btn {
+      text-align: left; background: var(--bg-card); border: 2px solid var(--border); border-radius: 12px; padding: 13px 15px;
+      cursor: pointer; transition: all .16s;
+    }
+    .plan-btn:hover { border-color: var(--accent); }
+    .plan-btn.active { border-color: var(--accent); background: var(--accent-soft); }
+    .plan-btn .p-name { font-weight: 700; font-size: 14.5px; display: flex; align-items: center; gap: 8px; }
+    .plan-btn .p-one { font-size: 12px; color: var(--text-2); margin-top: 4px; }
+    .rec-badge { background: var(--accent); color: #fff; font-size: 10.5px; padding: 1px 7px; border-radius: 999px; font-weight: 700; }
+
+    .plan-hero { background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; box-shadow: var(--shadow); margin-bottom: 16px; }
+    .plan-hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+    .plan-hero h3 { font-family: var(--serif); font-size: 19px; margin: 0 0 4px; }
+    .plan-hero .analogy { font-size: 13px; color: var(--text-2); background: var(--bg-soft); border-left: 3px solid var(--accent); padding: 8px 12px; border-radius: 0 8px 8px 0; margin: 12px 0; }
+    .score-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+    .score-cell { background: var(--bg-soft); border-radius: 8px; padding: 8px 11px; font-size: 12px; }
+    .score-cell b { display: block; font-size: 11px; color: var(--text-3); font-weight: 600; margin-bottom: 2px; }
+
+    .plan-diagram { background: var(--bg-soft); border: 1px dashed var(--border-strong); border-radius: 12px; padding: 16px; margin: 14px 0; }
+    .pd-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; align-items: stretch; }
+    .pd-box { background: var(--bg-card); border: 1.5px solid var(--border-strong); border-radius: 9px; padding: 8px 12px; min-width: 130px; max-width: 250px; text-align: center; }
+    .pd-box .t { font-weight: 700; font-size: 12.5px; }
+    .pd-box .s { font-size: 11px; color: var(--text-2); margin-top: 2px; }
+    .pd-box.core { border-color: var(--accent); background: var(--accent-soft); }
+    .pd-box.bad { border-color: var(--red); }
+    .pd-box.ok { border-color: var(--green); }
+    .pd-box.bus { border-color: var(--blue); background: var(--blue-soft); }
+    .pd-arrow { text-align: center; font-size: 11.5px; color: var(--text-2); margin: 7px 0; font-family: var(--mono); }
+    .pd-label { text-align: center; font-size: 11px; font-weight: 700; color: var(--text-3); letter-spacing: 1px; margin-bottom: 8px; text-transform: uppercase; }
+
+    .pros-cons { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 12px; }
+    .pc-box { border-radius: 10px; padding: 11px 13px; font-size: 12.5px; }
+    .pc-box.pro { background: var(--green-soft); }
+    .pc-box.con { background: var(--amber-soft); }
+    .pc-box b { display: block; margin-bottom: 5px; }
+    .pc-box ul { margin: 0; padding-left: 18px; }
+    .pc-box li { margin: 3px 0; }
+
+    .cmp-table-wrap { overflow-x: auto; background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); }
+    table.cmp-table { width: 100%; border-collapse: collapse; font-size: 12.5px; min-width: 760px; }
+    .cmp-table th, .cmp-table td { padding: 10px 13px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+    .cmp-table th { background: var(--bg-soft); font-size: 12px; }
+    .cmp-table tr:last-child td { border-bottom: none; }
+    .cmp-table th.rec-col, .cmp-table td.rec-col { background: rgba(217, 119, 87, 0.06); }
+
+    /* Blueprint */
+    .pillar-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .pillar-btn { text-align: left; background: var(--bg-card); border: 1.5px solid var(--border); border-radius: 11px; padding: 11px 13px; cursor: pointer; }
+    .pillar-btn.active { border-color: var(--accent); background: var(--accent-soft); }
+    .pillar-btn b { display: block; font-size: 13px; }
+    .pillar-btn span { font-size: 11.5px; color: var(--text-2); }
+    .pillar-body { background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px; padding: 20px; box-shadow: var(--shadow); margin-bottom: 22px; }
+    .pillar-body h3 { font-family: var(--serif); font-size: 19px; margin: 0 0 8px; }
+    .pillar-lead { font-size: 13.5px; color: var(--text-2); margin: 0 0 16px; }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+    .layer-stack { display: grid; gap: 8px; }
+    .layer-chip { border: 1px solid var(--border-strong); border-radius: 9px; padding: 10px 12px; background: var(--bg-soft); font-size: 12.5px; }
+    .layer-chip.l1 { border-left: 4px solid var(--green); }
+    .layer-chip.l2 { border-left: 4px solid var(--blue); }
+    .layer-chip.l3 { border-left: 4px solid var(--accent); }
+    .layer-chip .stack-idx { font-family: var(--mono); font-size: 11px; font-weight: 700; margin-right: 6px; }
+
+    .roadmap-title { font-family: var(--serif); font-size: 18px; margin: 0 0 6px; }
+    .roadmap-sub { font-size: 12.5px; color: var(--text-2); margin-bottom: 14px; }
+    .roadmap-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .stage-card { background: var(--bg-card); border: 1.5px solid var(--border); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; box-shadow: var(--shadow); }
+    .stage-card.hl { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .stage-num { font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--accent-fg); }
+    .stage-card h4 { margin: 4px 0 6px; font-size: 14px; font-family: var(--serif); }
+    .stage-card ul { margin: 6px 0 10px; padding-left: 17px; font-size: 12px; color: var(--text-2); flex: 1; }
+    .stage-card li { margin-bottom: 4px; }
+    .stage-accept { font-size: 11.5px; background: var(--green-soft); color: var(--text-1); padding: 7px 9px; border-radius: 7px; margin-bottom: 9px; }
+    .stage-btn { width: 100%; border: 1px solid var(--border-strong); background: var(--bg-soft); border-radius: 7px; padding: 6px; cursor: pointer; font-size: 12px; font-weight: 600; }
+    .stage-btn:hover { border-color: var(--accent); color: var(--accent-fg); }
+
+    /* Final mix card */
+    .final-card { background: var(--bg-card); border: 2px solid var(--accent-border); border-radius: 16px; box-shadow: var(--shadow-lg); margin-top: 28px; overflow: hidden; }
+    .final-head { background: var(--bg-top); padding: 14px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+    .final-head h2 { font-family: var(--serif); font-size: 18px; margin: 0; }
+    .final-grid { display: grid; grid-template-columns: minmax(0, 1fr) 390px; gap: 20px; padding: 18px 20px 20px; }
+    .opt-group { margin-bottom: 15px; }
+    .opt-group:last-child { margin-bottom: 0; }
+    .opt-lbl { font-weight: 700; font-size: 13px; margin-bottom: 7px; display: flex; align-items: center; gap: 7px; }
+    .opt-lbl .opt-idx { background: var(--accent-soft); color: var(--accent-fg); font-family: var(--mono); font-size: 11px; width: 20px; height: 20px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; }
+    .chips { display: flex; flex-wrap: wrap; gap: 7px; }
+    .chip {
+      border: 1px solid var(--border-strong); background: var(--bg); border-radius: 8px; padding: 6px 11px; font-size: 12px;
+      cursor: pointer; transition: all .14s; text-align: left;
+    }
+    .chip:hover { border-color: var(--accent); background: var(--bg-hover); }
+    .chip.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-fg); font-weight: 700; }
+    .extra-input { width: 100%; border: 1px solid var(--border-strong); border-radius: 8px; padding: 8px 11px; background: var(--bg); resize: vertical; min-height: 62px; font-size: 12.5px; }
+    .final-right { display: flex; flex-direction: column; background: var(--bg-soft); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+    .final-right-label { font-weight: 700; font-size: 12.5px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+    #finalText { width: 100%; min-height: 300px; flex: 1; border: 1px solid var(--border-strong); border-radius: 9px; padding: 11px 12px; font-family: var(--sans); font-size: 12px; line-height: 1.65; background: var(--bg-card); resize: vertical; }
+    .final-actions { display: flex; gap: 9px; margin-top: 11px; }
+    .btn-primary { flex: 1; background: var(--accent); color: #fff; border: none; border-radius: 9px; padding: 10px 14px; font-weight: 700; font-size: 13px; cursor: pointer; transition: filter .15s; }
+    .btn-primary:hover { filter: brightness(1.06); }
+    .btn-secondary { border: 1px solid var(--border-strong); background: var(--bg-card); border-radius: 9px; padding: 10px 12px; cursor: pointer; font-size: 12px; font-weight: 600; }
+
+    .toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px);
+      background: var(--text-1); color: var(--bg); padding: 10px 18px; border-radius: 10px; font-size: 13px;
+      opacity: 0; pointer-events: none; transition: all .2s ease; z-index: 9999; box-shadow: var(--shadow-lg); max-width: 86vw;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    @media (max-width: 1180px) {
+      .metric-grid { grid-template-columns: repeat(3, 1fr); }
+      .explorer { grid-template-columns: 1fr; }
+      .inspector { position: static; }
+      .strength-grid, .roadmap-grid { grid-template-columns: repeat(2, 1fr); }
+      .final-grid, .two-col, .pain-cols { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="top-row">
+        <span class="brand-badge">V4.0.0 · 框架</span>
+        <h1>当前框架解剖与目标架构设计预览</h1>
+        <div class="top-sub">
+          <span>基于 <b>v3.3.0</b> 真实源码静态审计（74 文件 / 17,838 行）</span>
+          <button type="button" class="mini-btn" id="darkToggleBtn">🌙 预览暗色</button>
+          <button type="button" class="mini-btn" id="jumpFinalBtn">直达定稿区 ↓</button>
+        </div>
+      </div>
+      <nav class="nav-tabs" id="navTabs">
+        <button type="button" class="nav-tab active" data-tab="t1">① 当前框架全景</button>
+        <button type="button" class="nav-tab" data-tab="t2">② 家底与痛点透视</button>
+        <button type="button" class="nav-tab" data-tab="t3">③ 三套目标框架对比</button>
+        <button type="button" class="nav-tab" data-tab="t4">④ 推荐蓝图与迁移路线</button>
+        <button type="button" class="nav-tab" data-tab="t5">⑤ 术语小词典（写给学习者）</button>
+      </nav>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <!-- Panel 1 -->
+    <section class="panel active" id="t1">
+      <div class="section-head">
+        <h2>① 当前框架全景（1:1 对应真实目录与文件）</h2>
+        <p>点击任意模块卡片，右侧查看它的真实职责、代码片段与耦合情况。先点上方「显示耦合热点」看看问题集中在哪里。</p>
+      </div>
+      <div class="metric-grid">
+        <div class="metric-card good"><div class="num">0 处</div><div class="lbl">跨层反向 import</div><div class="sub">渲染→主进程、主→渲染、shared→两端 全部为 0</div></div>
+        <div class="metric-card good"><div class="num">15,247 行</div><div class="lbl">渲染层代码（54 文件）</div><div class="sub">占总代码 85.4%，其中语言扫描纯规则 5,599 行</div></div>
+        <div class="metric-card"><div class="num">24 个</div><div class="lbl">IPC 通道方法</div><div class="sub">preload 101 行薄桥：24 invoke + 2 事件订阅</div></div>
+        <div class="metric-card bad"><div class="num">1,387 行</div><div class="lbl">workspace.ts</div><div class="sub">55 个导出 · 5 个 reactive 对象 · 8 组件全引用</div></div>
+        <div class="metric-card warn"><div class="num">20 处</div><div class="lbl">组件外部直接改字段</div><div class="sub">绕过动作函数直接写状态对象属性</div></div>
+        <div class="metric-card warn"><div class="num">2 选 1</div><div class="lbl">主题切换现状</div><div class="sub">colorMode 写死映射 claude-light / claude-dark</div></div>
+      </div>
+
+      <div class="explorer">
+        <div class="arch-box">
+          <div class="arch-toolbar" id="archModeBar">
+            <span style="font-size:12px;color:var(--text-3);margin-right:4px;">视图叠加：</span>
+            <button type="button" class="seg-btn active" data-mode="clean">分层纯净视图</button>
+            <button type="button" class="seg-btn" data-mode="deps">显示依赖调用</button>
+            <button type="button" class="seg-btn" data-mode="hotspots">🔥 显示耦合热点</button>
+          </div>
+          <div class="arch-canvas" id="archCanvas">
+            <div class="arch-main-row">
+              <div class="layers">
+                <!-- L1 -->
+                <div class="layer-block" data-layer="renderer">
+                  <div class="layer-head">
+                    <span class="layer-tag">src/renderer/src/</span>
+                    <span class="layer-name">第 1 层 · 界面层（Vue 3 + CodeMirror 6）</span>
+                    <span class="layer-stat">54 文件 · 15,247 行（占 85.4%）</span>
+                  </div>
+                  <div class="node-grid cols-3" style="margin-bottom:8px;">
+                    <button type="button" class="node-card" data-node="n-app" data-hot="low">
+                      <div class="n-title">App.vue <span class="pill-mini pill-blue">根壳</span></div>
+                      <div class="n-meta">441 行 · 键盘捕获 + 侧栏拖宽</div>
+                      <span class="dep-badge">调 workspace 15+ 函数</span>
+                    </button>
+                    <button type="button" class="node-card" data-node="n-sidebar" data-hot="mid">
+                      <div class="n-title">Sidebar.vue <span class="pill-mini pill-hot">913 行</span></div>
+                      <div class="n-meta">913 行 · 工具栏/文件树/右键/仓库入口</div>
+                      <span class="dep-badge">import workspace</span>
+                      <span class="hot-badge">直接改 globalSearchState 7 处</span>
+                    </button>
+                    <button type="button" class="node-card" data-node="n-titlebar" data-hot="low">
+                      <div class="n-title">WindowTitleBar.vue</div>
+                      <div class="n-meta">645 行 · 标签/拖拽/开关/窗口按钮</div>
+                      <span class="dep-badge">import workspace + tabDragEngine</span>
+                    </button>
+                    <button type="button" class="node-card" data-node="n-editorpane" data-hot="mid">
+                      <div class="n-title">EditorPane.vue</div>
+                      <div class="n-meta">533 行 · CM6 生命周期 + Live Preview</div>
+                      <span class="dep-badge">import workspace 10 项</span>
+                      <span class="hot-badge">视图与编辑器控制混写</span>
+                    </button>
+                    <button type="button" class="node-card" data-node="n-othercomp" data-hot="low">
+                      <div class="n-title">设置 / 搜索 / 弹窗组件</div>
+                      <div class="n-meta">Settings 598 · SearchPanel 609 · QuickOpen 295 · Prompt 187</div>
+                      <span class="dep-badge">4 个组件全部 import workspace</span>
+                    </button>
+                    <button type="button" class="node-card" data-node="n-cmcore" data-hot="low">
+                      <div class="n-title">editor/ CM6 扩展群</div>
+                      <div class="n-meta">28 文件 7,765 行（核心 12 + 语言规则 16）</div>
+                      <span class="dep-badge">被 EditorPane 直接组合</span>
+                    </button>
+                  </div>
+                  <div class="node-grid" style="grid-template-columns: 1fr; margin-top:2px;">
+                    <button type="button" class="node-card" data-node="n-ws" data-hot="high">
+                      <div class="n-title">⚡ workspace.ts（共享状态与全部动作总线） <span class="pill-mini pill-hot">当前最大耦合中心</span></div>
+                      <div class="n-meta">src/renderer/src/workspace.ts · 1,387 行 · 55 个 export · 被全部 8 个业务组件 import</div>
+                      <div class="n-desc">5 个 reactive 状态对象（workspace / quickOpenState / toastState / dialogState / globalSearchState）+ 编辑器状态缓存 Map + 自动保存定时器 + 标签/文件/设置/仓库/外部冲突/全局搜索全部动作函数混住一屋。</div>
+                      <span class="hot-badge">8 条 import 线全部汇入此文件</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="flow-arrow"><span>仅通过 window.api 调桥（禁 import Node/fs）↓</span></div>
+
+                <!-- L2 -->
+                <div class="layer-block" data-layer="preload">
+                  <div class="layer-head">
+                    <span class="layer-tag">src/preload/</span>
+                    <span class="layer-name">第 2 层 · 桥（Preload / contextBridge）</span>
+                    <span class="layer-stat">2 文件 · 101 行（极薄，值得保持）</span>
+                  </div>
+                  <div class="node-grid cols-2">
+                    <button type="button" class="node-card" data-node="n-preload" data-hot="low">
+                      <div class="n-title">preload/index.ts</div>
+                      <div class="n-meta">24 个 ipcRenderer.invoke + 2 个 .on 订阅</div>
+                      <span class="dep-badge">api 对象已标 VaultApi 类型</span>
+                    </button>
+                    <button type="button" class="node-card" data-node="n-contract-win" data-hot="low">
+                      <div class="n-title">window.api 调用契约</div>
+                      <div class="n-meta">index.d.ts 引用 shared/vault.ts 的 VaultApi</div>
+                      <span class="dep-badge">类型安全桥接</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="flow-arrow"><span>IPC 通道（20 个 vault 常量 + note/window 通道）↓</span></div>
+
+                <!-- L3+L4 -->
+                <div class="layer-block" data-layer="main">
+                  <div class="layer-head">
+                    <span class="layer-tag">src/main/</span>
+                    <span class="layer-name">第 3、4 层 · 主进程控制与业务层</span>
+                    <span class="layer-stat">main 共 14 文件 · 1,953 行</span>
+                  </div>
+                  <div class="node-grid cols-2">
+                    <button type="button" class="node-card" data-node="n-ipc" data-hot="low">
+                      <div class="n-title">第 3 层 · main/ipc/（4 文件）</div>
+                      <div class="n-meta">vault 86 · note 131 · watch 19 · window 51 行</div>
+                      <div class="n-desc">24 个 ipcMain.handle：参数校验、事件转发、调用业务服务，不写复杂业务。</div>
+                    </button>
+                    <button type="button" class="node-card" data-node="n-services" data-hot="low">
+                      <div class="n-title">第 4 层 · main/services/（6 文件）</div>
+                      <div class="n-meta">note 288 · watch 201 · vault 189 · winRules 168 · search 147 · setRules 104</div>
+                      <div class="n-desc">业务用例、路径越界防护、设置规范化、外部监听回声过滤、窗口边界安全规则。</div>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="flow-arrow"><span>业务层调文件原语（原子写 / 串行队列）↓</span></div>
+
+                <!-- L5 -->
+                <div class="layer-block" data-layer="fs">
+                  <div class="layer-head">
+                    <span class="layer-tag">src/main/fs/ + OS</span>
+                    <span class="layer-name">第 5 层 · 文件与系统资源层</span>
+                    <span class="layer-stat">3 文件 + 磁盘/系统</span>
+                  </div>
+                  <div class="node-grid cols-2">
+                    <button type="button" class="node-card" data-node="n-fs" data-hot="low">
+                      <div class="n-title">fs/ 原语（vaultFs / clipboardFs / watcherFs）</div>
+                      <div class="n-meta">229 + 89 + 49 行 · 纯 Node fs / chokidar</div>
+                    </button>
+                    <button type="button" class="node-card" data-node="n-statefile" data-hot="low">
+                      <div class="n-title">磁盘与配置</div>
+                      <div class="n-meta">笔记 .md · 回收站 · 系统剪贴板 · vault-state.json</div>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Shared side rail -->
+              <div class="shared-rail">
+                <div class="rail-title">横切契约层 · src/shared/</div>
+                <div style="font-size:11px;color:var(--text-2);">4 文件 / 537 行<br/>纯类型、常量与纯规则，<b>被其余四层共用</b>，不 import 任何一端（0 反向依赖）。</div>
+                <button type="button" class="node-card selected-none" data-node="n-shared" data-hot="low">
+                  <div class="n-title">vault.ts / settings.ts</div>
+                  <div class="n-meta">115 行 / 62 行</div>
+                  <div class="n-desc">VaultApi、VAULT_IPC、12 项 AppSettings</div>
+                </button>
+                <button type="button" class="node-card" data-node="n-shared" data-hot="low">
+                  <div class="n-title">search.ts / window.ts</div>
+                  <div class="n-meta">337 行 / 23 行</div>
+                  <div class="n-desc">搜索类型与纯规则、窗口控制常量</div>
+                </button>
+              </div>
+            </div>
+
+            <div class="hot-banner">
+              <b>🔥 热点透视读图结论：</b>宏观五层（界面 → 桥 → 控制 → 业务 → 文件）的边界<strong>没有坏</strong>，问题全在「界面层内部」和「主题/设置机制」：
+              ① <code>workspace.ts</code> 一个文件承载了 5 个状态池和几乎全部业务动作，8 个组件全围着它转，组件还直接伸手改它的字段（共 20 处）；
+              ② <code>SettingsModal</code> 改设置要手改 6~7 处代码（红色/琥珀卡片）；
+              ③ <code>applySettingsToWorkspace</code> 把主题写死成 <code>colorMode</code> 二选一，挡住了 F-60 的「主题下拉 + 明暗 + 色盘」三维组合。
+            </div>
+          </div>
+        </div>
+
+        <aside class="inspector" id="inspector"></aside>
+      </div>
+    </section>
+
+    <!-- Panel 2 -->
+    <section class="panel" id="t2">
+      <div class="section-head">
+        <h2>② 先守家底，再治病灶</h2>
+        <p>优化框架绝不是把以前的东西全推翻。左边（下方上半区）是咱们辛苦攒下、必须原样保留的 4 个家底；下面是按证据排好的 6 个痛点（点击展开真实代码证据）。</p>
+      </div>
+      <div class="strength-grid">
+        <div class="strength-card">
+          <h4>✓ 家底 1：五层单向架构守住了</h4>
+          <p>实测 0 处跨层反向 import。渲染层不碰 fs，主进程不碰 Vue，shared 纯契约。这套骨架完全对，V4.0.0 继续沿用。</p>
+        </div>
+        <div class="strength-card">
+          <h4>✓ 家底 2：原子写 + 串行合并队列</h4>
+          <p><code>writeNoteAtomic</code>（tmp+rename）和 <code>updateAppState</code> 串行队列，保证并发写配置/宽度/收起状态互不覆盖，F-79 已实测 36 并发不丢字段。</p>
+        </div>
+        <div class="strength-card">
+          <h4>✓ 家底 3：纯规则 + 纯函数测试文化</h4>
+          <p>16 个语言扫描器 5,599 行纯规则、<code>tabRules.ts</code>、<code>settingsRules.ts</code>、<code>windowStateRules.ts</code> 都能在 Node 直接单测。新框架继续沿用这一模式。</p>
+        </div>
+        <div class="strength-card">
+          <h4>✓ 家底 4：CSS 变量 + 零 CM 事务换肤</h4>
+          <p>F-75 用 <code>&lt;html data-theme&gt;</code> 换变量实现 249 变量切换，实测 <code>view.state</code> 引用不变、草稿光标不动。主题引擎必须继承这个优点。</p>
+        </div>
+      </div>
+      <div class="pain-list" id="painList"></div>
+    </section>
+
+    <!-- Panel 3 -->
+    <section class="panel" id="t3">
+      <div class="section-head">
+        <h2>③ 三套候选目标框架（点卡片切换结构图）</h2>
+        <p>我的明确推荐是 <b>方案 B</b>：既拆掉 workspace 上帝模块、打通 F-60 三维主题，又不上重型微内核，符合二八法则和渐进重构。</p>
+      </div>
+      <div class="plan-switch" id="planSwitch"></div>
+      <div class="plan-hero" id="planHero"></div>
+      <div class="cmp-table-wrap">
+        <table class="cmp-table">
+          <thead>
+            <tr><th style="width:150px;">对比维度</th><th>A · 轻量拆文件</th><th class="rec-col">B · 领域模块化 + 引擎底座（推荐）</th><th>C · 微内核插件平台</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><b>核心思路</b></td><td>把 workspace.ts 按域拆成多个文件，仍直接 import 各自 reactive 单例</td><td class="rec-col">领域 Store + 统一 ThemeEngine / SettingsSchema + 轻量事件总线，门面渐进迁移</td><td>命令/视图/主题全变贡献点，功能改成内置插件跑在微内核上</td></tr>
+            <tr><td><b>是否动主进程五层</b></td><td>基本不动</td><td class="rec-col">主干不动（仅按需要让 VaultState 统一出口）</td><td>深层改造</td></tr>
+            <tr><td><b>对 F-60（主题下拉/色盘/外部 CSS）支持</b></td><td>弱：只拆设置文件，明暗与主题名耦合仍需另改</td><td class="rec-col">原生支持：三维解耦 + Token 层叠 + 外部 CSS 层天然就位</td><td>强，但为远期第三方插件付出过高成本</td></tr>
+            <tr><td><b>引入成本与风险</b></td><td>低（2~3 批），但治标多</td><td class="rec-col">中（4 阶段渐进，每阶段软件完整可用、可单独 git）</td><td>高（抽象泄漏风险大，易「伤元气」）</td></tr>
+            <tr><td><b>概念学习价值</b></td><td>模块化拆分</td><td class="rec-col">高：门面模式、绞杀者迁移、声明式 Schema、事件解耦、CSS 层叠主题</td><td>极高但偏理论，现阶段容易过度设计</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Panel 4 -->
+    <section class="panel" id="t4">
+      <div class="section-head">
+        <h2>④ 推荐方案 B 详解：四根支柱 + 四阶段渐进搬家</h2>
+        <p>核心原则：<b>不推倒重写、每一步软件都能正常用</b>。先把引擎接口定稳，后面做 F-60 时只写业务和 UI，不再返工动框架。</p>
+      </div>
+      <div class="pillar-tabs" id="pillarTabs"></div>
+      <div class="pillar-body" id="pillarBody"></div>
+
+      <h3 class="roadmap-title">四阶段渐进迁移路线（建议对应从需求 F-80-1 ~ F-80-4）</h3>
+      <div class="roadmap-sub">按咱们的「主从完成铁律」：未来正式拍板开工后，可把下面 4 阶段登记为 F-80 的从需求，全部「已解决」后 F-80 才能标「已解决」。现在只是建议编号，等你定稿后再正式写入。</div>
+      <div class="roadmap-grid" id="roadmapGrid"></div>
+    </section>
+
+    <!-- Panel 5 -->
+    <section class="panel" id="t5">
+      <div class="section-head">
+        <h2>⑤ 架构术语小词典（用你熟悉的 Vue/前端知识解释）</h2>
+        <p>「知道即能做到」：不需要背黑话，理解每个概念在解决什么痛点就够了。</p>
+      </div>
+      <div class="pain-list" id="glossaryList"></div>
+    </section>
+
+    <!-- Final mix & copy -->
+    <section class="final-card" id="finalSection">
+      <div class="final-head">
+        <h2>🎯 框架方向自由混搭 · 定稿组合一键复制</h2>
+        <div style="font-size:12px;color:var(--text-2);">预填的是 AI 推荐默认；你可以自由换任何一项，底部文本实时更新，复制后直接发给我即可。</div>
+      </div>
+      <div class="final-grid">
+        <div id="finalOptions"></div>
+        <div class="final-right">
+          <div class="final-right-label">
+            <span>实时生成的定稿组合文本</span>
+            <span style="font-size:11px;color:var(--text-3);font-weight:400;">复制后直接发给我</span>
+          </div>
+          <textarea id="finalText" readonly aria-label="定稿组合文本"></textarea>
+          <div class="opt-lbl" style="margin-top:11px;">补充想法（手动接着写，可选）</div>
+          <textarea class="extra-input" id="extraNote" placeholder="例如：第 1 阶段先做 ThemeEngine，设置 Schema 放到第 2 阶段；或者对 themeId 存哪里的想法……"></textarea>
+          <div class="final-actions">
+            <button type="button" class="btn-primary" id="copyBtn">一键复制定稿组合</button>
+            <button type="button" class="btn-secondary" id="resetBtn">恢复推荐默认</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="status"></div>
+
+  <script>
+    (function () {
+      'use strict';
+      const TEST_MODE = new URLSearchParams(location.search).get('testMode') === '1';
+      window.__copyCount = 0;
+      window.__lastCopied = null;
+      if (navigator.clipboard && !TEST_MODE) {
+        const origWrite = navigator.clipboard.writeText.bind(navigator.clipboard);
+        // Keep native behavior in normal mode; wrap only for counting test hooks when testMode
+        window.__nativeClipboardWrite = origWrite;
+      }
+
+      // ---------------- Data: Current Architecture Nodes ----------------
+      const NODES = {
+        'n-app': {
+          title: 'App.vue（应用根壳）', path: 'src/renderer/src/App.vue',
+          stats: '441 行 · Vue SFC · 根布局 + 全局快捷键 + 侧栏拖拽调宽',
+          good: '把全局键盘捕获集中在 window 捕获阶段统一拦截（Ctrl+S / Ctrl+P / Ctrl+B / Ctrl+W / Ctrl+,），避免了各组件争抢按键。',
+          risk: '快捷键 if 链随功能增多继续变长，弹窗守卫条件重复写；`onCaptureKeydown` 直接在组件里做业务分支，逻辑没法脱离 DOM 单测。',
+          code: "if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey &&\n    e.key.toLowerCase() === 'b') {\n  e.preventDefault()\n  e.stopPropagation()\n  if (!dialogState.visible && !quickOpenState.visible && !workspace.settingsOpen) {\n    toggleSidebarCollapsedAction()\n  }\n}"
+        },
+        'n-sidebar': {
+          title: 'Sidebar.vue（左侧栏大组件）', path: 'src/renderer/src/components/Sidebar.vue',
+          stats: '913 行 · 工具栏 / 文件 / 搜索分段 / 文件树 / 右键菜单 / 左下角仓库入口',
+          good: 'F-76 之后布局结构清爽，模板与 scoped 样式全部走 themeTokens 变量，无裸 hex。',
+          risk: '一个组件里混了 5 块业务：右键菜单定位与命令、文件树扁平化与展开、搜索状态直接改写（11 处直接字段赋值里有 7 处在 Sidebar/SidebarSearchPanel）、选择状态 `selectedItemPath` 直接赋值。模板一长，改布局容易碰坏交互。',
+          code: "// 组件里直接改共享状态字段（绕过统一动作函数）：\nglobalSearchState.active = true\nglobalSearchState.keyword = ...\n// 以及 workspace.selectedItemPath = ...（共 3 处）"
+        },
+        'n-titlebar': {
+          title: 'WindowTitleBar.vue（顶栏与标签）', path: 'src/renderer/src/components/WindowTitleBar.vue',
+          stats: '645 行 · 侧栏开关 / 品牌 / 圆点胶囊标签 / 拖拽占位 / 明暗兜底 / 窗口三按钮',
+          good: '拖拽已经委托给独立引擎 `TabDragEngine`（666 行，引擎与视图分离的好榜样），组件只负责生命周期和事件转发。',
+          risk: '模板仍然偏长（多个条件分支的副栏/顶栏明暗兜底按钮），后续加顶栏按钮需要继续往 645 行里堆。',
+          code: "// 好榜样：视图只管挂载引擎，拖拽算法全在引擎里\nonMounted(() => { tabDragEngine = new TabDragEngine(...) })\nonBeforeUnmount(() => tabDragEngine?.destroy())"
+        },
+        'n-editorpane': {
+          title: 'EditorPane.vue（编辑器容器）', path: 'src/renderer/src/components/EditorPane.vue',
+          stats: '533 行 · EditorView 生命周期 / EditorState 缓存 / Compartment 重配 / LP 扩展组合 / 复制按钮 / 面包屑',
+          good: '正确使用 3 个 Compartment（editable / livePreview / lineWrap）实现热切换，用 `isProgrammatic` 防程序写入被当成用户打字，思路完全正确。',
+          risk: '「管理 CodeMirror」与「渲染 Vue 组件（面包屑、模式胶囊、明暗按钮）」写在一起。切标签时 `setState`、缓存回写、Compartment 对齐都散在组件 watch 里，改编辑器行为必须读懂整个 Vue 文件。',
+          code: "const editableCompartment = new Compartment()\nconst livePreviewCompartment = new Compartment()\n// view.dispatch({ effects: [livePreviewCompartment.reconfigure(...), ...] })\n// 组件卸载还要把 view.state 写回 workspace 的 editorStateCache"
+        },
+        'n-othercomp': {
+          title: 'SettingsModal / SidebarSearchPanel / QuickOpen / PromptDialog', path: 'src/renderer/src/components/',
+          stats: '598 + 609 + 295 + 187 行（外加 14 行零引用的脚手架 Versions.vue）',
+          good: '弹窗 UI、设置列表、搜索分段高亮都有不错的纯规则支撑（如搜索 segments 高亮不用 v-html，安全）。',
+          risk: 'SettingsModal 的 `onSelectChange` 用三元链手转类型，最后的 `else` 会把任何漏写的新 select 字段强转成 `defaultExpandMode`！',
+          code: "const patch: Partial<AppSettings> =\n  item.key === 'autosaveDelayMs' ? { autosaveDelayMs: Number(raw) }\n  : item.key === 'quoteRevealMode' ? { quoteRevealMode: raw as QuoteRevealMode }\n  : item.key === 'colorMode' ? { colorMode: raw as ColorMode }\n  : { defaultExpandMode: raw as DefaultExpandMode } // ← 兜底强转坑！"
+        },
+        'n-cmcore': {
+          title: 'editor/ CodeMirror 6 扩展与规则群', path: 'src/renderer/src/editor/',
+          stats: '28 文件 / 7,765 行 = 核心与 Live Preview 12 文件 2,166 行 + 语言高亮纯规则 16 文件 5,599 行',
+          good: '最健康的一块！14~16 个语言扫描器都是纯函数（输入字符串输出 token 区间），不依赖 Vue 和 DOM，单测极快极稳。颜色全部走 CSS 变量（`var(--syn-code-*)`），切主题零重算。',
+          risk: '这一块在框架优化中基本不用动，只需要让 EditorController 统一接管它的组合与 Compartment 生命周期。',
+          code: "// HighlightStyle 与 Live Preview 颜色全部变量化（F-75）\ncolor: 'var(--md-heading)'\n// 语言高亮角色类名：\nkeyword -> 'lp-code-kw'  // CSS 里写 var(--syn-code-kw)"
+        },
+        'n-ws': {
+          title: 'workspace.ts（共享状态与动作总线）', path: 'src/renderer/src/workspace.ts',
+          stats: '1,387 行 · 55 个导出 · 5 个 reactive 对象 · 被全部 8 个业务组件 import',
+          good: '在早期 MVP 阶段它立了大功：一个地方就能找到所有状态和动作，开发极快。Vue `reactive` 免去了 Vuex/Pinia 样板代码，心智负担低。',
+          risk: '① 标签/草稿/自动保存定时器、设置与主题、仓库与侧栏、文件管理、外部文件冲突（L837~938 约 100 行）、全局搜索、UI 弹窗全揉在一个模块；② `applySettingsToWorkspace` 手抄 12 个字段到 `workspace` 大对象，设置和界面状态混住；③ `colorMode` 写死映射 `claude-light`/`claude-dark`；④ 组件外部 20 处直接改字段。',
+          code: "// workspace.ts 中的真实写死耦合：\nworkspace.colorMode = s.colorMode\ndocument.documentElement.dataset.theme =\n  s.colorMode === 'dark' ? 'claude-dark' : 'claude-light'"
+        },
+        'n-preload': {
+          title: 'preload/index.ts（桥接层）', path: 'src/preload/index.ts',
+          stats: '2 文件 / 101 行 · 24 个 invoke + 2 个事件订阅（另含窗口最大化事件等）',
+          good: '非常标准的薄桥：`const api: VaultApi` 有显式类型标注（漏写方法 tsc 直接报错），`window.api` 通过 `index.d.ts` 复用 `VaultApi` 类型，无双份类型维护。',
+          risk: '这一层几乎完美，V4.0.0 不需要重构它，只有新增后端能力时按原模式加方法即可。',
+          code: "const api: VaultApi = {\n  saveSidebarCollapsed: (collapsed: boolean) =>\n    ipcRenderer.invoke(VAULT_IPC.saveSidebarCollapsed, collapsed),\n  ...\n}"
+        },
+        'n-contract-win': {
+          title: 'window.api 类型契约', path: 'src/shared/vault.ts → VaultApi',
+          stats: '115 行 vault.ts + 23 行 window.ts（window control API）',
+          good: '契约集中在 `shared`，渲染层只信 `window.api` 类型，完全不知道背后是 Electron IPC 还是别的通信。',
+          risk: '未来若加插件或主题引擎，纯前端模块不应硬塞进 IPC——纯本地渲染能力（如主题 CSS 拼接）不需要走桥，只有读外部主题文件才走桥。',
+          code: "export interface VaultApi {\n  saveSettings: (patch: Partial<AppSettings>) => Promise<AppSettings>\n  saveSidebarCollapsed: (collapsed: boolean) => Promise<boolean>\n  ...\n}"
+        },
+        'n-ipc': {
+          title: 'main/ipc/（控制层）', path: 'src/main/ipc/vault.ipc.ts · note.ipc.ts · watch.ipc.ts · window.ipc.ts',
+          stats: '4 文件 / 287 行 · 24 个 ipcMain.handle',
+          good: '职责单一：校验参数类型（如 F-79 拒绝非布尔 `sidebarCollapsed`）→ 调 service → 返回结果。不直接写 fs。',
+          risk: '无大问题，保持现状即可。',
+          code: "ipcMain.handle(VAULT_IPC.saveSidebarCollapsed, async (_e, collapsed: unknown) => {\n  if (typeof collapsed !== 'boolean') throw new Error('Invalid collapsed')\n  await rememberSidebarCollapsed(collapsed, userDataDir)\n  return true\n})"
+        },
+        'n-services': {
+          title: 'main/services/（业务层）', path: 'src/main/services/',
+          stats: '6 文件 · noteService 288 / watchService 201 / vaultService 189 / windowStateRules 168 / searchService 147 / settingsRules 104',
+          good: '安全边界扎实：`assertPathInVault` 防路径逃逸；`settingsRules` 白名单规范化；`watchService` 内容快照过滤自写回声（比时间窗口可靠）。',
+          risk: '小瑕疵：`vaultService.getCurrentVaultState` 有 3 处 return 手拼对象（F-79 加 `sidebarCollapsed` 时必须 3 处同步加，漏 1 处就会在某分支丢字段）。可在框架期统一成单一 `toVaultState()` 组装出口。',
+          code: "// 现在：3 个 return 分支都要手写同一组字段\nreturn { rootPath: ..., sidebarWidth: savedSidebarWidth, sidebarCollapsed: savedSidebarCollapsed, ... }"
+        },
+        'n-fs': {
+          title: 'main/fs/（文件原语层）', path: 'src/main/fs/vaultFs.ts · clipboardFs.ts · watcherFs.ts',
+          stats: '229 + 89 + 49 = 367 行',
+          good: '`writeNoteAtomic`（写唯一临时文件再 rename，防半路断电截断笔记）、`updateAppState`（进程内 Promise 串行队列合并写 JSON）非常扎实。',
+          risk: '无需改动，继续作为稳定底座。',
+          code: "export async function updateAppState(userDataDir, patch) {\n  // 串行队列 + 读旧合并新字段，防止两个并发写互相覆盖\n}"
+        },
+        'n-statefile': {
+          title: '磁盘数据与全局配置', path: '%APPDATA%/cloudsdian/vault-state.json · 仓库目录 *.md',
+          stats: 'notes 原子写入 · 配置分顶层字段与 settings 子对象两层',
+          good: '配置分层清晰：`sidebarWidth` / `sidebarCollapsed` / `windowBounds` / `lastNotePath` 放顶层（窗口壳偏好），`settings` 放 12 项功能设置（点恢复默认只重置 `settings`）。这个分层习惯非常好。',
+          risk: '未来外部主题目录建议放用户仓库或全局 userData 的固定子目录（如 `.cloudsidian/themes/`），在预检里明确路径和文件安全校验（不执行 JS，只注入 CSS）。',
+          code: "{\n  \"lastVaultPath\": \"...\", \"sidebarWidth\": 232, \"sidebarCollapsed\": false,\n  \"settings\": { \"colorMode\": \"light\", \"livePreviewEnabled\": true, ... } // 12 项\n}"
+        },
+        'n-shared': {
+          title: 'src/shared/（共享契约层）', path: 'src/shared/vault.ts · settings.ts · search.ts · window.ts',
+          stats: '4 文件 / 537 行 · 0 外部依赖反向引用',
+          good: '把跨进程共享的类型和常量放在纯 TS 目录，是架构最干净的枢纽。新框架的 `ThemePack`、`SettingsSchema` 纯类型定义也可以放在这里（纯类型/纯函数可放 shared，Vue/CM 依赖仍留 renderer）。',
+          risk: '保持「shared 不放 Vue 组件、不碰 window/fs」的纪律即可。',
+          code: "// shared 只放类型、常量与纯函数\nexport type ColorMode = 'light' | 'dark'\nexport interface AppSettings { colorMode: ColorMode; ... }"
+        }
+      };
+
+      let selectedNode = 'n-ws';
+      let archMode = 'clean';
+      function renderInspector() {
+        const d = NODES[selectedNode];
+        document.getElementById('inspector').innerHTML = `
+          <h3>${d.title}</h3>
+          <div class="insp-path">${d.path}</div>
+          <div class="insp-stats">${d.stats}</div>
+          <div class="insp-block"><div class="lbl" style="color:var(--green);">✓ 好在哪里</div><p>${fmtRich(d.good)}</p></div>
+          <div class="insp-block"><div class="lbl" style="color:var(--red);">⚠ 卡点 / 隐患</div><p>${fmtRich(d.risk)}</p></div>
+          <div class="insp-code">${escapeHtml(d.code)}</div>
+        `;
+        document.querySelectorAll('.node-card[data-node]').forEach((el) => {
+          el.classList.toggle('selected', el.getAttribute('data-node') === selectedNode);
+        });
+      }
+      function escapeHtml(s) {
+        return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      }
+      function fmtRich(s) {
+        return escapeHtml(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+      }
+
+      document.querySelectorAll('.node-card[data-node]').forEach((el) => {
+        el.addEventListener('click', () => {
+          selectedNode = el.getAttribute('data-node');
+          renderInspector();
+        });
+      });
+      document.getElementById('archModeBar').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-mode]');
+        if (!btn) return;
+        archMode = btn.getAttribute('data-mode');
+        document.querySelectorAll('#archModeBar [data-mode]').forEach((b) => b.classList.toggle('active', b === btn));
+        const canvas = document.getElementById('archCanvas');
+        canvas.className = 'arch-canvas' + (archMode === 'deps' ? ' mode-deps' : archMode === 'hotspots' ? ' mode-hotspots' : '');
+        window.__archState.archMode = archMode;
+      });
+
+      // ---------------- Data: Pains & Glossary ----------------
+      const PAINS = [
+        {
+          id: '痛点 1', title: 'workspace.ts 变成「万能上帝模块」', tag: '1,387 行 / 55 导出 / 5 个 reactive 状态池',
+          evidence: '一个文件同时管：多标签与草稿、自动保存定时器与并发锁、CM6 EditorState 缓存、设置读写与快照、仓库切换、文件增删改、外部文件冲突弹窗（L837~938 约 100 行）、全局搜索防抖与折叠、toast/输入弹窗。全项目 8 个业务组件 100% 都 import 它。',
+          impact: '对 F-60 的影响：外观设置、主题下拉、色盘、片段开关如果再往这里塞，workspace.ts 会冲向 2000+ 行。任何小改都要在 1387 行里定位，且所有标签草稿逻辑与主题逻辑物理挨着，极易误伤。',
+          code: "// 这 5 个互不相干的 reactive 对象现在都长在同一个文件里：\nexport const workspace = reactive({ ... 40+ 字段 ... })\nexport const quickOpenState = reactive({ ... })\nexport const toastState = reactive({ ... })\nexport const dialogState = reactive({ ... })\nexport const globalSearchState = reactive({ ... })\n// 外加模块级 Map：editorStateCache、tabAutosaveTimers、保存串行链……"
+        },
+        {
+          id: '痛点 2', title: '状态字段与设置字段混住 + 外部直接改字段', tag: '20 处外部直接赋值绕过动作函数',
+          evidence: '实测在 workspace.ts 外部，直接写 `workspace.xxx = ...` 有 5 处（如 App.vue 拖宽直接写 `workspace.sidebarWidth`），写 `dialogState.* =` 有 4 处，写 `globalSearchState.* =` 有 11 处。同时 `applySettingsToWorkspace` 把 12 个设置字段平铺拷进 `workspace` 对象（`workspace.livePreviewEnabled = s.livePreviewEnabled` ...）。',
+          impact: '对 F-60 的影响：同一份「实时预览开关」既存在 `AppSettings.livePreviewEnabled` 又存在 `workspace.livePreviewEnabled`，还要手动同步才不串。以后加色盘/主题字段若也这么平铺拷贝，极易漏同步导致重启后回退。',
+          code: "// 设置存一份在 AppSettings，又复制一份平铺进 workspace 大对象：\nworkspace.lineWrapEnabled = s.lineWrapEnabled\nworkspace.quoteRevealMode = s.quoteRevealMode\nworkspace.colorMode = s.colorMode\n// 而组件里还能直接写：workspace.sidebarWidth = w"
+        },
+        {
+          id: '痛点 3', title: '明暗模式与主题身份写死绑定', tag: 'colorMode === "dark" ? claude-dark : claude-light',
+          evidence: '代码里只有 `colorMode: "light" | "dark"`，并且在 `applySettingsToWorkspace` 里直接把「dark」等同于「claude-dark」、把「light」等同于「claude-light」。主题名被焊死在明暗枚举上。',
+          impact: '对 F-60 的致命影响：Obsidian 式外观有三个正交维度——「基础明暗（浅/深/跟随系统）」「具体主题（默认 Claude / 别的主题）」「主题色色盘」。焊死之后无法表达「深色基底 + 未来另一款主题」，也没法加「跟随系统」。',
+          code: "// 想换第三款浅色主题？现在的写法必须再加一个 colorMode 枚举值，完全不对味：\nworkspace.colorMode = s.colorMode\ndocument.documentElement.dataset.theme =\n  s.colorMode === 'dark' ? 'claude-dark' : 'claude-light'"
+        },
+        {
+          id: '痛点 4', title: '主题是编译期写死的静态 CSS 块', tag: 'themeTokens.css 578 行 · 仅两个 :root[data-theme] 块',
+          evidence: '`themeTokens.css` 把浅色 249 个变量、深色 246 个变量写死在 CSS 文件里打包进安装包。运行期只有「切 html 上的 data-theme 属性」这一招，没有「注册新主题」或「追加一层 CSS 覆盖」的通道。',
+          impact: '对 F-60 的影响：无法加载用户放在文件夹里的第三方主题 `.css`；第三方主题如果漏写了 30 个变量，没有机制保证不缺的变量自动回退到基础明暗色；CSS 片段叠加也缺少明确的层叠顺序。',
+          code: "/* 现在打包死的结构： */\n:root, :root[data-theme='claude-light'] { --cm-bg: #faf9f5; /* 共 249 个 */ }\n:root[data-theme='claude-dark'] { --cm-bg: #272623; /* 共 246 个 */ }\n/* 没有第三块的位置，也没有运行时注入点 */"
+        },
+        {
+          id: '痛点 5', title: '加一个设置要手改 6~7 处代码', tag: 'F-75 已真实踩坑 · onSelectChange 兜底强转',
+          evidence: '以 F-75 加 `colorMode` 为例，实际改了：`shared/settings.ts`（类型+默认）、`settingsRules.ts` 两处（`isFieldValueValid` + `normalizeSettings`）、`workspace.ts` 三处（初始 reactive、`applySettingsToWorkspace`、`snapshotSettings`）、`SettingsModal.vue`（`items` 声明 + `onSelectChange` 分支）。而且 `onSelectChange` 末尾的 `else` 默认返回 `{ defaultExpandMode: raw }`。',
+          impact: '对 F-60 的影响：外观体系正要加主题选择、主题色、片段开关、字体覆盖等一系列设置！如果每加一个设置都要手改 7 处，漏一处就会「读盘丢值」或「把字符串色值塞进枚举下拉」。',
+          code: "// SettingsModal.vue 真实代码：一旦漏写新 key 的 if，\n// 用户在下拉里选的颜色值会被强转成 defaultExpandMode！\n: item.key === 'colorMode'\n  ? { colorMode: raw as ColorMode }\n  : { defaultExpandMode: raw as DefaultExpandMode }"
+        },
+        {
+          id: '痛点 6', title: '视图组件与流程控制混写 + 小尾巴未清', tag: 'EditorPane 533 行 · 外部同步 100 行内嵌 · 死依赖',
+          evidence: '`EditorPane.vue` 混了 CM6 创建、`setState` 缓存回写、Compartment 重配、Live Preview 组合、代码复制、面包屑计算与两个按钮。`App.vue` 键盘处理是一大串组件内 if。另外有两处无害小尾巴：`package.json` 还留着已无代码引用的 `@codemirror/theme-one-dark` 依赖，以及 14 行零引用的脚手架 `Versions.vue`。',
+          impact: '对 F-60 的影响：未来「主题 CSS 变化时编辑器内嵌高亮/行号要不要刷新」「快捷键面板怎么统一拦截」都会碰到这些混写点。趁框架整理期把控制逻辑抽成纯 TS 类/纯函数，Vue 组件变薄壳。',
+          code: "// 目标：EditorPane.vue 只留壳，CM6 细节搬进 EditorController.ts\nclass EditorController {\n  mount(el: HTMLElement, tab: NoteTab) {}\n  openTab(tab: NoteTab) {}       // setState / 缓存\n  reconfigure(opts: ModeOpts) {} // Compartment\n  destroy() {}\n}"
+        }
+      ];
+      const painList = document.getElementById('painList');
+      painList.innerHTML = PAINS.map((p, i) => `
+        <div class="pain-item ${i === 0 || i === 2 ? 'open' : ''}" data-pain="${i}">
+          <button type="button" class="pain-head" data-pain-btn="${i}">
+            <span class="pain-id">${p.id}</span>
+            <span class="pain-title">${p.title}</span>
+            <span class="pain-tag">${p.tag}</span>
+            <span class="pain-arrow">▸</span>
+          </button>
+          <div class="pain-body">
+            <div class="pain-cols">
+              <div class="pain-info">
+                <h5>现状证据（真实代码审计）</h5><p>${fmtRich(p.evidence)}</p>
+                <h5>对 F-60 与后续开发的影响</h5><p>${fmtRich(p.impact)}</p>
+              </div>
+              <div class="code-block">${escapeHtml(p.code)}</div>
+            </div>
+          </div>
+        </div>
+      `).join('');
+      painList.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-pain-btn]');
+        if (!btn) return;
+        const item = btn.closest('.pain-item');
+        item.classList.toggle('open');
+      });
+
+      const GLOSSARY = [
+        ['门面模式（Facade）', '你在 Vue 里肯定写过 `export { a, b } from "./x"`。门面就是一个「总开关/转接板」：内部实现拆成好几个新模块，老文件 `workspace.ts` 暂时只写 `export { tabsStore } from "./core/stores/tabsStore"` 等转发语句。好处是老代码的 `import { xxx } from "./workspace"` 一行都不用改，绝不会牵一发动全身。'],
+        ['绞杀者渐进迁移（Strangler Fig）', '名字听起来吓人，意思特别朴素：不拆老房盖新房，而是**在新房旁边搭个一模一样的新模块，把客人（组件）一个一个领过去**。比如先把 SettingsModal 从引用 `workspace.ts` 改成引用 `settingsStore.ts`，测试通过后再迁 QuickOpen……8 个组件全搬完后，老 `workspace.ts` 自然就空了，安全删除。'],
+        ['单一事实源（SSOT, Single Source of Truth）', '一个配置值只在一个地方存真身，其它地方都用引用或计算属性去读。现在 `settings.livePreviewEnabled` 和 `workspace.livePreviewEnabled` 存了两份，要靠函数手动同步；SSOT 是 `settingsStore.settings.livePreviewEnabled` 只有这一份，组件直接 `computed` 读它。'],
+        ['声明式 Schema（配置清单驱动）', '现在加一个设置是「命令式」——你要手动写校验函数、手动写 UI 项、手动写 if 转换类型（告诉机器每一步怎么做）。Schema 是「声明式」——你写一张配置表 `{ key: "lineWrapEnabled", kind: "switch", default: true, label: "自动软换行" }`，默认值生成、合法性校验、设置面板渲染、类型转换全部由这一张表自动推导出来。'],
+        ['正交维度（三维解耦：baseMode / themeId / accentColor）', '数学里「正交」就是互不干扰、可以自由组合。现在「浅色」和「Claude 浅色」焊死成了一个开关，就不正交。解耦后：`baseMode` 管明暗底色基调（浅/深/跟随系统）、`themeId` 管谁提供整套主题包、`accentColor` 管点缀色色盘。三者随便组合，就像 (x, y, z) 坐标各走各的。'],
+        ['CSS 层叠顺序（Cascade Layers / 注入顺序）', 'CSS 天生自带「后写的覆盖先写的」（同优先级下）机制。主题引擎不用发明复杂换肤框架，只要在 `<head>` 里按固定顺序放 3 个 `<style>` 标签：① 基础明暗完整兜底 token（最全）→ ② 当前主题 token 包或外部主题 CSS（覆盖想改的）→ ③ 用户色盘与 CSS 片段（最后覆盖）。缺变量的主题会自动露出第 ① 层的值，绝不会「字没了」。'],
+        ['类型安全事件总线（EventBus）', '以前 A 功能想通知 B 功能「文件保存好了」，要么 A 直接 import B 去改 B 的状态，要么注册单个回调（后注册的把先注册的顶掉，就像现在的 `registerEditorFocusHandler`）。事件总线是「广播站」：发布者只管喊一声 `emit("note:saved", { path })`，关心这件事的搜索刷新、提示条各自订阅，彼此互不认识、不用 import 对方。'],
+        ['依赖注入 / 纯函数规则', '咱们项目已经很熟的招：判断快捷键时不直接读 DOM，而是写纯函数 `resolveShortcut({ key, ctrlKey, modalOpen })`，给它什么参数它就返回该执行什么动作。好处是用 Node 单测不用开窗口就能把几百种按键和弹窗组合全测一遍。']
+      ];
+      document.getElementById('glossaryList').innerHTML = GLOSSARY.map(([t, d]) => `
+        <div class="pain-item"><div style="padding:14px 18px;">
+          <div style="font-weight:700;font-size:14.5px;margin-bottom:5px;color:var(--accent-fg);">${t}</div>
+          <div style="font-size:13px;color:var(--text-2);line-height:1.7;">${fmtRich(d)}</div>
+        </div></div>
+      `).join('');
+
+      // ---------------- Data: Plans A / B / C ----------------
+      const PLANS = {
+        A: {
+          name: '方案 A · 轻量拆文件（不换机制）',
+          one: '把 1387 行的 workspace.ts 拆成 6 个小文件，组件照常用 reactive 单例',
+          analogy: '前端类比：就像把一个 1500 行的大 `store.js` 拆成 `tabStore.js`、`settingStore.js`、`uiStore.js` 各自 `export const state = reactive(...)`。写法你最熟、改动最小，但模块之间还是互相 import 对方的单例（网状依赖）。',
+          rec: false,
+          scores: [['改动风险', '低'], ['预计工作量', '2~3 个需求批次'], ['对 F-60 支持', '弱（需另补机制）'], ['本质', '只解决文件太长']],
+          diagram: `
+            <div class="pd-label">方案 A：拆小了的单例模块群（仍是网状互引）</div>
+            <div class="pd-row">
+              <div class="pd-box">8 个 Vue 组件</div>
+            </div>
+            <div class="pd-arrow">↓ 直接 import 各自需要的 reactive 单例 ↓</div>
+            <div class="pd-row">
+              <div class="pd-box">tabsStore.ts<br/><span style="font-size:11px;color:var(--text-2);">标签 + 草稿 + 定时器</span></div>
+              <div class="pd-box">settingsStore.ts<br/><span style="font-size:11px;color:var(--text-2);">设置 + 手抄 apply</span></div>
+              <div class="pd-box">searchStore.ts</div>
+              <div class="pd-box">vaultStore.ts</div>
+              <div class="pd-box">uiStore.ts</div>
+            </div>
+            <div class="pd-arrow">↕ 互相 import 引用（如 search 要读 tabs 草稿，tabs 保存要弹 uiStore toast）↕</div>
+            <div class="pd-row">
+              <div class="pd-box bad">主题仍是 colorMode 二选一 + 静态 CSS</div>
+              <div class="pd-box bad">设置仍手改 6~7 处</div>
+            </div>`,
+          pros: ['改动小、心智负担最低，完全沿用现在的 `reactive` 写法', '一周内就能见效果，文件行数立刻降下来'],
+          cons: ['只是「物理分文件」，逻辑互相 import 的单例网还在（循环依赖风险）', '主题引擎、声明式设置仍然缺失，做 F-60 时还要再动一次框架（没实现「框架一次定稳」的初衷）']
+        },
+        B: {
+          name: '方案 B · 领域模块化 + 主题/设置引擎底座',
+          one: '领域 Store + ThemeEngine + SettingsSchema + 事件总线，门面渐进迁移',
+          analogy: '前端类比：像给 Vue 应用搭一层干净的「领域模块 + 明确契约」。主题不再靠手写改 html 类名，而是交给一个 `ThemeEngine`（你给它主题包 JSON/对象，它负责 CSS 变量注入与兜底）；设置不再手写 7 处，而是填一张 Schema 表单描述。所有迁移用 `workspace.ts` 门面中转，老代码不会一夜全坏。',
+          rec: true,
+          scores: [['改动风险', '中低（渐进可控）'], ['预计工作量', '4 阶段（每阶段独立可用）'], ['对 F-60 支持', '完整原生支持'], ['本质', '框架底座一次定稳']],
+          diagram: `
+            <div class="pd-label">方案 B：推荐目标框架（渲染层内部解耦，五层主干保持不变）</div>
+            <div class="pd-row">
+              <div class="pd-box">Vue 薄视图组件<br/><span style="font-size:11px;color:var(--text-2);">Sidebar / EditorPane(壳) / SettingsModal…</span></div>
+            </div>
+            <div class="pd-arrow">↓ 只读状态 + 调用本领域 action ↓</div>
+            <div class="pd-row">
+              <div class="pd-box ok">tabsStore<br/><span style="font-size:11px;">标签/草稿/保存</span></div>
+              <div class="pd-box ok">vaultStore<br/><span style="font-size:11px;">仓库/树/侧栏</span></div>
+              <div class="pd-box ok">settingsStore<br/><span style="font-size:11px;">唯一设置源</span></div>
+              <div class="pd-box ok">searchStore<br/><span style="font-size:11px;">搜索状态</span></div>
+              <div class="pd-box ok">uiStore<br/><span style="font-size:11px;">弹窗/toast</span></div>
+            </div>
+            <div class="pd-arrow">↑↓ 通过类型安全事件总线 AppEvents 广播协作（不互相改对方字段）↑↓</div>
+            <div class="pd-row">
+              <div class="pd-box bus">AppEvents<br/><span style="font-size:11px;">note:saved · vault:changed…</span></div>
+            </div>
+            <div class="pd-row" style="margin-top:10px;">
+              <div class="pd-box core">ThemeEngine<br/><span style="font-size:11px;">baseMode × themeId × accent</span></div>
+              <div class="pd-box core">SettingsSchema<br/><span style="font-size:11px;">一份声明管默认/校验/UI</span></div>
+              <div class="pd-box core">EditorController<br/><span style="font-size:11px;">CM6 生命周期 / Compartment</span></div>
+              <div class="pd-box core">shortcutRules<br/><span style="font-size:11px;">快捷键纯函数</span></div>
+            </div>
+            <div class="pd-arrow">↓ 继续走原有薄桥 window.api（102 行 preload 不变）↓</div>
+            <div class="pd-row">
+              <div class="pd-box">主进程五层原样保留：preload → ipc → services → fs → 磁盘</div>
+            </div>`,
+          pros: ['正面打通 F-60：明暗（含跟随系统）、主题包、色盘三维解耦，外部 CSS 与片段有现成注入层', '设置 Schema 消灭 7 处手抄和 `else` 强转坑，以后加设置只加一条声明', '门面 re-export 渐进迁移：8 个组件分批搬，任何一步出问题都能停、能回退', '保留现有全部测试文化与零 CM 事务换肤优势，不引入 Pinia 等额外学习负担'],
+          cons: ['比方案 A 多理解 2 个机制（ThemeEngine 的 3 层 `<style>` 注入顺序、Schema 驱动渲染）', '第 1、2 阶段需要先写好兼容层和回归测试，属于「先磨刀后砍柴」']
+        },
+        C: {
+          name: '方案 C · 微内核 + 插件平台（对标 Obsidian 内核）',
+          one: '核心只留内核与注册表，连标签、搜索、高亮都改成内置插件',
+          analogy: '前端类比：相当于现在就去实现一套迷你 Vue 插件系统 / VS Code Extension Host——定义 `Plugin` 生命周期（`onload`/`onunload`）、`CommandRegistry` 命令注册表、`ViewRegistry` 视图贡献点、设置贡献点。',
+          rec: false,
+          scores: [['改动风险', '高（易伤元气）'], ['预计工作量', '8+ 批次起'], ['对 F-60 支持', '很强（但杀鸡用牛刀）'], ['本质', '远期第三方插件平台']],
+          diagram: `
+            <div class="pd-label">方案 C：中心微内核 + 一圈插件（当前阶段过重）</div>
+            <div class="pd-row">
+              <div class="pd-box">标签插件</div>
+              <div class="pd-box">搜索插件</div>
+              <div class="pd-box">代码高亮插件</div>
+            </div>
+            <div class="pd-arrow">↓ registerCommand / registerView / registerTheme 贡献点 ↓</div>
+            <div class="pd-row">
+              <div class="pd-box core" style="min-width:340px;">Micro-Kernel 微内核<br/><span style="font-size:11px;">CommandRegistry · EventBus · ViewHost · SettingsHost · ThemeHost</span></div>
+            </div>
+            <div class="pd-arrow">↑ 生命周期与依赖注入 ↑</div>
+            <div class="pd-row">
+              <div class="pd-box">主题插件</div>
+              <div class="pd-box">今日日记插件</div>
+              <div class="pd-box bad">Live Preview 插件（需重定义 CM6 接口！）</div>
+            </div>`,
+          pros: ['扩展性上限最高，未来真做第三方插件市场时有底子', '学习微内核架构思想很有启发'],
+          cons: ['严重违背二八法则：我们的标签拖拽、CM6 装饰、自动保存冲突保护深耦合现有类，硬抽插件接口会产生大量「猜未来需求」的抽象（抽象泄漏）', 'V4.0.0 会拖得很长、软件长期处于半重构状态，违背你「别动不动伤元气」的原则']
+        }
+      };
+      let currentPlan = 'B';
+      function renderPlans() {
+        document.getElementById('planSwitch').innerHTML = Object.entries(PLANS).map(([k, p]) => `
+          <button type="button" class="plan-btn ${currentPlan === k ? 'active' : ''}" data-plan="${k}">
+            <div class="p-name">${p.name} ${p.rec ? '<span class="rec-badge">AI 推荐</span>' : ''}</div>
+            <div class="p-one">${p.one}</div>
+          </button>
+        `).join('');
+        const p = PLANS[currentPlan];
+        document.getElementById('planHero').innerHTML = `
+          <div class="plan-hero-top">
+            <div><h3>${p.name}</h3><div style="font-size:13px;color:var(--text-2);">${p.one}</div></div>
+            <button type="button" class="mini-btn" id="pickPlanBtn" data-plan="${currentPlan}" style="border-color:var(--accent);color:var(--accent-fg);font-weight:700;">在下方定稿区选用此方案</button>
+          </div>
+          <div class="analogy">💡 通俗理解：${fmtRich(p.analogy)}</div>
+          <div class="score-grid">${p.scores.map(([b, v]) => `<div class="score-cell"><b>${b}</b>${v}</div>`).join('')}</div>
+          <div class="plan-diagram">${p.diagram}</div>
+          <div class="pros-cons">
+            <div class="pc-box pro"><b style="color:var(--green);">✓ 优点</b><ul>${p.pros.map((x) => `<li>${x}</li>`).join('')}</ul></div>
+            <div class="pc-box con"><b style="color:var(--amber);">⚠ 代价 / 不足</b><ul>${p.cons.map((x) => `<li>${x}</li>`).join('')}</ul></div>
+          </div>
+        `;
+        window.__archState.plan = currentPlan;
+      }
+      document.getElementById('planSwitch').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-plan]');
+        if (!btn) return;
+        currentPlan = btn.getAttribute('data-plan');
+        renderPlans();
+      });
+      document.getElementById('planHero').addEventListener('click', (e) => {
+        const btn = e.target.closest('#pickPlanBtn');
+        if (!btn) return;
+        state.plan = btn.getAttribute('data-plan');
+        renderFinalOptions();
+        renderFinalText();
+        document.getElementById('finalSection').scrollIntoView({ behavior: 'smooth' });
+      });
+
+      // ---------------- Data: Blueprint Pillars & Roadmap ----------------
+      const PILLARS = [
+        {
+          key: 'theme', tab: '支柱 1 · ThemeEngine 主题引擎', sub: '三维解耦 + 3 层样式注入',
+          title: 'ThemeEngine：把「明暗、主题、色盘」拆开，内置主题也吃同一套机制',
+          lead: '为 F-60 量身定做，但第 1 阶段就先把内置 Claude 浅色/深色跑通（自举验证），将来加外部主题时框架一行都不用再改。',
+          html: `
+            <div class="two-col">
+              <div>
+                <div class="opt-lbl">三个互不干扰的输入参数（正交维度）</div>
+                <div class="layer-stack">
+                  <div class="layer-chip l1"><b>baseMode</b>：<code>'light' | 'dark'</code>（类型预留 <code>'system'</code> 跟随系统）<br/><span style="color:var(--text-2);font-size:12px;">决定基础背景/文字可读性与兜底 token 包，第 1 阶段由旧 colorMode 无损迁移过来。</span></div>
+                  <div class="layer-chip l2"><b>themeId</b>：主题包身份（默认 <code>'builtin-claude'</code>）<br/><span style="color:var(--text-2);font-size:12px;">去 ThemeRegistry 注册表里找对应主题；以后外部主题只是注册表里多一条带 cssText 的记录。可在 Schema 里先持久化但面板暂隐藏（visibleInPanel: false），可见设置项仍保持 12 项！</span></div>
+                  <div class="layer-chip l3"><b>accentColor</b>：主题色色盘（<code>null</code> = 用主题自带色，或 hex 字符串）<br/><span style="color:var(--text-2);font-size:12px;">只覆盖 --accent 一族变量，不动背景文字。</span></div>
+                </div>
+              </div>
+              <div>
+                <div class="opt-lbl">&lt;head&gt; 里固定顺序的 3 个 &lt;style&gt; 层（后写覆盖先写）</div>
+                <div class="layer-stack">
+                  <div class="layer-chip l1"><span class="stack-idx">第①层</span><b>&lt;style id="cs-theme-base"&gt;</b><br/>基础明暗完整 Token 包（浅色或深色全套 249 变量）。任何第三方主题漏写 50 个变量，这里自动兜底！</div>
+                  <div class="layer-chip l2"><span class="stack-idx">第②层</span><b>&lt;style id="cs-theme-tokens"&gt;</b>（或外部主题节点）<br/>当前 themeId 的主题变量包 + 外部主题 CSS 文本。第三方主题漏写的变量不会把界面弄坏。</div>
+                  <div class="layer-chip l3"><span class="stack-idx">第③层</span><b>&lt;style id="cs-theme-overrides"&gt;</b><br/>用户色盘 accentColor 覆盖 + 已开启的 CSS 片段拼接。永远最后赢。</div>
+                </div>
+              </div>
+            </div>
+            <div class="code-block" style="margin-top:14px;">// ThemeEngine 接口契约（纯 TS，不碰 Vue，好单测；切换时依然不发 CM 事务！）
+interface ThemePack {
+  id: string;            // 'builtin-claude' | 外部主题 id
+  name: string;          // 显示名
+  kind: 'builtin' | 'external-css';
+  baseMode: 'light' | 'dark'; // 这个主题属于哪类底色基调（用于第①层兜底）
+  tokens?: Record&lt;string, string&gt;; // '--cm-bg': '#faf9f5' ...
+  cssText?: string;      // 外部主题 CSS 原文（仅样式，不执行 JS）
+}
+// ThemeEngine.apply({ baseMode, themeId, accentColor }): 更新上述 3 个 style 标签内容</div>`
+        },
+        {
+          key: 'schema', tab: '支柱 2 · SettingsSchema 声明式设置', sub: '1 份声明替代 7 处手抄',
+          title: 'SettingsSchema：加设置从「改 7 个文件」变成「写 1 条配置对象」',
+          lead: 'Schema 放在 shared/settingsSchema.ts（纯数据纯函数，主进程和渲染层都能引用），settings.ts 的默认值与 settingsRules.ts 的校验/规范化直接由它生成。',
+          html: `
+            <div class="two-col">
+              <div>
+                <div class="opt-lbl">❌ 现在（命令式手抄，6~7 处同步）</div>
+                <div class="code-block">// 1. shared/settings.ts 加类型 + 默认值
+// 2. main/settingsRules.ts isFieldValueValid 加 if
+// 3. main/settingsRules.ts normalizeSettings 加一行赋值
+// 4. workspace.ts 初始 reactive 加属性
+// 5. workspace.ts applySettingsToWorkspace 加拷贝
+// 6. workspace.ts snapshotSettings 加字段
+// 7. SettingsModal.vue 加 items 项 + onSelectChange 加 if
+//    （漏写第 7 步的 if → else 强转成 defaultExpandMode！）</div>
+              </div>
+              <div>
+                <div class="opt-lbl">✓ 未来（声明式，只加 1 条）</div>
+                <div class="code-block">// core/settings/settingsSchema.ts
+{
+  key: 'themeId',
+  group: 'appear',
+  kind: 'select',
+  default: 'builtin-claude',
+  visibleInPanel: false, // 先持久化占位，F-60 解冻再显示！
+  choices: [{ value: 'builtin-claude', label: 'Claude 默认主题' }],
+  validate: (v) =&gt; typeof v === 'string',
+  onApply: (val) =&gt; themeEngine.apply({ themeId: val })
+}</div>
+              </div>
+            </div>
+            <div style="margin-top:12px;font-size:12.5px;color:var(--text-2);background:var(--bg-soft);padding:10px 12px;border-radius:8px;">
+              <b>带来的连锁收益：</b>① TypeScript 类型、默认值、主进程白名单校验、UI 控件、下拉值类型转换（消灭 else 强转）全从这一份声明推导；② onApply 钩子把副作用精确派发（主题→ThemeEngine、软换行→EditorController Compartment、开关→CSS 类），彻底不用把 12 个设置平铺复制进 workspace；③ 「恢复默认」依然只重置 Schema 里声明的设置项，绝不动 sidebarWidth / sidebarCollapsed；④ 兼容旧 colorMode：在 Schema 迁移函数里把旧 colorMode: 'dark' 自动映射为 baseMode: 'dark'，用户配置不丢。若 themeId 也持久化，则<b>存储字段增加 1 个但面板可见设置项仍是 12 个</b>（在手册中写清两层口径，避免数字混淆）。
+            </div>`
+        },
+        {
+          key: 'store', tab: '支柱 3 · 领域 Store 与门面迁移', sub: '拆 workspace + AppEvents',
+          title: '领域 Store：按业务拆 5 个小家，用「门面模式」一家一家搬家',
+          lead: '继续用 Vue 自带的 reactive（不额外装 Pinia，减少新名词和迁移面），但把状态按领域拆开、每个字段只归一个 Store 管（单一事实源 SSOT）。',
+          html: `
+            <div class="two-col">
+              <div>
+                <div class="opt-lbl">目标目录结构（新增集中放在 src/renderer/src/core/）</div>
+                <div class="code-block">src/renderer/src/
+  core/
+    stores/
+      tabsStore.ts      # 标签数组、激活 id、草稿、EditorState 缓存、自动保存定时器
+      vaultStore.ts     # 仓库路径、文件树、展开折叠、侧栏宽/收起、选中路径
+      settingsStore.ts  # settings 唯一副本 + update/reset（调 settingsRules）
+      searchStore.ts    # 搜索词、结果、折叠组、防抖与 seq 防串台
+      uiStore.ts        # toast、askInput/askConfirm 弹窗、settingsOpen、quickOpen
+    events/
+      appEvents.ts      # 约 40 行类型安全 EventBus（on/off/emit）
+    theme/  themeEngine.ts · themeRegistry.ts · themes/builtinClaude.ts
+    settings/ settingsSchema.ts (或放 shared)
+    shortcuts/ shortcutRules.ts
+  editor/EditorController.ts
+  workspace.ts   ← 过渡期只写 re-export 转发（门面），全部迁完后删除</div>
+              </div>
+              <div>
+                <div class="opt-lbl">用 AppEvents 事件解耦（替代互相改字段）</div>
+                <table class="cmp-table" style="min-width:0;font-size:12px;">
+                  <thead><tr><th>事件</th><th>谁喊（发布）</th><th>谁听（订阅）</th></tr></thead>
+                  <tbody>
+                    <tr><td><code>note:saved</code></td><td>tabsStore</td><td>uiStore(已保存提示)、外部冲突基线更新</td></tr>
+                    <tr><td><code>external:changed</code></td><td>外部监听模块</td><td>tabsStore(更新草稿)、searchStore(防抖重搜)</td></tr>
+                    <tr><td><code>vault:changed</code></td><td>vaultStore</td><td>tabsStore(清旧标签)、searchStore(重置)</td></tr>
+                    <tr><td><code>theme:changed</code></td><td>ThemeEngine</td><td>需要感知明暗的轻量 UI</td></tr>
+                  </tbody>
+                </table>
+                <div style="margin-top:10px;font-size:12px;color:var(--text-2);">
+                  <b>怎么保证不崩？</b>先把上述 Store 建好、内部逻辑从 workspace.ts 原样搬过去，然后让 workspace.ts 只写 <code>export { ... } from './core/stores/...'</code>。8 个组件继续照常跑，之后每次只改 1~2 个组件的 import 到新模块，顺手把那 20 处「直接改字段」换成 Store 暴露的 action 函数。
+                </div>
+              </div>
+            </div>`
+        },
+        {
+          key: 'ctrl', tab: '支柱 4 · 控制器与纯函数瘦身', sub: 'EditorController + 快捷键纯规则',
+          title: '把「Vue 组件该管的画面」和「复杂的控制流程」分开',
+          lead: '咱们在 tabDragEngine.ts（拖拽引擎独立类）和 tabRules.ts（拖拽规则纯函数）上已经证明这套模式非常好用，把它推广到编辑器和快捷键上。',
+          html: `
+            <div class="two-col">
+              <div>
+                <div class="opt-lbl">EditorController.ts（管 CM6，不碰 Vue 模板）</div>
+                <div class="code-block">export class EditorController {
+  private view: EditorView | null = null;
+  private cache = new Map&lt;number, EditorState&gt;();
+
+  mount(host: HTMLElement, cb: Handlers): void {}
+  openTab(tab: NoteTab): void {}
+  applyViewConfig(opts: ViewOpts): void {} // 内部统一 Compartment reconfigure
+  saveDraftSnapshot(): void {}
+  destroy(): void {}
+}
+// EditorPane.vue 瘦身后：只管挂载 div、调 controller、画面包屑/按钮</div>
+              </div>
+              <div>
+                <div class="opt-lbl">shortcutRules.ts（快捷键判定变纯函数，100% 可单测）</div>
+                <div class="code-block">export interface KeyContext {
+  key: string; ctrl: boolean; shift: boolean; alt: boolean;
+  modalOpen: boolean; quickOpenOpen: boolean; settingsOpen: boolean;
+}
+export type ShortcutAction =
+  | { type: 'toggleSidebar' } | { type: 'closeTab' } | { type: 'save' }
+  | { type: 'toggleSettings' } | ...;
+
+export function resolveShortcut(ctx: KeyContext): ShortcutAction | null {
+  // 纯判定，不碰 document/window。Node 单测直接穷举几百种组合！
+}</div>
+              </div>
+            </div>`
+        }
+      ];
+      let currentPillar = 'theme';
+      function renderPillars() {
+        document.getElementById('pillarTabs').innerHTML = PILLARS.map((p) => `
+          <button type="button" class="pillar-btn ${currentPillar === p.key ? 'active' : ''}" data-pillar="${p.key}">
+            <b>${p.tab}</b><span>${p.sub}</span>
+          </button>
+        `).join('');
+        const p = PILLARS.find((x) => x.key === currentPillar);
+        document.getElementById('pillarBody').innerHTML = `<h3>${p.title}</h3><p class="pillar-lead">${p.lead}</p>${p.html}`;
+        window.__archState.pillar = currentPillar;
+      }
+      document.getElementById('pillarTabs').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-pillar]');
+        if (!btn) return;
+        currentPillar = btn.getAttribute('data-pillar');
+        renderPillars();
+      });
+
+      const STAGES = [
+        {
+          n: '第 1 阶段', sub: '建议编号 F-80-1', title: 'SettingsSchema + ThemeEngine 自举',
+          items: ['新建 settingsSchema，12 项设置默认值/校验/UI 从 Schema 生成（旧配置无损兼容）', '新建 ThemeEngine 与 ThemeRegistry，把 Claude 浅/深 token 抽成主题包喂给引擎', '三维参数分离（baseMode/themeId/accentColor）；themeId 持久化占位但面板暂隐藏', '消灭 applySettingsToWorkspace 的 12 字段手抄'],
+          accept: '验收底线：12 项可见设置行为零变化、三入口明暗切换、恢复默认、重启持久化全过',
+          scopeValue: '阶段 1：SettingsSchema + ThemeEngine 自举（推荐首批）'
+        },
+        {
+          n: '第 2 阶段', sub: '建议编号 F-80-2', title: '领域 Store + AppEvents 拆 workspace',
+          items: ['建 5 个领域 Store 与类型安全 EventBus，逻辑从 workspace.ts 原样搬入', 'workspace.ts 先变 re-export 门面，保证 8 个组件旧 import 不破', '按「小到大」分批迁移组件 import（QuickOpen→Settings→Sidebar→EditorPane→App 等）', '收编 20 处外部直接改字段为 Store action，最终删空门面'],
+          accept: '验收底线：每迁 1~2 个组件跑单测+可见窗冒烟；草稿/自动保存/冲突保护不丢',
+          scopeValue: '阶段 1 + 2 连做（Schema/主题引擎 + 领域 Store 拆分）'
+        },
+        {
+          n: '第 3 阶段', sub: '建议编号 F-80-3', title: 'EditorController 与快捷键纯函数',
+          items: ['新建 EditorController 接管 CM6 创建、setState 缓存与 Compartment 重配', 'EditorPane.vue 瘦身为薄壳；快捷键 if 链抽成 shortcutRules.ts 纯函数', '主进程 getCurrentVaultState 收敛单一组装出口', '顺手清理死依赖 @codemirror/theme-one-dark 与零引用 Versions.vue'],
+          accept: '验收底线：多标签撤销隔离、F-11 外部冲突、F-73/74 拖拽、全快捷键守卫回归通过',
+          scopeValue: '阶段 1~3 全套底座（一次把框架底座全做完，暂不碰 F-60 外观新 UI）'
+        },
+        {
+          n: '第 4 阶段', sub: '解冻既有需求 F-60', title: '主题切换 UI 正式落地（只写业务不改框架）',
+          items: ['外观页新增主题下拉、明暗「浅色/深色/跟随系统」、主题色色盘', '外部主题目录扫描与 `.css` 加载（走桥读文本喂 ThemeEngine，禁执行 JS）', 'CSS 片段开关列表', '因为 ThemeEngine 已在第 1 阶段定稳，本阶段不改框架结构！'],
+          accept: '验收底线：外部主题缺变量自动回落、切换零 CM 事务、第三方 CSS 安全隔离',
+          scopeValue: '直接跳到 F-60 主题切换业务（需前置完成阶段 1 底座）'
+        }
+      ];
+      const defaultState = {
+        plan: 'B',
+        themeEngine: 'engine3',
+        settingsSchema: 'schemaDriven',
+        migration: 'facade',
+        scope: STAGES[0].scopeValue,
+        cleanup: 'yes',
+        extra: ''
+      };
+      const state = { ...defaultState };
+      window.__archState = { archMode, plan: currentPlan, pillar: currentPillar, state };
+
+      document.getElementById('roadmapGrid').innerHTML = STAGES.map((s, idx) => `
+        <div class="stage-card" data-stage="${idx}">
+          <div class="stage-num">${s.n} · ${s.sub}</div>
+          <h4>${s.title}</h4>
+          <ul>${s.items.map((it) => `<li>${it}</li>`).join('')}</ul>
+          <div class="stage-accept">${s.accept}</div>
+          <button type="button" class="stage-btn" data-set-scope="${escapeHtml(s.scopeValue)}">定稿首批就选这个范围 →</button>
+        </div>
+      `).join('');
+      document.getElementById('roadmapGrid').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-set-scope]');
+        if (!btn) return;
+        state.scope = btn.getAttribute('data-set-scope');
+        renderFinalOptions();
+        renderFinalText();
+        document.getElementById('finalSection').scrollIntoView({ behavior: 'smooth' });
+        showToast('已把首批动工范围同步到下方定稿组合');
+      });
+
+      // ---------------- Final mix options ----------------
+      const FINAL_DIMS = [
+        {
+          key: 'plan', idx: 1, label: '目标框架总体路线',
+          options: [
+            { v: 'A', t: '方案 A：轻量拆文件（不换机制）' },
+            { v: 'B', t: '方案 B：领域模块化 + 引擎底座（AI 推荐）' },
+            { v: 'C', t: '方案 C：微内核插件平台（远期方向，暂不重做）' }
+          ]
+        },
+        {
+          key: 'themeEngine', idx: 2, label: '主题机制（决定 F-60 好不好做）',
+          options: [
+            { v: 'engine3', t: '三维分离 ThemeEngine（baseMode × themeId × accentColor）+ 3 层 style 层叠注入 + 缺变量回落基础包（推荐）' },
+            { v: 'staticSplit', t: '只把 themeTokens.css 拆成多个静态 CSS 文件，继续用 data-theme 切换' },
+            { v: 'rawCss', t: '外部主题 CSS 直接挂 link 不做 token 校验兜底' }
+          ]
+        },
+        {
+          key: 'settingsSchema', idx: 3, label: '设置链路机制',
+          options: [
+            { v: 'schemaDriven', t: 'SettingsSchema 一份声明驱动默认值/校验/规范化/UI/类型转换 + onApply 副作用分发（推荐）' },
+            { v: 'manualClean', t: '保持手写逐项同步，只把 onSelectChange 的 else 强转改掉' }
+          ]
+        },
+        {
+          key: 'migration', idx: 4, label: 'workspace.ts 迁移策略',
+          options: [
+            { v: 'facade', t: '门面 re-export + 绞杀者渐进迁移（组件按小到大分批改 import，收编 20 处直接改字段，最后删门面）（推荐）' },
+            { v: 'bigBang', t: '一次性把所有组件 import 全部换掉（改动集中、风险高）' },
+            { v: 'filesOnly', t: '只拆 Store 文件，组件仍统一从原入口 import' }
+          ]
+        },
+        {
+          key: 'scope', idx: 5, label: '首批正式动工范围',
+          options: STAGES.map((s) => ({ v: s.scopeValue, t: s.scopeValue }))
+        },
+        {
+          key: 'cleanup', idx: 6, label: '顺手清理小尾巴',
+          options: [
+            { v: 'yes', t: '顺手清理无代码引用的 @codemirror/theme-one-dark 依赖与零引用 Versions.vue（推荐）' },
+            { v: 'no', t: '本轮保持不动，只做框架本身' }
+          ]
+        }
+      ];
+      const THEME_ENGINE_DESC = {
+        engine3: '三维分离 ThemeEngine（baseMode: light/dark（类型预留 system）、themeId、accentColor 正交；<head> 固定三层 style 注入：① 基础明暗全套兜底 token → ② 当前主题 token 包/外部 CSS → ③ 色盘覆盖与片段；切主题不发 CM 事务）',
+        staticSplit: '静态 CSS 分文件 + 继续 <html data-theme> 切换（后续做 F-60 外部主题仍需补运行时注入机制）',
+        rawCss: '外部 CSS 直挂（无第①层兜底，第三方主题漏变量存在可读性风险）'
+      };
+
+      function renderFinalOptions() {
+        document.getElementById('finalOptions').innerHTML = FINAL_DIMS.map((d) => `
+          <div class="opt-group">
+            <div class="opt-lbl"><span class="opt-idx">${d.idx}</span>${d.label}</div>
+            <div class="chips">
+              ${d.options.map((o) => `<button type="button" class="chip ${state[d.key] === o.v ? 'active' : ''}" data-dim="${d.key}" data-val="${escapeHtml(o.v)}">${escapeHtml(o.t)}</button>`).join('')}
+            </div>
+          </div>
+        `).join('');
+        document.getElementById('extraNote').value = state.extra;
+      }
+
+      function renderFinalText() {
+        const optLabel = (key, val) => {
+          const dim = FINAL_DIMS.find((d) => d.key === key);
+          const opt = dim.options.find((o) => o.v === val);
+          return opt ? opt.t : val;
+        };
+        const themePart = state.themeEngine === 'engine3'
+          ? `三维解耦参数 baseMode（light/dark，类型预留 system）、themeId（默认 builtin-claude）、accentColor（null 或 hex）三者独立；ThemeRegistry 管理主题包 ThemePack（内置 Claude 浅/深也做成 Token 包走同一引擎自举）；<head> 固定三层样式注入顺序：① cs-theme-base 基础明暗完整兜底 token 包（约 249 变量）→ ② cs-theme-tokens 当前主题 token/外部 CSS 文本 → ③ cs-theme-overrides 色盘覆盖与 CSS 片段；切主题仅更新这 3 个节点，不发 CM 事务、不动 EditorState/光标/草稿。`
+          : THEME_ENGINE_DESC[state.themeEngine];
+        const settingsPart = state.settingsSchema === 'schemaDriven'
+          ? `SettingsSchema 单源声明（字段含 key/group/kind/default/choices/validate/visibleInPanel/onApply）：自动生成 TS 类型、默认值、settingsRules 校验与 normalizeSettings（兼容旧 colorMode 自动迁移为 baseMode，不丢配置）、SettingsModal 列表与 select 类型转换（彻底消灭 else 兜底强转 defaultExpandMode 的坑），并用 onApply 分发副作用（ThemeEngine / CM Compartment / CSS 类），不再把设置字段平铺手抄进 workspace。面板可见设置项仍保持 12 项（themeId 等内部占位字段设 visibleInPanel:false 持久化，手册区分「存储字段数」与「面板可见项数」）。`
+          : `保持手写逐项同步（仅修复 SettingsModal.vue onSelectChange 的 else 强转兜底问题，后续加 F-60 外观字段仍需人工多点同步）。`;
+        const migratePart = state.migration === 'facade'
+          ? `门面模式（Facade）+ 绞杀者渐进迁移：在 src/renderer/src/core/stores/ 拆 tabsStore / vaultStore / settingsStore / searchStore / uiStore（继续用 Vue 自带 reactive 不装 Pinia），配类型安全 AppEvents（note:saved、external:changed、vault:changed、theme:changed）；过渡期 workspace.ts 只保留 re-export 转发保证旧 import 不破，按 QuickOpen → PromptDialog → SettingsModal → SidebarSearchPanel → Sidebar → EditorPane → WindowTitleBar → App 顺序分批改 import（每迁 1~2 个组件跑单测+可见窗冒烟），收编 20 处组件直接字段赋值为 Store action，最终删空门面。`
+          : state.migration === 'bigBang'
+            ? `一次性全量替换 8 个组件对 workspace.ts 的 import（需在单批次完成全部编译与回归，风险较集中）。`
+            : `只物理拆分 Store 文件，组件仍统一从 workspace.ts 入口 import（外部改字段暂保留，仅减少单文件行数）。`;
+        const text = `F-80 V4.0.0 框架优化定稿组合：
+1. 目标框架路线 = ${optLabel('plan', state.plan)}
+2. 主题机制 = ${themePart}
+3. 设置机制 = ${settingsPart}
+4. Store 迁移策略 = ${migratePart}
+5. 首批正式动工范围 = ${state.scope}
+6. 顺手清理小尾巴 = ${state.cleanup === 'yes' ? '清理 package.json dependencies 中已无代码引用的 @codemirror/theme-one-dark（同步 package-lock.json）与 0 引用脚手架 src/renderer/src/components/Versions.vue；主进程 getCurrentVaultState 3 处 return 视阶段收敛单一组装出口' : '本轮不清理依赖与 Versions.vue，保持原样'}
+7. 不变红线 = 保留五层单向架构（界面→桥→控制→业务→文件，shared 纯契约）与原子写/updateAppState 串行队列/16 语言纯规则扫描器；继续用 Vue 自带 reactive 不引 Pinia；切主题零 CM 事务；交互测试用正常可见非最小化窗口 + 独立 --user-data-dir 临时库；F-60 外观新 UI 在底座稳定后按独立需求解冻。
+${state.extra.trim() ? '8. 用户补充想法：' + state.extra.trim() : ''}`;
+        document.getElementById('finalText').value = text;
+        window.__archState.state = { ...state };
+        return text;
+      }
+
+      document.getElementById('finalOptions').addEventListener('click', (e) => {
+        const chip = e.target.closest('[data-dim]');
+        if (!chip) return;
+        const dim = chip.getAttribute('data-dim');
+        const val = chip.getAttribute('data-val');
+        state[dim] = val;
+        renderFinalOptions();
+        renderFinalText();
+      });
+      document.getElementById('extraNote').addEventListener('input', (e) => {
+        state.extra = e.target.value;
+        renderFinalText();
+      });
+      document.getElementById('resetBtn').addEventListener('click', () => {
+        Object.assign(state, defaultState, { extra: '' });
+        renderFinalOptions();
+        renderFinalText();
+        showToast('已恢复 AI 推荐默认搭配');
+      });
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
+      }
+
+      async function doCopy(text) {
+        window.__copyCount++;
+        window.__lastCopied = text;
+        if (TEST_MODE) {
+          showToast('（测试模式）已捕获定稿文本，未触碰系统剪贴板');
+          return true;
+        }
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+            showToast('✓ 已复制定稿组合！直接粘贴发给我即可');
+            return true;
+          }
+          throw new Error('clipboard api unavailable');
+        } catch (e1) {
+          try {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            const ok = document.execCommand('copy');
+            document.body.removeChild(ta);
+            if (ok) {
+              showToast('✓ 已复制定稿组合（兼容模式）');
+              return true;
+            }
+            throw new Error('execCommand failed');
+          } catch (e2) {
+            const finalEl = document.getElementById('finalText');
+            finalEl.focus();
+            finalEl.select();
+            showToast('浏览器限制自动复制：已为你全选文本，请按 Ctrl+C 复制');
+            return false;
+          }
+        }
+      }
+      document.getElementById('copyBtn').addEventListener('click', () => doCopy(document.getElementById('finalText').value));
+
+      // Tabs & misc
+      function switchTab(tabId) {
+        document.querySelectorAll('.nav-tab').forEach((b) => b.classList.toggle('active', b.getAttribute('data-tab') === tabId));
+        document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('active', p.id === tabId));
+        window.__archState.tab = tabId;
+      }
+      document.getElementById('navTabs').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-tab]');
+        if (btn) switchTab(btn.getAttribute('data-tab'));
+      });
+      document.getElementById('darkToggleBtn').addEventListener('click', (e) => {
+        const cur = document.documentElement.getAttribute('data-preview-dark') === '1';
+        if (cur) {
+          document.documentElement.removeAttribute('data-preview-dark');
+          e.target.textContent = '🌙 预览暗色';
+        } else {
+          document.documentElement.setAttribute('data-preview-dark', '1');
+          e.target.textContent = '☀ 预览浅色';
+        }
+      });
+      document.getElementById('jumpFinalBtn').addEventListener('click', () => {
+        document.getElementById('finalSection').scrollIntoView({ behavior: 'smooth' });
+      });
+
+      // Expose test hook
+      window.__archTest = {
+        switchTab, setPlan: (p) => { currentPlan = p; renderPlans(); },
+        setPillar: (p) => { currentPillar = p; renderPillars(); },
+        setArchMode: (m) => { document.querySelector(`#archModeBar [data-mode="${m}"]`).click(); },
+        selectNode: (id) => { selectedNode = id; renderInspector(); },
+        getFinalText: renderFinalText,
+        doCopy
+      };
+
+      renderInspector();
+      renderPlans();
+      renderPillars();
+      renderFinalOptions();
+      renderFinalText();
+    })();
+  </script>
+</body>
+</html>

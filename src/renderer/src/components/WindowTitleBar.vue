@@ -1,17 +1,13 @@
 <script setup lang="ts">
+import { activateTabAction, closeTabAction } from '../core/flows/tabFlow'
+import { updateSettingAction, settingsState } from '../core/stores/settingsStore'
+import { reorderTabsAction, tabsState } from '../core/stores/tabsStore'
+import type { NoteTab } from '../core/stores/tabsStore'
+import { focusEditor } from '../core/stores/uiStore'
+import { toggleSidebarCollapsedAction, vaultState } from '../core/stores/vaultStore'
 // 界面层 · 无边框窗口自绘顶栏（F-57 方案 ③ B1 融合标签栏通栏）
 // 结构：左侧 Logo+Cloudsidian → 标签列表（可横向收缩滚动） → 弹性拖拽空白区 →（副栏隐藏时的模式胶囊） → 样式 1 三窗口按钮
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import {
-  activateTabAction,
-  closeTabAction,
-  focusEditor,
-  reorderTabsAction,
-  toggleSidebarCollapsedAction,
-  updateSettingAction,
-  workspace
-} from '../workspace'
-import type { NoteTab } from '../workspace'
 import { TabDragEngine } from '../tabDragEngine'
 
 const tabsListRef = ref<HTMLDivElement | null>(null)
@@ -23,7 +19,7 @@ let unsubscribeMaximize: (() => void) | null = null
 const draggingTabId = ref<number | null>(null)
 const dragEngine = new TabDragEngine({
   getListEl: () => tabsListRef.value,
-  getTabIds: () => workspace.tabs.map((t) => t.id),
+  getTabIds: () => tabsState.tabs.map((t) => t.id),
   applyOrder: (orderedIds) => reorderTabsAction(orderedIds),
   onPlaceholderChange: (placeholderId) => {
     draggingTabId.value = placeholderId
@@ -49,12 +45,12 @@ function isTabDirty(tab: NoteTab): boolean {
 }
 
 function isTabActive(tab: NoteTab): boolean {
-  return workspace.activeTabId === tab.id
+  return tabsState.activeTabId === tab.id
 }
 
 // 切换/新增标签后让当前激活标签在横向标签栏中自动滚到可见位置（原 EditorPane 逻辑平移）
 watch(
-  () => [workspace.tabs.length, workspace.activeTabId],
+  () => [tabsState.tabs.length, tabsState.activeTabId],
   async () => {
     await nextTick()
     const el = tabsListRef.value?.querySelector('.tab.active') as HTMLElement | null
@@ -63,11 +59,11 @@ watch(
 )
 
 function toggleColorModeFromBar(): void {
-  void updateSettingAction({ colorMode: workspace.colorMode === 'light' ? 'dark' : 'light' })
+  void updateSettingAction({ baseMode: settingsState.baseMode === 'light' ? 'dark' : 'light' })
 }
 
 function toggleLivePreviewFromBar(): void {
-  void updateSettingAction({ livePreviewEnabled: !workspace.livePreviewEnabled })
+  void updateSettingAction({ livePreviewEnabled: !settingsState.livePreviewEnabled })
   focusEditor()
 }
 
@@ -109,11 +105,11 @@ onBeforeUnmount(() => {
     <!-- 左侧固定品牌标识（紫霄星环简化矢量 + Cloudsidian，固定不随标签变） -->
     <button
       class="sidebar-toggle-btn"
-      :class="{ 'is-collapsed': workspace.sidebarCollapsed }"
+      :class="{ 'is-collapsed': vaultState.sidebarCollapsed }"
       type="button"
-      :title="workspace.sidebarCollapsed ? '展开左侧栏 (Ctrl+B)' : '收起左侧栏 (Ctrl+B)'"
+      :title="vaultState.sidebarCollapsed ? '展开左侧栏 (Ctrl+B)' : '收起左侧栏 (Ctrl+B)'"
       aria-label="切换左侧栏显示"
-      :aria-expanded="!workspace.sidebarCollapsed"
+      :aria-expanded="!vaultState.sidebarCollapsed"
       data-action="toggle-sidebar"
       @click="toggleSidebarCollapsedAction"
     >
@@ -176,7 +172,7 @@ onBeforeUnmount(() => {
     <!-- 多标签列表（自 EditorPane 平移；允许收缩横向滚动，不挤压右侧窗口按钮） -->
     <div ref="tabsListRef" class="tabs-list" role="tablist" aria-label="已打开的笔记标签">
       <div
-        v-for="tab in workspace.tabs"
+        v-for="tab in tabsState.tabs"
         :key="tab.id"
         class="tab"
         :class="{
@@ -213,35 +209,36 @@ onBeforeUnmount(() => {
     ></div>
 
     <!-- F-40 铁律迁移：当面包屑副栏被设置隐藏时，模式切换胶囊挪到窗口按钮左侧固定显示，绝不丢入口 -->
-    <div v-if="!workspace.showBreadcrumb" class="tabs-bar-actions">
+    <div v-if="!settingsState.showBreadcrumb" class="tabs-bar-actions">
       <button
         class="mode-btn"
-        :class="{ active: workspace.livePreviewEnabled }"
+        :class="{ active: settingsState.livePreviewEnabled }"
         type="button"
         :title="
-          workspace.livePreviewEnabled
+          settingsState.livePreviewEnabled
             ? '当前为实时预览，点击切换为纯源码模式'
             : '当前为纯源码模式，点击开启实时预览'
         "
         @click="toggleLivePreviewFromBar"
       >
-        <span class="mode-dot"></span>{{ workspace.livePreviewEnabled ? '实时预览' : '源码模式' }}
+        <span class="mode-dot"></span
+        >{{ settingsState.livePreviewEnabled ? '实时预览' : '源码模式' }}
       </button>
 
       <button
         class="theme-mode-btn"
         type="button"
         :title="
-          workspace.colorMode === 'light'
+          settingsState.baseMode === 'light'
             ? '当前为 Claude 暖纸浅色，点击切换为暖墨深色（框架占位）'
             : '当前为暖墨深色占位，点击切回 Claude 暖纸浅色'
         "
-        :aria-label="workspace.colorMode === 'light' ? '切换为暖墨深色' : '切换为暖纸浅色'"
+        :aria-label="settingsState.baseMode === 'light' ? '切换为暖墨深色' : '切换为暖纸浅色'"
         data-action="toggle-color-mode-bar"
         @click="toggleColorModeFromBar"
       >
         <svg
-          v-if="workspace.colorMode === 'light'"
+          v-if="settingsState.baseMode === 'light'"
           viewBox="0 0 24 24"
           width="13"
           height="13"

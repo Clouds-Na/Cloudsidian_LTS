@@ -1,29 +1,17 @@
 <script setup lang="ts">
+import {
+  resetSettingsAction,
+  updateSettingAction,
+  settingsState
+} from '../core/stores/settingsStore'
+import { closeSettings, uiState } from '../core/stores/uiStore'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { closeSettings, resetSettingsAction, updateSettingAction, workspace } from '../workspace'
-import type {
-  AppSettings,
-  ColorMode,
-  DefaultExpandMode,
-  QuoteRevealMode,
-  SearchGroupClickBehavior
-} from '../../../shared/settings'
+import { buildSelectPatch, getVisibleSettingsSchema } from '../../../shared/settingsSchema'
+import type { SettingsGroupId } from '../../../shared/settingsSchema'
+import type { AppSettings } from '../../../shared/settings'
 
-type CategoryId = 'editor' | 'appear' | 'vault'
-
-interface SelectChoice {
-  value: string
-  label: string
-}
-
-interface SettingItem {
-  key: keyof AppSettings
-  group: CategoryId
-  name: string
-  desc: string
-  kind: 'switch' | 'select'
-  choices?: SelectChoice[]
-}
+type CategoryId = SettingsGroupId
+type SettingItem = ReturnType<typeof getVisibleSettingsSchema>[number]
 
 const categories: Array<{ id: CategoryId; title: string }> = [
   { id: 'editor', title: '编辑器' },
@@ -31,117 +19,8 @@ const categories: Array<{ id: CategoryId; title: string }> = [
   { id: 'vault', title: '文件与仓库' }
 ]
 
-const items: SettingItem[] = [
-  {
-    key: 'livePreviewEnabled',
-    group: 'editor',
-    kind: 'switch',
-    name: '实时预览（Live Preview）',
-    desc: '开启为光标离开隐藏标记的实时预览，关闭为纯源码模式；与副栏（或顶栏右侧）模式按钮保持同步。'
-  },
-  {
-    key: 'lineWrapEnabled',
-    group: 'editor',
-    kind: 'switch',
-    name: '自动软换行',
-    desc: '长段落超宽时自动视觉折行（不在磁盘文件里插入换行符）；关闭后长行横向滚动。'
-  },
-  {
-    key: 'autosaveDelayMs',
-    group: 'editor',
-    kind: 'select',
-    name: '自动保存延迟',
-    desc: '停止打字后多久自动写入磁盘（手动 Ctrl+S 任何时候都立即保存）。',
-    choices: [
-      { value: '500', label: '0.5 秒' },
-      { value: '1000', label: '1 秒' },
-      { value: '2000', label: '2 秒' },
-      { value: '3000', label: '3 秒' }
-    ]
-  },
-  {
-    key: 'quoteRevealMode',
-    group: 'editor',
-    kind: 'select',
-    name: '引用块 > 显示范围',
-    desc: '光标进入引用块时符号的露出方式（行左侧紫色竖线与背景始终保留；默认为仅当前光标所在行显示）。',
-    choices: [
-      { value: 'line', label: '仅当前光标所在行显示' },
-      { value: 'block', label: '整块引用一起显示' }
-    ]
-  },
-  {
-    key: 'searchGroupClickBehavior',
-    group: 'editor',
-    kind: 'select',
-    name: '搜索分组标题点击',
-    desc: '点全局搜索结果分组标题（整行）时的行为；Ctrl+点击组头始终在新标签打开并跳到第一处匹配、不改变折叠。片段列表本身的点击跳转不受此项影响。',
-    choices: [
-      { value: 'collapse', label: '只展开 / 收起该组' },
-      { value: 'expandAndJump', label: '展开跳第一处匹配，收起不跳' },
-      { value: 'openOnly', label: '仅打开笔记，不改变折叠' }
-    ]
-  },
-  {
-    key: 'colorMode',
-    group: 'appear',
-    kind: 'select',
-    name: '界面明暗外观（主题框架占位）',
-    desc: '默认为 Claude 暖纸浅色；也可一键切到暖墨深色预览后续主题切换效果。即改即生效并自动持久化，重启后保持。',
-    choices: [
-      { value: 'light', label: 'Claude 暖纸浅色（默认）' },
-      { value: 'dark', label: '暖墨深色（框架占位）' }
-    ]
-  },
-  {
-    key: 'showTreeGuides',
-    group: 'appear',
-    kind: 'switch',
-    name: '显示缩进引导竖线',
-    desc: '在展开的文件夹小箭头下方显示参考竖线，方便看清文件属于哪个文件夹。'
-  },
-  {
-    key: 'showBreadcrumb',
-    group: 'appear',
-    kind: 'switch',
-    name: '显示路径面包屑副栏',
-    desc: '标签栏下方显示「仓库 › 目录 › 笔记.md」副栏；关闭后「实时预览/源码」按钮会自动挪到顶栏右侧窗口按钮左边，不会丢入口。'
-  },
-  {
-    key: 'treeArrowAnim',
-    group: 'appear',
-    kind: 'switch',
-    name: '文件树小箭头旋转动画',
-    desc: '展开/收起文件夹时，小箭头是否播放 0.16 秒旋转过渡（关闭则立即切换方向）。'
-  },
-  {
-    key: 'defaultExpandMode',
-    group: 'vault',
-    kind: 'select',
-    name: '目录树默认展开层数',
-    desc: '下次启动或切换仓库时默认展开的文件夹层数（不会改动你当前正看着的文件树展开状态）。',
-    choices: [
-      { value: 'level1', label: '仅展开第 1 层' },
-      { value: 'level2', label: '展开前 2 层' },
-      { value: 'all', label: '全部展开' },
-      { value: 'none', label: '全部收起' }
-    ]
-  },
-  {
-    key: 'restoreLastNote',
-    group: 'vault',
-    kind: 'switch',
-    name: '重启自动恢复上次笔记',
-    desc: '完全关闭软件再打开时，自动打开上次最后正在看的那篇笔记；关闭则启动后停在空白工作台（记忆路径仍保留）。'
-  },
-  {
-    key: 'quickOpenRecent',
-    group: 'vault',
-    kind: 'switch',
-    name: 'Ctrl+P 优先显示最近打开',
-    desc: '快速找文件浮层刚打开还没输入文字时，列表顶部优先列出最近打开的最多 8 篇笔记。'
-  }
-]
+// 由声明式 Schema 直接生成可见项（visibleInPanel:false 的内部占位字段不会出现在面板）
+const items: SettingItem[] = getVisibleSettingsSchema()
 
 const activeCategory = ref<CategoryId>('editor')
 const closeBtnRef = ref<HTMLButtonElement | null>(null)
@@ -149,14 +28,14 @@ const resetHintActive = ref(false)
 let hintTimer: ReturnType<typeof setTimeout> | null = null
 
 const visibleItems = computed<SettingItem[]>(() =>
-  items.filter((i) => i.group === activeCategory.value)
+  items.filter((i) => i.visibleInPanel && i.group === activeCategory.value)
 )
 const currentCategoryTitle = computed<string>(
   () => categories.find((c) => c.id === activeCategory.value)?.title ?? '设置'
 )
 
 function boolVal(key: keyof AppSettings): boolean {
-  return Boolean(workspace[key])
+  return Boolean(settingsState[key])
 }
 
 function onSwitchClick(item: SettingItem): void {
@@ -168,17 +47,12 @@ function onSwitchClick(item: SettingItem): void {
 function onSelectChange(item: SettingItem, e: Event): void {
   const raw = (e.target as HTMLSelectElement | null)?.value
   if (raw === undefined) return
-  const patch: Partial<AppSettings> =
-    item.key === 'autosaveDelayMs'
-      ? { autosaveDelayMs: Number(raw) }
-      : item.key === 'quoteRevealMode'
-        ? { quoteRevealMode: raw as QuoteRevealMode }
-        : item.key === 'searchGroupClickBehavior'
-          ? { searchGroupClickBehavior: raw as SearchGroupClickBehavior }
-          : item.key === 'colorMode'
-            ? { colorMode: raw as ColorMode }
-            : { defaultExpandMode: raw as DefaultExpandMode }
-  void updateSettingAction(patch)
+  try {
+    void updateSettingAction(buildSelectPatch(item.key, raw))
+  } catch (err) {
+    // 非法下拉值拒绝写入，绝不用 else 兜底强转到其它字段（如 defaultExpandMode）
+    console.warn('[Settings] 忽略非法下拉值:', item.key, raw, err)
+  }
 }
 
 async function onResetClick(): Promise<void> {
@@ -201,7 +75,7 @@ function onWindowKeydownCapture(e: KeyboardEvent): void {
 }
 
 watch(
-  () => workspace.settingsOpen,
+  () => uiState.settingsOpen,
   (open, _old, onCleanup) => {
     if (!open) return
     window.addEventListener('keydown', onWindowKeydownCapture, true)
@@ -217,7 +91,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div v-if="workspace.settingsOpen" class="settings-overlay" @mousedown.self="closeSettings">
+  <div v-if="uiState.settingsOpen" class="settings-overlay" @mousedown.self="closeSettings">
     <div class="settings-modal" role="dialog" aria-modal="true" aria-label="设置">
       <aside class="settings-nav">
         <div>
@@ -278,7 +152,7 @@ onBeforeUnmount(() => {
               v-else
               class="s-select"
               :data-setting-key="item.key"
-              :value="String(workspace[item.key])"
+              :value="String(settingsState[item.key])"
               @change="onSelectChange(item, $event)"
             >
               <option v-for="c in item.choices" :key="c.value" :value="c.value">

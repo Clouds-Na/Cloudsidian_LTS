@@ -1,6 +1,6 @@
 {
   "name": "cloudsdian",
-  "version": "3.3.0",
+  "version": "4.0.0",
   "description": "一个仿 Obsidian 风格的本地 Markdown 笔记桌面应用",
   "main": "./out/main/index.js",
   "author": "example.com",
@@ -26,7 +26,6 @@
     "@codemirror/language": "^6.13.1",
     "@codemirror/search": "^6.7.3",
     "@codemirror/state": "^6.7.6",
-    "@codemirror/theme-one-dark": "^6.1.3",
     "@codemirror/view": "^6.44.5",
     "@electron-toolkit/preload": "^3.0.2",
     "@electron-toolkit/utils": "^4.0.0",

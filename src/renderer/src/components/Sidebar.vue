@@ -1,8 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import type { VaultNode } from '../../../shared/vault'
-import { computeRowGuideOffsets } from '../treeGuideRules'
-import SidebarSearchPanel from './SidebarSearchPanel.vue'
+import { openNoteAction } from '../core/flows/tabFlow'
 import {
   chooseVaultAction,
   copyPathAction,
@@ -10,16 +7,23 @@ import {
   createNoteAction,
   copyFileAction,
   deleteSelectedAction,
-  globalSearchState,
-  openGlobalSearchAction,
-  openNoteAction,
   pasteClipboardAction,
   renameSelectedAction,
-  revealInExplorerAction,
-  toggleExpandAction,
-  workspace
-} from '../workspace'
-
+  revealInExplorerAction
+} from '../core/flows/vaultFlow'
+import {
+  globalSearchState,
+  openGlobalSearchAction,
+  setSidebarView
+} from '../core/stores/searchStore'
+import { settingsState } from '../core/stores/settingsStore'
+import { tabsState } from '../core/stores/tabsStore'
+import { uiState } from '../core/stores/uiStore'
+import { toggleExpandAction, vaultState, selectItemAction } from '../core/stores/vaultStore'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import type { VaultNode } from '../../../shared/vault'
+import { computeRowGuideOffsets } from '../treeGuideRules'
+import SidebarSearchPanel from './SidebarSearchPanel.vue'
 interface FlatRow {
   node: VaultNode
   depth: number
@@ -31,7 +35,7 @@ interface FlatRow {
 const drawerAnim = ref(false)
 let drawerTimer: ReturnType<typeof setTimeout> | null = null
 watch(
-  () => workspace.sidebarCollapsed,
+  () => vaultState.sidebarCollapsed,
   () => {
     if (drawerTimer) clearTimeout(drawerTimer)
     drawerAnim.value = true
@@ -47,7 +51,7 @@ onBeforeUnmount(() => {
 
 // 当前激活文件变化时（含快速打开深层文件自动展开后），确保左侧高亮项在可视区域内
 watch(
-  () => workspace.activeFilePath,
+  () => tabsState.activeFilePath,
   () => {
     nextTick(() => {
       document.querySelector('.sidebar .file-item.active')?.scrollIntoView({ block: 'nearest' })
@@ -59,7 +63,7 @@ watch(
 const visibleRows = computed<FlatRow[]>(() => {
   const base: Array<{ node: VaultNode; depth: number; isDirectory: boolean; isExpanded: boolean }> =
     []
-  const expanded = new Set(workspace.expandedPaths)
+  const expanded = new Set(vaultState.expandedPaths)
   const walk = (list: VaultNode[], depth: number): void => {
     for (const node of list) {
       const isExpanded = Boolean(node.isDirectory && expanded.has(node.fullPath))
@@ -69,8 +73,8 @@ const visibleRows = computed<FlatRow[]>(() => {
       }
     }
   }
-  walk(workspace.nodes, 0)
-  const guideOffsets = computeRowGuideOffsets(base, { show: workspace.showTreeGuides })
+  walk(vaultState.nodes, 0)
+  const guideOffsets = computeRowGuideOffsets(base, { show: settingsState.showTreeGuides })
   return base.map((row, i) => ({
     node: row.node,
     depth: row.depth,
@@ -79,16 +83,16 @@ const visibleRows = computed<FlatRow[]>(() => {
 })
 
 const vaultName = computed<string>(() => {
-  if (!workspace.rootPath) return '未打开仓库'
-  return workspace.rootPath.split(/[\\/]/).filter(Boolean).pop() ?? workspace.rootPath
+  if (!vaultState.rootPath) return '未打开仓库'
+  return vaultState.rootPath.split(/[\\/]/).filter(Boolean).pop() ?? vaultState.rootPath
 })
 
 const canEditSelected = computed<boolean>(
-  () => Boolean(workspace.selectedItemPath) && workspace.selectedItemPath !== workspace.rootPath
+  () => Boolean(vaultState.selectedItemPath) && vaultState.selectedItemPath !== vaultState.rootPath
 )
 
 function handleRowClick(node: VaultNode, event?: MouseEvent): void {
-  workspace.selectedItemPath = node.fullPath
+  selectItemAction(node.fullPath)
   if (node.isDirectory) {
     toggleExpandAction(node.fullPath)
   } else {
@@ -115,7 +119,7 @@ function openContextMenu(node: VaultNode | null, event: MouseEvent): void {
   contextMenu.targetIsDir = node ? node.isDirectory : false
   contextMenu.canPaste = false
   // 行右键先选中目标行以复用现有动作；空白处设为 null 让 resolveCreateDir 返回根目录
-  workspace.selectedItemPath = node ? node.fullPath : null
+  selectItemAction(node ? node.fullPath : null)
   contextMenu.x = event.clientX
   contextMenu.y = event.clientY
   contextMenu.visible = true
@@ -151,7 +155,7 @@ async function runContextMenuAction(kind: MenuActionKind): Promise<void> {
   const target = contextMenu.targetPath
   closeContextMenu()
   // 执行前恢复菜单目标为当前选中项（防止打开菜单期间选中态变化）
-  workspace.selectedItemPath = target
+  selectItemAction(target)
   if (kind === 'createNote') await createNoteAction()
   else if (kind === 'createFolder') await createFolderAction()
   else if (kind === 'rename') await renameSelectedAction()
@@ -185,7 +189,7 @@ function onMenuCopyPath(): void {
 }
 
 function switchToFilesView(): void {
-  globalSearchState.view = 'files'
+  setSidebarView('files')
 }
 
 function onWindowMouseDownForMenu(e: MouseEvent): void {
@@ -204,7 +208,7 @@ function onWindowKeydownForMenu(e: KeyboardEvent): void {
 }
 
 watch(
-  () => workspace.rootPath,
+  () => vaultState.rootPath,
   () => closeContextMenu()
 )
 
@@ -225,20 +229,20 @@ onBeforeUnmount(() => {
   <aside
     class="sidebar"
     :class="{
-      'no-arrow-anim': !workspace.treeArrowAnim,
+      'no-arrow-anim': !settingsState.treeArrowAnim,
       'sb-drawer-anim': drawerAnim,
-      'is-collapsed': workspace.sidebarCollapsed
+      'is-collapsed': vaultState.sidebarCollapsed
     }"
     :style="{
-      width: workspace.sidebarWidth + 'px',
-      marginLeft: workspace.sidebarCollapsed ? -(workspace.sidebarWidth + 1) + 'px' : '0px'
+      width: vaultState.sidebarWidth + 'px',
+      marginLeft: vaultState.sidebarCollapsed ? -(vaultState.sidebarWidth + 1) + 'px' : '0px'
     }"
   >
     <div class="toolbar">
       <button
         class="icon-tool-btn"
         type="button"
-        :disabled="!workspace.rootPath"
+        :disabled="!vaultState.rootPath"
         title="新建笔记（在选中文件夹或根目录下）"
         aria-label="新建笔记"
         @click="createNoteAction"
@@ -261,7 +265,7 @@ onBeforeUnmount(() => {
       <button
         class="icon-tool-btn"
         type="button"
-        :disabled="!workspace.rootPath"
+        :disabled="!vaultState.rootPath"
         title="新建文件夹（在选中文件夹或根目录下）"
         aria-label="新建文件夹"
         @click="createFolderAction"
@@ -360,7 +364,7 @@ onBeforeUnmount(() => {
       class="file-list"
       @contextmenu="openContextMenu(null, $event)"
     >
-      <li v-if="!workspace.rootPath" class="empty-tip">
+      <li v-if="!vaultState.rootPath" class="empty-tip">
         尚未打开仓库。点击下方「打开仓库」选择一个本地文件夹。
       </li>
       <li v-else-if="visibleRows.length === 0" class="empty-tip">仓库内暂无笔记</li>
@@ -372,8 +376,8 @@ onBeforeUnmount(() => {
           class="file-item"
           :class="{
             folder: row.node.isDirectory,
-            selected: row.node.fullPath === workspace.selectedItemPath,
-            active: row.node.fullPath === workspace.activeFilePath
+            selected: row.node.fullPath === vaultState.selectedItemPath,
+            active: row.node.fullPath === tabsState.activeFilePath
           }"
           :style="{ paddingLeft: 10 + row.depth * 16 + 'px' }"
           :title="row.node.fullPath"
@@ -390,7 +394,7 @@ onBeforeUnmount(() => {
           <span
             class="tree-arrow"
             :class="{
-              open: row.node.isDirectory && workspace.expandedPaths.includes(row.node.fullPath)
+              open: row.node.isDirectory && vaultState.expandedPaths.includes(row.node.fullPath)
             }"
             aria-hidden="true"
           >
@@ -431,7 +435,7 @@ onBeforeUnmount(() => {
             <path
               d="M14 2.8H6.5c-.8 0-1.5.7-1.5 1.5v15.4c0 .8.7 1.5 1.5 1.5h11c.8 0 1.5-.7 1.5-1.5V8.3z"
               class="note-icon-bg"
-              :fill-opacity="row.node.fullPath === workspace.activeFilePath ? 0.2 : 0.1"
+              :fill-opacity="row.node.fullPath === tabsState.activeFilePath ? 0.2 : 0.1"
               stroke="currentColor"
               stroke-width="1.6"
               stroke-linejoin="round"
@@ -450,18 +454,18 @@ onBeforeUnmount(() => {
     </ul>
     <SidebarSearchPanel v-show="globalSearchState.view === 'search'" />
 
-    <div v-if="workspace.errorText" class="error-bar" :title="workspace.errorText">
-      {{ workspace.errorText }}
+    <div v-if="uiState.errorText" class="error-bar" :title="uiState.errorText">
+      {{ uiState.errorText }}
     </div>
     <div class="vault-entry-bar">
       <button
         class="vault-entry-btn"
-        :class="{ 'vault-entry-btn--empty': !workspace.rootPath }"
+        :class="{ 'vault-entry-btn--empty': !vaultState.rootPath }"
         type="button"
-        :disabled="workspace.loadingNote || workspace.switchingVault"
+        :disabled="tabsState.loadingNote || vaultState.switchingVault"
         :title="
-          workspace.rootPath
-            ? '点击切换仓库（当前：' + workspace.rootPath + '）'
+          vaultState.rootPath
+            ? '点击切换仓库（当前：' + vaultState.rootPath + '）'
             : '点击选择并打开本地文件夹作为仓库'
         "
         data-action="vault-entry"
@@ -484,11 +488,11 @@ onBeforeUnmount(() => {
             />
           </svg>
         </span>
-        <span class="vault-entry-name">{{ workspace.rootPath ? vaultName : '打开仓库' }}</span>
+        <span class="vault-entry-name">{{ vaultState.rootPath ? vaultName : '打开仓库' }}</span>
       </button>
     </div>
-    <div class="sidebar-footer" :title="workspace.rootPath ?? ''">
-      {{ workspace.rootPath ? workspace.rootPath : '只读模式 · 已连接本地磁盘' }}
+    <div class="sidebar-footer" :title="vaultState.rootPath ?? ''">
+      {{ vaultState.rootPath ? vaultState.rootPath : '只读模式 · 已连接本地磁盘' }}
     </div>
     <Teleport to="body">
       <ul

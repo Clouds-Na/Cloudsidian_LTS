@@ -1,18 +1,20 @@
 <script setup lang="ts">
-// 界面层 · 全局正文搜索面板（F-09 形态甲：左栏「文件 | 搜索」双视图的搜索半区）
-// 纯文本 segments 插值渲染高亮（不用 v-html 防 XSS）；搜索视图常驻保活，切回文件树再切回关键词不丢
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { openSearchMatchAction } from '../core/flows/tabFlow'
 import {
   closeGlobalSearchViewAction,
   globalSearchState,
-  openSearchMatchAction,
   resetSearchGroupsCollapsedAction,
   scheduleGlobalSearchAction,
   setAllSearchGroupsCollapsedAction,
   setGlobalSearchCaseSensitiveAction,
   toggleSearchGroupCollapsedAction,
-  workspace
-} from '../workspace'
+  setSearchQueryValue
+} from '../core/stores/searchStore'
+import { settingsState } from '../core/stores/settingsStore'
+import { vaultState } from '../core/stores/vaultStore'
+// 界面层 · 全局正文搜索面板（F-09 形态甲：左栏「文件 | 搜索」双视图的搜索半区）
+// 纯文本 segments 插值渲染高亮（不用 v-html 防 XSS）；搜索视图常驻保活，切回文件树再切回关键词不丢
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { areAllGroupsCollapsed, buildVisibleSearchBlocks } from '../searchCollapseRules'
 import { decideSearchGroupClick } from '../searchGroupClickRules'
 import type { FlatSearchRow, VisibleSearchBlock } from '../searchCollapseRules'
@@ -54,7 +56,7 @@ onMounted(() => {
 })
 
 function onInput(e: Event): void {
-  globalSearchState.query = (e.target as HTMLInputElement).value
+  setSearchQueryValue((e.target as HTMLInputElement).value)
   kbKey.value = null
   resetSearchGroupsCollapsedAction() // F-55：手动输入新关键词开启新一轮检索，恢复全展开防漏看
   scheduleGlobalSearchAction(false)
@@ -65,7 +67,7 @@ function onCaseSensitiveClick(): void {
 }
 
 function clearQuery(): void {
-  globalSearchState.query = ''
+  setSearchQueryValue('')
   kbKey.value = null
   resetSearchGroupsCollapsedAction()
   scheduleGlobalSearchAction(true)
@@ -84,7 +86,7 @@ function onToggleAllGroupsCollapse(): void {
 function onGroupHeadClick(block: VisibleSearchBlock, e: MouseEvent): void {
   const firstMatch = block.group.matches[0] ?? null
   const decision = decideSearchGroupClick({
-    behavior: workspace.searchGroupClickBehavior,
+    behavior: settingsState.searchGroupClickBehavior,
     currentlyCollapsed: block.collapsed,
     firstMatch,
     ctrlOrMetaKey: e.ctrlKey || e.metaKey
@@ -99,10 +101,10 @@ function onGroupHeadClick(block: VisibleSearchBlock, e: MouseEvent): void {
 
 function groupHeadTitle(block: VisibleSearchBlock): string {
   const path = block.group.fullPath
-  if (workspace.searchGroupClickBehavior === 'openOnly') {
+  if (settingsState.searchGroupClickBehavior === 'openOnly') {
     return `${path}\n点击：打开笔记并跳到第一处匹配（不改变折叠；Ctrl+点击新标签打开）`
   }
-  if (workspace.searchGroupClickBehavior === 'expandAndJump') {
+  if (settingsState.searchGroupClickBehavior === 'expandAndJump') {
     return block.collapsed
       ? `${path}\n点击：展开该组并跳到第一处匹配（Ctrl+点击新标签打开）`
       : `${path}\n点击：收起该组（Ctrl+点击新标签打开）`
@@ -164,7 +166,7 @@ function onInputKeydown(e: KeyboardEvent): void {
           class="sp-input"
           type="text"
           :value="globalSearchState.query"
-          :disabled="!workspace.rootPath"
+          :disabled="!vaultState.rootPath"
           placeholder="搜索所有笔记的正文…"
           aria-label="全局正文搜索关键词"
           data-search-input="global"
@@ -183,7 +185,7 @@ function onInputKeydown(e: KeyboardEvent): void {
         </button>
       </div>
       <div class="sp-meta" data-search-meta="status">
-        <template v-if="!workspace.rootPath">请先打开一个本地仓库再搜索</template>
+        <template v-if="!vaultState.rootPath">请先打开一个本地仓库再搜索</template>
         <template v-else-if="!globalSearchState.query.trim()">
           搜正文与文件名 · 输入即搜（也可按 Enter 打开首个结果）
         </template>
@@ -193,7 +195,7 @@ function onInputKeydown(e: KeyboardEvent): void {
           <span v-if="globalSearchState.loading" class="sp-loading">（搜索中…）</span>
         </template>
       </div>
-      <div v-if="workspace.rootPath" class="sp-subactions">
+      <div v-if="vaultState.rootPath" class="sp-subactions">
         <button type="button" class="sp-back-link" @click="switchToFiles">
           ← 返回文件树 (Esc)
         </button>
@@ -227,7 +229,7 @@ function onInputKeydown(e: KeyboardEvent): void {
       </div>
       <div
         v-if="
-          workspace.rootPath &&
+          vaultState.rootPath &&
           globalSearchState.query.trim() &&
           globalSearchState.result.skippedLargeFiles > 0
         "
@@ -236,7 +238,7 @@ function onInputKeydown(e: KeyboardEvent): void {
         已跳过 {{ globalSearchState.result.skippedLargeFiles }} 个超过 2MB 的超大文件
       </div>
 
-      <div v-if="!workspace.rootPath" class="sp-empty">
+      <div v-if="!vaultState.rootPath" class="sp-empty">
         尚未打开仓库。<br />点击下方「打开仓库」选择本地文件夹后即可全局搜索。
       </div>
       <div v-else-if="!globalSearchState.query.trim()" class="sp-empty">

@@ -156,7 +156,7 @@
 <body>
 
 <header>
-      <h1>Cloudsidian 架构分层图（对应 v3.3.0 现状）</h1>
+      <h1>Cloudsidian 架构分层图（对应 v4.0.0 现状）</h1>
       <p class="principle">
         核心原则：<strong>单向依赖 —— 上层调用下层，下层不 import 上层</strong>（下层可通过约定 IPC 频道向桥推送事件，由上层订阅响应，不构成代码依赖）。
     本图配合《备忘录.md》第五章使用：图管全局结构，表管改代码时的具体落点。
@@ -177,7 +177,7 @@
     </div>
     <div class="row">
       <span class="label">典型文件</span>
-      <code>App.vue</code>、<code>workspace.ts</code>（多标签与界面共享状态，含 <code>colorMode</code> 与 &lt;html data-theme&gt; 同步）<br />
+      <code>App.vue</code> 与组件直连 <code>core/stores/</code> 五个领域 Store（v4.0.0 起（F-80-2） <code>workspace.ts</code> 已删除：ui/tabs/settings/vault/search）与 <code>core/flows/</code> 跨域编排；跨 Store 通知走 <code>core/events/appEvents.ts</code>，主题由 <code>ThemeEngine</code> 三层 <code>&lt;style&gt;</code> 注入（F-80-1）；CM6 生命周期与状态缓存由 <code>editor/EditorController.ts</code> 接管、全局快捷键决策抽为纯函数 <code>shortcutRules.ts</code>（F-80-3，随 v4.0.0 发布）<br />
       <code>assets/themeTokens.css</code>（F-75 集中明暗 CSS 变量色票表：claude-light 默认浅 / claude-dark 暖墨暗占位）<br />
       <code>components/*.vue</code>（WindowTitleBar[无边框顶栏+圆点胶囊标签+拖拽与明暗快捷钮] / Sidebar / SidebarSearchPanel / EditorPane / QuickOpen / SettingsModal 等）<br />
       <code>editor/</code>（CM6 扩展：纯规则 + 薄封装；代码高亮扫描与分发在 <code>pythonHighlightRules.ts</code> / <code>clikeHighlightRules.ts</code> / <code>markupHighlightRules.ts</code> / <code>styleDataHighlightRules.ts</code> / <code>rustSwiftHighlightRules.ts</code> / <code>phpRubyHighlightRules.ts</code> / <code>jsxHighlightRules.ts</code> / <code>shellHighlightRules.ts</code> / <code>sqlHighlightRules.ts</code> / <code>configFormatHighlightRules.ts</code> / <code>devopsHighlightRules.ts</code> / <code>docTextHighlightRules.ts</code> / <code>patternQueryHighlightRules.ts</code> / <code>mathScriptHighlightRules.ts</code> / <code>hdlHighlightRules.ts</code>（共 43 个语言标签），代码高亮色由 <code>syntaxTheme.ts</code> 引用 <code>themeTokens.css</code> 的 <code>--syn-code-*</code> 变量随明暗切换；编辑器基座/行内/块级/补充包/搜索面板样式均走 token 变量且去除 oneDark 与 dark:true）<br />
@@ -253,7 +253,7 @@
     </div>
     <div class="row">
       <span class="label">典型文件 / 要求</span>
-      <code>vaultService.ts</code>、<code>noteService.ts</code>、<code>watchService.ts</code>、<code>searchService.ts</code>、<code>settingsRules.ts</code>、（含 F-75 第 12 项 colorMode）<code>windowStateRules.ts</code><br />
+      <code>vaultService.ts</code>、<code>noteService.ts</code>、<code>watchService.ts</code>、<code>searchService.ts</code>、<code>settingsRules.ts</code>、（Schema 驱动设置校验，F-80-1 起委托 settingsSchema，随 v4.0.0 发布）<code>windowStateRules.ts</code><br />
       纯 TypeScript，不 import Electron/Vue，编译后可直接在 Node 跑断言单测。
     </div>
     <div class="ban">红线：不知道 Vue 和窗口的存在；不直接散落 fs 调用（交给文件层）。</div>
@@ -303,7 +303,7 @@
 <div class="shared-wrap">
   <h3>共享契约层：<code>src/shared/</code>（供界面、Preload、主进程三方共同 import）</h3>
   <p>
-    只放跨进程都要用到的<strong>类型定义（interface/type）、IPC 消息名称常量、纯工具常量</strong>。现有 <code>vault.ts</code>（仓库/笔记契约）、<code>settings.ts</code>（设置字段与默认值）、<code>search.ts</code>（搜索类型与前后端共用的纯匹配/草稿合并规则，保证偏移一致）。
+    只放跨进程都要用到的<strong>类型定义（interface/type）、IPC 消息名称常量、纯工具常量</strong>。现有 <code>vault.ts</code>（仓库/笔记契约）、<code>settings.ts</code>（设置纯类型与常量叶子）与 <code>settingsSchema.ts</code>（F-80-1 新增、随 v4.0.0 发布：声明式设置 Schema，单源生成默认值/校验/面板项）、<code>search.ts</code>（搜索类型与前后端共用的纯匹配/草稿合并规则，保证偏移一致）。
     这样 TS 能同时检查界面、桥、主进程三边的数据格式对不对；本目录禁止放 Vue 组件或 Node fs 代码，也不存放运行中的业务状态。
   </p>
 </div>
@@ -329,7 +329,7 @@
         <strong>结果怎么回来？</strong>请求是「<code>invoke</code>（调用）→ 主进程处理 → 把结果 Promise 传回界面」的一来一回，上图箭头表示调用与依赖方向，返回数据沿原路自动回来。
       </li>
       <li>
-        <strong>已实现的双向通信（主动推送）</strong>：除「界面发起 → 主进程返回」的一问一答外，F-11 已启用<strong>主进程 → 界面的主动推送</strong>：监听服务判定外部文件变化后，控制层用 <code>webContents.send(VAULT_WATCH_CHANNEL, ev)</code> 推送，preload 通过 <code>onVaultExternalEvent(cb)</code> 转交界面（只传事件数据，不暴露原始 IPC event 对象），界面在 <code>workspace.ts</code> 里处理刷新或冲突弹窗。这不违反分层：仍是下层通知事件、由上层决定如何响应，主进程并不直接改 Vue 变量。
+        <strong>已实现的双向通信（主动推送）</strong>：除「界面发起 → 主进程返回」的一问一答外，F-11 已启用<strong>主进程 → 界面的主动推送</strong>：监听服务判定外部文件变化后，控制层用 <code>webContents.send(VAULT_WATCH_CHANNEL, ev)</code> 推送，preload 通过 <code>onVaultExternalEvent(cb)</code> 转交界面（只传事件数据，不暴露原始 IPC event 对象），界面在 <code>core/flows/externalSyncFlow.ts</code>（v4.0.0 起 F-80-2，原为 <code>workspace.ts</code>）里处理刷新或冲突弹窗。这不违反分层：仍是下层通知事件、由上层决定如何响应，主进程并不直接改 Vue 变量。
       </li>
       <li>
         <strong>什么时候改这张图？</strong>平时新增功能、新建某个 service 文件，<strong>不用改这张图</strong>（它只画稳定的大层）。只有当分层划分、目录位置、跨层通信方式发生变化时，才同步修改本图和《备忘录.md》第五章。
