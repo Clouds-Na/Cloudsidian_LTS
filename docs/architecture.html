@@ -156,7 +156,7 @@
 <body>
 
 <header>
-      <h1>Cloudsidian 架构分层图（对应 v4.0.0 现状）</h1>
+      <h1>Cloudsidian 架构分层图（对应 v4.1.0 现状）</h1>
       <p class="principle">
         核心原则：<strong>单向依赖 —— 上层调用下层，下层不 import 上层</strong>（下层可通过约定 IPC 频道向桥推送事件，由上层订阅响应，不构成代码依赖）。
     本图配合《备忘录.md》第五章使用：图管全局结构，表管改代码时的具体落点。
@@ -177,7 +177,7 @@
     </div>
     <div class="row">
       <span class="label">典型文件</span>
-      <code>App.vue</code> 与组件直连 <code>core/stores/</code> 五个领域 Store（v4.0.0 起（F-80-2） <code>workspace.ts</code> 已删除：ui/tabs/settings/vault/search）与 <code>core/flows/</code> 跨域编排；跨 Store 通知走 <code>core/events/appEvents.ts</code>，主题由 <code>ThemeEngine</code> 三层 <code>&lt;style&gt;</code> 注入（F-80-1）；CM6 生命周期与状态缓存由 <code>editor/EditorController.ts</code> 接管、全局快捷键决策抽为纯函数 <code>shortcutRules.ts</code>（F-80-3，随 v4.0.0 发布）<br />
+      <code>App.vue</code> 与组件直连 <code>core/stores/</code> 五个领域 Store（v4.0.0 起（F-80-2） <code>workspace.ts</code> 已删除：ui/tabs/settings/vault/search）与 <code>core/flows/</code> 跨域编排；跨 Store 通知走 <code>core/events/appEvents.ts</code>，主题由 <code>ThemeEngine</code> 注入固定顺序 <code>&lt;style&gt;</code> 层（F-80-1 三层；F-60（v4.1.0） 已扩为四层：<code>cs-theme-base → cs-theme-tokens → cs-theme-overrides → cs-snippets</code>，支持 <code>baseMode=system</code> 跟随系统与外部 CSS 内联规范化，内置 4 套主题，配合本地 <code>ThemeAppearanceSection.vue</code>、<code>AppearanceManageModal.vue</code>、<code>ThemeComboButton.vue</code> 与 <code>core/flows/appearanceFlow.ts</code> 落地）；CM6 生命周期与状态缓存由 <code>editor/EditorController.ts</code> 接管、全局快捷键决策抽为纯函数 <code>shortcutRules.ts</code>（F-80-3，随 v4.0.0 发布）<br />
       <code>assets/themeTokens.css</code>（F-75 集中明暗 CSS 变量色票表：claude-light 默认浅 / claude-dark 暖墨暗占位）<br />
       <code>components/*.vue</code>（WindowTitleBar[无边框顶栏+圆点胶囊标签+拖拽与明暗快捷钮] / Sidebar / SidebarSearchPanel / EditorPane / QuickOpen / SettingsModal 等）<br />
       <code>editor/</code>（CM6 扩展：纯规则 + 薄封装；代码高亮扫描与分发在 <code>pythonHighlightRules.ts</code> / <code>clikeHighlightRules.ts</code> / <code>markupHighlightRules.ts</code> / <code>styleDataHighlightRules.ts</code> / <code>rustSwiftHighlightRules.ts</code> / <code>phpRubyHighlightRules.ts</code> / <code>jsxHighlightRules.ts</code> / <code>shellHighlightRules.ts</code> / <code>sqlHighlightRules.ts</code> / <code>configFormatHighlightRules.ts</code> / <code>devopsHighlightRules.ts</code> / <code>docTextHighlightRules.ts</code> / <code>patternQueryHighlightRules.ts</code> / <code>mathScriptHighlightRules.ts</code> / <code>hdlHighlightRules.ts</code>（共 43 个语言标签），代码高亮色由 <code>syntaxTheme.ts</code> 引用 <code>themeTokens.css</code> 的 <code>--syn-code-*</code> 变量随明暗切换；编辑器基座/行内/块级/补充包/搜索面板样式均走 token 变量且去除 oneDark 与 dark:true）<br />
@@ -230,7 +230,7 @@
     </div>
     <div class="row">
       <span class="label">典型文件</span>
-      <code>vault.ipc.ts</code>、<code>note.ipc.ts</code>、<code>watch.ipc.ts</code>、<code>window.ipc.ts</code>
+      <code>vault.ipc.ts</code>、<code>note.ipc.ts</code>、<code>watch.ipc.ts</code>、<code>window.ipc.ts</code>、F-60（v4.1.0） 新增 <code>appearance.ipc.ts</code>
     </div>
     <div class="ban">红线：不在 ipc handler 里堆复杂业务；index.ts 不堆功能逻辑。</div>
   </div>
@@ -253,7 +253,7 @@
     </div>
     <div class="row">
       <span class="label">典型文件 / 要求</span>
-      <code>vaultService.ts</code>、<code>noteService.ts</code>、<code>watchService.ts</code>、<code>searchService.ts</code>、<code>settingsRules.ts</code>、（Schema 驱动设置校验，F-80-1 起委托 settingsSchema，随 v4.0.0 发布）<code>windowStateRules.ts</code><br />
+      <code>vaultService.ts</code>、<code>noteService.ts</code>、<code>watchService.ts</code>、<code>searchService.ts</code>、<code>settingsRules.ts</code>、（Schema 驱动设置校验，F-80-1 起委托 settingsSchema，随 v4.0.0 发布）<code>windowStateRules.ts</code>、F-60（v4.1.0） 新增 <code>themeAssetService.ts</code>（主题/片段扫描、导入同名不覆盖与越界校验，0 electron 依赖）<br />
       纯 TypeScript，不 import Electron/Vue，编译后可直接在 Node 跑断言单测。
     </div>
     <div class="ban">红线：不知道 Vue 和窗口的存在；不直接散落 fs 调用（交给文件层）。</div>
@@ -277,7 +277,7 @@
     </div>
     <div class="row">
       <span class="label">典型文件与工具</span>
-      <code>vaultFs.ts</code>（<code>fs/promises</code>）<br />
+      <code>vaultFs.ts</code>、F-60（v4.1.0） 新增 <code>themeAssetFs.ts</code>（<code>fs/promises</code>）<br />
       <code>watcherFs.ts</code>（封装 chokidar）<br />
       <code>clipboardFs.ts</code>（封装系统原生文件剪贴板）<br />
       注：移入回收站由控制层调 <code>shell.trashItem</code>。
@@ -303,7 +303,7 @@
 <div class="shared-wrap">
   <h3>共享契约层：<code>src/shared/</code>（供界面、Preload、主进程三方共同 import）</h3>
   <p>
-    只放跨进程都要用到的<strong>类型定义（interface/type）、IPC 消息名称常量、纯工具常量</strong>。现有 <code>vault.ts</code>（仓库/笔记契约）、<code>settings.ts</code>（设置纯类型与常量叶子）与 <code>settingsSchema.ts</code>（F-80-1 新增、随 v4.0.0 发布：声明式设置 Schema，单源生成默认值/校验/面板项）、<code>search.ts</code>（搜索类型与前后端共用的纯匹配/草稿合并规则，保证偏移一致）。
+    只放跨进程都要用到的<strong>类型定义（interface/type）、IPC 消息名称常量、纯工具常量</strong>。现有 <code>vault.ts</code>（仓库/笔记契约）、<code>settings.ts</code>（设置纯类型与常量叶子，F-60 起 15 字段、BaseMode 含 system）与 <code>settingsSchema.ts</code>（F-80-1 新增、随 v4.0.0 发布：声明式设置 Schema，单源生成默认值/校验/面板项）、<code>search.ts</code>（搜索类型与前后端共用的纯匹配/草稿合并规则，保证偏移一致），F-60（v4.1.0） 新增 <code>appearance.ts</code>（外观 IPC 频道、资产契约与文件名/片段数组纯校验规则，纯叶子零 Node/Vue 依赖）。
     这样 TS 能同时检查界面、桥、主进程三边的数据格式对不对；本目录禁止放 Vue 组件或 Node fs 代码，也不存放运行中的业务状态。
   </p>
 </div>

@@ -2,6 +2,11 @@
 import type { AppSettings } from './settings'
 import type { SearchInVaultResult } from './search'
 import type { WindowControlApi } from './window'
+import type {
+  AppearanceAssetsSnapshot,
+  AppearanceFolderKind,
+  ImportThemeResult
+} from './appearance'
 
 export const VAULT_IPC = {
   pickDirectory: 'vault:pickDirectory',
@@ -94,6 +99,14 @@ export interface VaultApi extends WindowControlApi {
   saveSidebarCollapsed: (collapsed: boolean) => Promise<boolean>
   /** 合并保存设置 patch 并返回规范化后的完整最新设置 */
   saveSettings: (patch: Partial<AppSettings>) => Promise<AppSettings>
+  /** F-60：扫描 userData/themes 与 userData/snippets 资产快照 */
+  getAppearanceAssets: () => Promise<AppearanceAssetsSnapshot>
+  /** F-60：弹出系统文件框选择本地 .css 复制导入主题目录（取消返回 canceled:true） */
+  importExternalTheme: () => Promise<ImportThemeResult>
+  /** F-60：把指定外部主题 .css 移入系统回收站并返回最新资产快照 */
+  removeExternalTheme: (fileName: string) => Promise<AppearanceAssetsSnapshot>
+  /** F-60：在系统资源管理器中打开主题或片段目录（白名单枚举） */
+  openAppearanceFolder: (kind: AppearanceFolderKind) => Promise<void>
   onVaultExternalEvent: (callback: (event: ExternalVaultEvent) => void) => () => void
   readNote: (fullPath: string) => Promise<NoteContentResult>
   saveNote: (fullPath: string, content: string) => Promise<SaveNoteResult>

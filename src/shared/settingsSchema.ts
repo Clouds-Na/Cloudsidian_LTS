@@ -8,6 +8,7 @@ import {
   SEARCH_GROUP_CLICK_BEHAVIORS
 } from './settings'
 import type { AppSettings } from './settings'
+import { isValidEnabledSnippetsArray, normalizeEnabledSnippetsFromRaw } from './appearance'
 
 export type SettingsGroupId = 'editor' | 'appear' | 'vault'
 
@@ -24,8 +25,10 @@ export interface SettingSchemaItem {
   name: string
   desc: string
   defaultValue: AppSettings[keyof AppSettings]
-  /** false 表示只持久化占位、暂不在设置面板渲染（面板可见项数不受其影响） */
+  /** false 表示不进入通用设置列表渲染（面板可见大项计数见 getVisibleSettingsSchema） */
   visibleInPanel: boolean
+  /** true 表示属于面板可见大项、但由主题专用区块渲染，不进通用 v-for 循环（F-60 baseMode 明暗胶囊） */
+  inCustomSection?: boolean
   choices?: SchemaChoice[]
   /** 严格合法性校验（读盘宽容回退与写盘补丁拒绝共用） */
   validate: (v: unknown) => boolean
@@ -48,17 +51,18 @@ function inStringList(list: readonly string[]): (v: unknown) => boolean {
 }
 
 function isThemeIdValue(v: unknown): v is string {
-  return typeof v === 'string' && v.trim().length > 0 && v.length <= 80
+  // 兼容外部主题 id（'ext:' + 最长 120 字符文件名 = 124 字符），预留余量至 200
+  return typeof v === 'string' && v.trim().length > 0 && v.length <= 200
 }
 
 function isAccentColorValue(v: unknown): v is string | null {
   return v === null || (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v))
 }
 
-function buildDefaults(): AppSettings {
+export function createDefaultSettings(): AppSettings {
   const out: Record<string, unknown> = {}
   for (const item of SETTINGS_SCHEMA) {
-    out[item.key] = item.defaultValue
+    out[item.key] = Array.isArray(item.defaultValue) ? item.defaultValue.slice() : item.defaultValue
   }
   return out as unknown as AppSettings
 }
@@ -134,13 +138,15 @@ export const SETTINGS_SCHEMA: readonly SettingSchemaItem[] = [
     key: 'baseMode',
     group: 'appear',
     kind: 'select',
-    name: '界面明暗外观（主题框架占位）',
-    desc: '默认为 Claude 暖纸浅色；也可一键切到暖墨深色预览后续主题切换效果。即改即生效并自动持久化，重启后保持。',
+    name: '界面明暗外观',
+    desc: '浅色、深色或跟随系统自动切换明暗基底；在「外观与侧栏」顶部主题区块或组合小太阳处修改。',
     defaultValue: 'light',
     visibleInPanel: true,
+    inCustomSection: true,
     choices: [
-      { value: 'light', label: 'Claude 暖纸浅色（默认）' },
-      { value: 'dark', label: '暖墨深色（框架占位）' }
+      { value: 'light', label: '浅色' },
+      { value: 'dark', label: '深色' },
+      { value: 'system', label: '跟随系统' }
     ],
     validate: inStringList(BASE_MODES),
     // 迁移优先级：已有新字段 baseMode 优先；否则读旧字段 colorMode；都没有则走默认 'light'
@@ -216,29 +222,45 @@ export const SETTINGS_SCHEMA: readonly SettingSchemaItem[] = [
     key: 'themeId',
     group: 'appear',
     kind: 'select',
-    name: '当前主题包 ID（内部占位）',
-    desc: '主题包标识，第 4 阶段 F-60 解冻主题下拉时再显示到设置面板。',
+    name: '当前主题包 ID',
+    desc: '当前使用的内置或外部主题标识（由主题下拉与管理窗口渲染，不在通用列表重复显示）。',
     defaultValue: 'builtin-claude',
     visibleInPanel: false,
-    choices: [{ value: 'builtin-claude', label: 'Claude 默认主题' }],
     validate: isThemeIdValue
   },
   {
     key: 'accentColor',
     group: 'appear',
     kind: 'select',
-    name: '主题点缀色覆盖（内部占位）',
-    desc: '主题色色盘覆盖值（#RRGGBB 或 null），F-60 色盘功能解冻时开放 UI。',
+    name: '主题点缀色覆盖',
+    desc: '主题色色盘覆盖值（#RRGGBB 或 null，由色盘专用控件渲染）。',
     defaultValue: null,
     visibleInPanel: false,
     validate: isAccentColorValue
+  },
+  {
+    key: 'enabledSnippets',
+    group: 'appear',
+    kind: 'switch',
+    name: '已启用的 CSS 片段',
+    desc: '个人 CSS 片段文件名数组（由主题页底部片段折叠卡开关列表渲染，不进入通用列表）。',
+    defaultValue: [],
+    visibleInPanel: false,
+    validate: isValidEnabledSnippetsArray,
+    fromRaw: (raw) => normalizeEnabledSnippetsFromRaw(raw.enabledSnippets)
   }
 ]
 
-export const DEFAULT_SETTINGS: AppSettings = buildDefaults()
+export const DEFAULT_SETTINGS: AppSettings = createDefaultSettings()
 
+/** 面板可见设置大项（F-60 起共 12 项：含由主题专用区块渲染的 baseMode） */
 export function getVisibleSettingsSchema(): SettingSchemaItem[] {
   return SETTINGS_SCHEMA.filter((item) => item.visibleInPanel)
+}
+
+/** 通用 v-for 列表渲染的普通设置行（排除 baseMode 等 inCustomSection 项，F-60 起 appear 组 3 项、全量共 11 行） */
+export function getListSettingsSchema(): SettingSchemaItem[] {
+  return SETTINGS_SCHEMA.filter((item) => item.visibleInPanel && !item.inCustomSection)
 }
 
 export function findSchemaItem(key: string): SettingSchemaItem | undefined {
@@ -256,12 +278,12 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
 
 /** 读盘宽容规范化：只输出 Schema 声明的已知键（自动丢弃旧 colorMode 输出、只迁移进 baseMode），单字段损坏仅该项回默认 */
 export function normalizeSettingsBySchema(raw: unknown): AppSettings {
-  const out: Record<string, unknown> = { ...DEFAULT_SETTINGS }
+  const out = createDefaultSettings() as unknown as Record<string, unknown>
   const src = isPlainObject(raw) ? raw : {}
   for (const item of SETTINGS_SCHEMA) {
     const candidate = item.fromRaw ? item.fromRaw(src) : src[item.key]
     if (item.validate(candidate)) {
-      out[item.key] = candidate
+      out[item.key] = Array.isArray(candidate) ? candidate.slice() : candidate
     }
   }
   return out as unknown as AppSettings

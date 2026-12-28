@@ -1,0 +1,1856 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>F-60 主题切换与外观自定义 · 自由混搭交互预览稿</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: 'Segoe UI', 'Microsoft YaHei', 'Noto Sans SC', system-ui, sans-serif;
+    background: #f4f2ed;
+    color: #2b2926;
+    font-size: 13px;
+    line-height: 1.55;
+  }
+  button, select, input, textarea { font-family: inherit; }
+  button { cursor: pointer; }
+  code { font-family: Consolas, 'JetBrains Mono', monospace; font-size: 12px; background: rgba(120,100,80,0.08); padding: 1px 5px; border-radius: 4px; }
+
+  .topbar {
+    background: #ffffff;
+    border-bottom: 1px solid #e3dfd5;
+    padding: 14px 24px 12px;
+  }
+  .topbar-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; max-width: 1680px; margin: 0 auto; }
+  .title-wrap h1 { margin: 0; font-size: 19px; font-weight: 700; color: #262420; letter-spacing: 0.2px; }
+  .title-wrap p { margin: 4px 0 0; color: #6c665c; font-size: 12.5px; }
+  .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .btn {
+    border: 1px solid #d5cec2; background: #faf8f4; color: #3d3831;
+    border-radius: 7px; padding: 6px 12px; font-size: 12.5px; transition: all .15s;
+  }
+  .btn:hover { background: #efeae1; border-color: #c3b8a8; }
+  .btn.primary { background: #d97757; border-color: #d97757; color: #fff; font-weight: 600; }
+  .btn.primary:hover { background: #c46040; border-color: #c46040; }
+  .btn.small { padding: 4px 9px; font-size: 12px; }
+
+  .guide-strip {
+    max-width: 1680px; margin: 12px auto 0; background: #fbf7f0; border: 1px solid #eadcc8;
+    border-radius: 8px; padding: 9px 14px; font-size: 12px; color: #5f5344; display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center;
+  }
+  .guide-strip b { color: #9c4b2e; }
+
+  .layout-grid {
+    max-width: 1680px; margin: 14px auto; padding: 0 24px;
+    display: grid; grid-template-columns: minmax(0, 1fr) 384px; gap: 16px; align-items: start;
+  }
+  @media (max-width: 1180px) {
+    .layout-grid { grid-template-columns: 1fr; }
+    .preview-col { position: static !important; }
+  }
+
+  .preview-col { position: sticky; top: 10px; }
+  .card {
+    background: #ffffff; border: 1px solid #e3dfd5; border-radius: 12px;
+    box-shadow: 0 2px 10px rgba(60,45,30,0.04); overflow: hidden;
+  }
+  .preview-toolbar {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+    padding: 10px 14px; border-bottom: 1px solid #ece8e0; background: #fcfaf7;
+  }
+  .seg-bar { display: inline-flex; background: #ece8e0; border-radius: 8px; padding: 2px; gap: 2px; }
+  .seg-btn { border: none; background: transparent; padding: 5px 11px; border-radius: 6px; font-size: 12px; color: #6c665c; }
+  .seg-btn.active { background: #ffffff; color: #2b2926; font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+
+  .preview-stage { padding: 14px; background: #e9e5dc; }
+  /* ============ 1:1 仿 Cloudsidian 窗口（全部颜色来自 CSS 变量） ============ */
+  .app-window {
+    --ui-font: 'Segoe UI', 'Microsoft YaHei', system-ui, sans-serif;
+    --serif-font: Georgia, 'Noto Serif SC', 'Songti SC', serif;
+    --mono-font: Consolas, monospace;
+    position: relative; width: 100%; height: 668px; border-radius: 10px; overflow: hidden;
+    background: var(--bg-window); color: var(--text-1);
+    border: 1px solid var(--border-strong);
+    box-shadow: 0 14px 38px rgba(35, 28, 20, 0.18);
+    display: flex; flex-direction: column; font-family: var(--ui-font);
+    transition: background-color .18s ease, color .18s ease;
+  }
+  .app-titlebar {
+    height: 34px; flex-shrink: 0; background: var(--bg-titlebar); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; padding: 0 8px; gap: 8px; user-select: none; position: relative;
+  }
+  .title-ic { width: 26px; height: 26px; border-radius: 5px; display: inline-flex; align-items: center; justify-content: center; color: var(--text-2); flex-shrink: 0; }
+  .app-logo { width: 18px; height: 18px; border-radius: 5px; background: var(--accent); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 11px; margin: 0 2px 0 4px; flex-shrink: 0; }
+  .app-brand { font-size: 12px; font-weight: 600; color: var(--text-1); margin-right: 8px; }
+  .tabs-strip { display: flex; align-items: center; gap: 5px; flex: 1; min-width: 0; overflow: hidden; }
+  .m-tab {
+    display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 999px;
+    background: transparent; color: var(--text-2); font-size: 11.5px; border: 1px solid transparent; white-space: nowrap; max-width: 190px;
+  }
+  .m-tab .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-faint); flex-shrink: 0; }
+  .m-tab.active { background: var(--bg-elev); color: var(--text-1); border-color: var(--border); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
+  .m-tab.active .dot { background: var(--accent); }
+  .win-actions { display: flex; align-items: center; gap: 2px; margin-left: auto; }
+  .win-btn { width: 34px; height: 26px; border: none; background: transparent; color: var(--text-2); border-radius: 5px; font-size: 13px; display: inline-flex; align-items: center; justify-content: center; position: relative; }
+  .win-btn:hover { background: var(--bg-hover-strong); }
+  .win-btn.active-accent { background: var(--accent-soft); color: var(--accent-fg); }
+
+  .app-body { flex: 1; display: flex; min-height: 0; }
+  .app-sidebar {
+    width: 212px; flex-shrink: 0; background: var(--bg-sidebar); border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; font-size: 12px; transition: width .15s;
+  }
+  .app-window[data-long="1"] .app-sidebar { width: 176px; }
+  .sb-tools { display: flex; justify-content: center; gap: 6px; padding: 8px 8px 6px; }
+  .sb-tool { width: 26px; height: 26px; border-radius: 6px; background: var(--bg-btn); border: 1px solid var(--border); color: var(--text-2); display: inline-flex; align-items: center; justify-content: center; font-size: 12px; }
+  .sb-seg { display: flex; margin: 2px 12px 8px; background: var(--bg-btn); border-radius: 6px; padding: 2px; }
+  .sb-seg span { flex: 1; text-align: center; font-size: 11px; padding: 3px 0; border-radius: 4px; color: var(--text-2); }
+  .sb-seg span.on { background: var(--bg-elev); color: var(--text-1); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,0.06); }
+  .tree { flex: 1; overflow: hidden; padding: 2px 6px; color: var(--text-2); }
+  .t-row { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 6px; white-space: nowrap; overflow: hidden; font-size: 12px; }
+  .t-row .name { overflow: hidden; text-overflow: ellipsis; }
+  .t-row.active { background: var(--bg-active-soft); color: var(--accent-fg); font-weight: 600; }
+  .t-ico { color: var(--accent); font-size: 11px; opacity: .85; flex-shrink: 0; }
+  .t-row.dir .t-ico { color: var(--text-3); }
+  .t-sub { padding-left: 16px; }
+  .sb-foot { padding: 8px 10px; border-top: 1px solid var(--border); }
+  .vault-entry { display: flex; align-items: center; gap: 7px; background: var(--bg-elev); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; color: var(--vault-name-fg, var(--text-1)); font-weight: 700; font-size: 13px; overflow: hidden; }
+  .vault-entry span.vname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cube-ico { width: 15px; height: 15px; color: var(--accent); flex-shrink: 0; }
+  .vault-path { margin-top: 4px; font-size: 10.5px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .app-main { flex: 1; display: flex; flex-direction: column; min-width: 0; background: var(--bg-editor); }
+  .app-subbar {
+    height: 30px; flex-shrink: 0; background: var(--bg-subbar); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; padding: 0 12px; font-size: 11px; color: var(--text-2);
+  }
+  .crumb { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .crumb b { color: var(--text-1); font-weight: 600; }
+  .sub-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .mode-pill { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--border); background: var(--bg-btn); color: var(--accent-fg); border-radius: 999px; font-size: 10.5px; padding: 2px 8px; }
+  .mode-pill .d { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+
+  .editor-scroll { flex: 1; overflow: hidden; padding: 20px 30px; }
+  .doc { font-family: var(--serif-font); font-size: 14px; line-height: 1.78; color: var(--text-1); transition: line-height .18s; }
+  .doc h1 { font-size: 23px; margin: 0 0 10px; font-weight: 700; letter-spacing: 0.3px; }
+  .doc p { margin: 8px 0; }
+  .doc strong { color: var(--text-1); font-weight: 700; }
+  .doc em { color: var(--text-2); }
+  .doc code.inline { background: var(--bg-btn); color: var(--accent-fg); font-size: 12.5px; padding: 1px 5px; border-radius: 4px; font-family: var(--mono-font); }
+  .mark-hl { background: rgba(242, 195, 75, 0.38); border-radius: 3px; padding: 0 2px; }
+  .doc blockquote {
+    margin: 12px 0; padding: 8px 14px; border-left: 3px solid var(--accent);
+    background: var(--accent-soft); border-radius: 0 6px 6px 0; color: var(--text-2); transition: all .18s;
+  }
+  .doc ul.list { margin: 8px 0; padding-left: 20px; }
+  .doc li { margin: 3px 0; }
+  .task-line { display: flex; align-items: center; gap: 7px; margin: 4px 0; font-size: 13.5px; }
+  .task-box { width: 14px; height: 14px; border: 1.5px solid var(--border-strong); border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; cursor: pointer; background: var(--bg-input); color: #fff; flex-shrink: 0; }
+  .task-box.checked { background: var(--accent); border-color: var(--accent); }
+  .code-card { margin: 12px 0; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-subbar); overflow: hidden; position: relative; font-family: var(--mono-font); font-size: 12px; }
+  .code-head { display: flex; justify-content: space-between; align-items: center; padding: 4px 10px; font-size: 10.5px; color: var(--text-3); border-bottom: 1px solid var(--border-subtle, var(--border)); }
+  .code-pre { padding: 9px 12px; margin: 0; line-height: 1.65; overflow: hidden; }
+  .tok-k { color: #b3599a; } .tok-s { color: #6c9a3d; } .tok-f { color: #3b7dd8; } .tok-c { color: var(--text-3); }
+  .app-window[data-mode="dark"] .tok-k { color: #c98adf; }
+  .app-window[data-mode="dark"] .tok-s { color: #a8cc7c; }
+  .app-window[data-mode="dark"] .tok-f { color: #82aaff; }
+
+  .app-statusbar {
+    height: 26px; flex-shrink: 0; background: var(--bg-footer); border-top: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; padding: 0 12px; font-size: 11px; color: var(--text-2);
+  }
+  .status-r { display: flex; align-items: center; gap: 10px; }
+  .ok-dot { width: 7px; height: 7px; border-radius: 50%; background: #4d9b63; display: inline-block; margin-right: 4px; }
+  .gear-mini { color: var(--accent); }
+
+  /* 第 4 层 CSS 片段效果类（真实片段样式） */
+  .app-window.snip-loose .doc { line-height: 2.05; font-size: 15px; }
+  .app-window.snip-accent-h1 .doc h1 { color: var(--accent); }
+  .app-window.snip-soft-quote .doc blockquote { border-left-width: 5px; border-radius: 10px; background: var(--accent-soft-strong); }
+
+  /* 预览区内的主题设置面板/浮层覆盖层 */
+  .stage-overlay {
+    position: absolute; inset: 0; z-index: 20; background: rgba(35, 30, 24, 0.26);
+    display: flex; align-items: center; justify-content: center; padding: 14px;
+  }
+  .app-window[data-mode="light"] .stage-overlay { background: rgba(45, 38, 30, 0.16); }
+
+  .settings-shell {
+    width: 100%; max-width: 760px; background: var(--bg-modal); color: var(--text-1);
+    border: 1px solid var(--border-strong); border-radius: 12px; box-shadow: var(--shadow-modal, 0 18px 50px rgba(0,0,0,0.25));
+    display: flex; overflow: hidden; max-height: 100%; font-family: var(--ui-font);
+  }
+  .app-window { --shadow-modal: 0 20px 56px rgba(35, 25, 15, 0.24); }
+  .settings-shell { --shadow-modal: inherit; }
+  .st-nav { width: 156px; flex-shrink: 0; background: var(--bg-modal-nav); border-right: 1px solid var(--border); padding: 12px 8px; display: flex; flex-direction: column; }
+  .st-nav-title { font-size: 14px; font-weight: 700; padding: 2px 10px 10px; }
+  .st-nav-item { padding: 7px 10px; border-radius: 7px; font-size: 12px; color: var(--text-2); cursor: pointer; margin-bottom: 2px; display: flex; align-items: center; justify-content: space-between; }
+  .st-nav-item:hover { background: var(--bg-hover); }
+  .st-nav-item.active { background: var(--accent-soft); color: var(--accent-fg); font-weight: 600; }
+  .new-badge { font-size: 10px; padding: 0 5px; border-radius: 4px; background: var(--accent); color: #fff; font-weight: 600; }
+  .st-nav-foot { margin-top: auto; font-size: 10.5px; color: var(--text-3); padding: 8px 8px 2px; line-height: 1.6; }
+  .st-main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--bg-modal); }
+  .st-head { display: flex; align-items: center; justify-content: space-between; padding: 11px 16px 8px; }
+  .st-head h3 { margin: 0; font-size: 14px; font-weight: 700; }
+  .st-close { border: none; background: transparent; color: var(--text-3); font-size: 15px; width: 24px; height: 24px; border-radius: 5px; }
+  .st-close:hover { background: var(--bg-hover); }
+  .st-body { padding: 2px 16px 10px; overflow-y: auto; max-height: 480px; }
+  .st-foot { border-top: 1px solid var(--border); background: var(--bg-modal-footer, var(--bg-modal-nav)); padding: 8px 16px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--text-3); }
+  .st-btn { border: 1px solid var(--border-input, var(--border-strong)); background: var(--bg-btn); color: var(--text-1); border-radius: 6px; font-size: 11.5px; padding: 5px 11px; }
+  .st-btn:hover { background: var(--bg-btn-hover); }
+  .st-btn.accent { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+
+  .t-row-opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--border-subtle, var(--border)); }
+  .t-row-opt:last-child { border-bottom: none; }
+  .opt-txt { min-width: 0; }
+  .opt-name { font-size: 12.5px; font-weight: 600; color: var(--text-1); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .opt-desc { font-size: 11px; color: var(--text-3); margin-top: 2px; line-height: 1.45; }
+  .tag-mini { font-size: 10px; background: var(--accent-soft); color: var(--accent-fg); border-radius: 4px; padding: 0 5px; font-weight: 500; }
+  .tag-ext { font-size: 10px; background: rgba(77,155,99,0.14); color: #3a804e; border-radius: 4px; padding: 0 5px; font-weight: 600; }
+  .app-window[data-mode="dark"] .tag-ext { color: #8fdca4; }
+
+  .ui-select {
+    height: 29px; min-width: 168px; max-width: 230px; border: 1px solid var(--border-input, var(--border-strong));
+    background: var(--bg-input); color: var(--text-1); border-radius: 6px; font-size: 12px; padding: 0 8px; flex-shrink: 0;
+  }
+  .sel-with-btn { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+
+  .seg-3 { display: inline-flex; background: var(--bg-btn); border: 1px solid var(--border); border-radius: 7px; padding: 2px; gap: 2px; flex-shrink: 0; }
+  .seg-3 button { border: none; background: transparent; color: var(--text-2); font-size: 11.5px; padding: 4px 10px; border-radius: 5px; }
+  .seg-3 button.on { background: var(--bg-elev); color: var(--accent-fg); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+
+  .theme-cards-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; }
+  .theme-mini-card { border: 1.5px solid var(--border); border-radius: 8px; background: var(--bg-input); padding: 7px 9px; cursor: pointer; text-align: left; color: var(--text-1); transition: all .12s; min-width: 0; }
+  .theme-mini-card:hover { border-color: var(--accent-border, var(--accent)); }
+  .theme-mini-card.sel { border-color: var(--accent); background: var(--accent-soft); }
+  .tmc-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11.5px; font-weight: 600; }
+  .tmc-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tmc-strip { display: flex; height: 14px; border-radius: 4px; overflow: hidden; margin-top: 6px; border: 1px solid rgba(0,0,0,0.06); }
+  .tmc-strip i { flex: 1; }
+
+  .palette-bar { display: flex; height: 9px; border-radius: 4px; overflow: hidden; margin-top: 6px; width: 190px; }
+  .palette-bar i { flex: 1; }
+
+  .swatch-row { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; flex-shrink: 0; justify-content: flex-end; }
+  .sw-dot { width: 20px; height: 20px; border-radius: 50%; border: 2px solid transparent; box-shadow: 0 0 0 1px rgba(0,0,0,0.14); cursor: pointer; padding: 0; flex-shrink: 0; }
+  .sw-dot.on { box-shadow: 0 0 0 2px var(--bg-modal), 0 0 0 3.5px var(--accent); }
+  .sw-reset-pill { height: 21px; padding: 0 7px; border-radius: 999px; font-size: 10.5px; border: 1px solid var(--border-input, var(--border-strong)); background: var(--bg-btn); color: var(--text-2); flex-shrink: 0; }
+  .sw-reset-pill.on { border-color: var(--accent); color: var(--accent-fg); background: var(--accent-soft); font-weight: 600; }
+  .tmc-duo { height: 16px; border-radius: 4px; overflow: hidden; margin-top: 6px; display: flex; position: relative; border: 1px solid rgba(0,0,0,0.08); }
+  .tmc-duo i { flex: 1; }
+  .tmc-duo .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; }
+  .color-input-wrap { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--border-input, var(--border-strong)); border-radius: 6px; padding: 2px 5px; background: var(--bg-input); }
+  .color-input-wrap input[type="color"] { width: 22px; height: 22px; border: none; background: transparent; padding: 0; cursor: pointer; }
+
+  .ext-box { background: var(--bg-input); border: 1px dashed var(--border-strong); border-radius: 8px; padding: 8px 10px; margin-top: 8px; }
+  .ext-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+
+  .snip-card { margin-top: 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-input); overflow: hidden; }
+  .snip-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; font-size: 12px; font-weight: 600; cursor: pointer; user-select: none; }
+  .snip-body { border-top: 1px solid var(--border); padding: 6px 10px 8px; }
+  .snip-row { display: flex; align-items: center; justify-content: space-between; padding: 5px 0; font-size: 11.5px; gap: 8px; }
+  .snip-file { font-family: var(--mono-font); font-size: 11px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mini-switch { width: 30px; height: 17px; border-radius: 999px; border: none; background: var(--border-strong); position: relative; flex-shrink: 0; padding: 0; transition: background .15s; }
+  .mini-switch::after { content: ''; position: absolute; left: 2px; top: 2px; width: 13px; height: 13px; border-radius: 50%; background: #fff; transition: left .15s; }
+  .mini-switch.on { background: var(--accent); }
+  .mini-switch.on::after { left: 15px; }
+
+  /* 顶栏快切浮层 */
+  .quick-pop {
+    position: absolute; top: 36px; right: 92px; z-index: 25; width: 286px;
+    background: var(--bg-menu, var(--bg-elev)); color: var(--text-1);
+    border: 1px solid var(--border-strong); border-radius: 11px;
+    box-shadow: 0 16px 40px rgba(25, 20, 15, 0.28); padding: 11px 12px; font-size: 12px;
+  }
+  .qp-title { font-weight: 700; font-size: 12.5px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .qp-sec { margin-top: 9px; }
+  .qp-label { font-size: 11px; color: var(--text-3); margin-bottom: 5px; }
+  .qp-link { display: block; width: 100%; text-align: center; margin-top: 10px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg-btn); color: var(--accent-fg); font-size: 11.5px; font-weight: 600; }
+
+  /* 独立主题画廊大弹窗（layout C） */
+  .gallery-shell { width: 100%; max-width: 920px; background: var(--bg-modal); border: 1px solid var(--border-strong); border-radius: 14px; box-shadow: 0 24px 64px rgba(0,0,0,0.3); overflow: hidden; display: flex; flex-direction: column; max-height: 100%; }
+  .gal-head { display: flex; align-items: center; justify-content: space-between; padding: 11px 16px; border-bottom: 1px solid var(--border); background: var(--bg-modal-nav); }
+  .gal-head h3 { margin: 0; font-size: 14px; }
+  .gal-body { display: grid; grid-template-columns: 264px minmax(0, 1fr); min-height: 0; flex: 1; }
+  .gal-left { border-right: 1px solid var(--border); background: var(--bg-modal-nav); padding: 10px; overflow-y: auto; max-height: 450px; }
+  .gal-right { padding: 12px 16px; overflow-y: auto; max-height: 450px; }
+
+  /* 管理主题子弹窗 */
+  .sub-modal-mask { position: absolute; inset: 0; z-index: 40; background: rgba(0,0,0,0.32); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .sub-modal { width: 100%; max-width: 480px; background: var(--bg-modal); color: var(--text-1); border: 1px solid var(--border-strong); border-radius: 11px; box-shadow: 0 20px 50px rgba(0,0,0,0.3); overflow: hidden; }
+  .subm-head { padding: 11px 14px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 13px; }
+  .subm-body { padding: 10px 14px; max-height: 340px; overflow-y: auto; }
+  .subm-foot { padding: 9px 14px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; background: var(--bg-modal-nav); }
+  .mtheme-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 12px; }
+  .mtheme-row:last-child { border-bottom: none; }
+
+  /* 参考虚线标注 */
+  .anno { outline: 2px dashed #e58a2b; outline-offset: 3px; position: relative; }
+  .anno::before { content: attr(data-anno); position: absolute; top: -11px; left: 4px; z-index: 5; background: #e58a2b; color: #fff; font-size: 9.5px; font-weight: 700; padding: 0 6px; border-radius: 4px; line-height: 16px; pointer-events: none; font-family: var(--ui-font, sans-serif); }
+  .anno-blue { outline-color: #4a8ee8; }
+  .anno-blue::before { background: #4a8ee8; }
+  .anno-green { outline: 2px dashed #4d9b63; outline-offset: 3px; position: relative; }
+  .anno-green::before { content: attr(data-anno); position: absolute; bottom: -10px; right: 6px; z-index: 5; background: #4d9b63; color: #fff; font-size: 9.5px; font-weight: 700; padding: 0 6px; border-radius: 4px; line-height: 16px; pointer-events: none; }
+  .app-window:not(.show-anno) .anno, .app-window:not(.show-anno) .anno-green { outline: none !important; }
+  .app-window:not(.show-anno) .anno::before, .app-window:not(.show-anno) .anno-green::before { display: none !important; }
+  .preview-note { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 11.5px; color: #6c665c; align-items: center; }
+  .lg { display: inline-flex; align-items: center; gap: 5px; }
+  .lg i { width: 12px; height: 10px; border-radius: 2px; display: inline-block; }
+
+  /* ============ 右侧控制面板 ============ */
+  .ctrl-col { display: flex; flex-direction: column; gap: 10px; }
+  .ctrl-card { background: #ffffff; border: 1px solid #e3dfd5; border-radius: 11px; padding: 11px 12px; box-shadow: 0 1px 4px rgba(60,45,30,0.03); }
+  .ctrl-title { display: flex; align-items: center; gap: 7px; font-weight: 700; font-size: 13px; color: #2b2926; margin-bottom: 3px; }
+  .num-badge { width: 20px; height: 20px; border-radius: 6px; background: #f2e5de; color: #b54e31; font-size: 11.5px; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; flex-shrink: 0; }
+  .ctrl-sub { font-size: 11px; color: #857e73; margin: 0 0 8px; }
+  .opt-list { display: flex; flex-direction: column; gap: 6px; }
+  .opt-card {
+    width: 100%; text-align: left; border: 1px solid #e5e0d6; background: #faf8f4; color: #3d3831;
+    border-radius: 8px; padding: 7px 9px; transition: all .12s; display: block;
+  }
+  .opt-card:hover { border-color: #c9bdb0; background: #f4efe7; }
+  .opt-card.active { border-color: #d97757; background: #fdf0ea; box-shadow: inset 3px 0 0 #d97757; }
+  .opt-card-title { font-weight: 600; font-size: 12px; color: #2f2b26; }
+  .opt-card.active .opt-card-title { color: #9c3f22; }
+  .opt-rec { font-size: 10px; color: #b54e31; background: #f7dfd3; border-radius: 4px; padding: 0 4px; margin-left: 4px; font-weight: 600; }
+  .opt-card-desc { font-size: 11px; color: #7c756a; margin-top: 2px; line-height: 1.42; }
+
+  .pool-item { border: 1.5px solid #e5e0d6; border-radius: 8px; padding: 7px 8px; background: #faf8f4; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+  .pool-item.checked { border-color: #d97757; background: #fdf3ee; }
+  .pool-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; cursor: pointer; }
+  .pool-strip { width: 34px; height: 24px; border-radius: 5px; overflow: hidden; display: flex; flex-direction: column; flex-shrink: 0; border: 1px solid rgba(0,0,0,0.08); }
+  .pool-strip i { flex: 1; }
+  .pool-name { font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pool-tag { font-size: 10px; color: #857e73; }
+  .pool-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+  .pool-try { border: 1px solid #d5cec2; background: #fff; color: #6c665c; font-size: 11px; border-radius: 5px; padding: 2px 6px; }
+  .pool-try:hover, .pool-try.tried { border-color: #d97757; color: #b54e31; }
+  .pool-cb { width: 15px; height: 15px; accent-color: #d97757; cursor: pointer; }
+
+  .sim-grid { display: flex; flex-wrap: wrap; gap: 5px; }
+  .sim-chip { border: 1px solid #dfd9ce; background: #f7f4ee; color: #5c554b; font-size: 11px; border-radius: 999px; padding: 4px 9px; }
+  .sim-chip.active { background: #2f2b26; border-color: #2f2b26; color: #fff; font-weight: 600; }
+  .sim-chip.blue-active { background: #3b6ea8; border-color: #3b6ea8; color: #fff; }
+
+  /* 底部定稿卡 */
+  .final-wrap { max-width: 1680px; margin: 4px auto 30px; padding: 0 24px; }
+  .final-card { background: #ffffff; border: 1.5px solid #d97757; border-radius: 13px; padding: 16px 18px; box-shadow: 0 8px 28px rgba(217,119,87,0.1); }
+  .final-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 8px; }
+  .final-head h2 { margin: 0; font-size: 16px; color: #2b2926; }
+  .final-hint { font-size: 12px; color: #6c665c; margin-bottom: 10px; }
+  .final-body { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 14px; align-items: start; }
+  @media (max-width: 900px) { .final-body { grid-template-columns: 1fr; } }
+  #finalText {
+    width: 100%; min-height: 210px; resize: vertical; border: 1px solid #d5cec2; border-radius: 9px;
+    background: #fcfaf7; color: #2b2926; font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+    font-size: 12.5px; line-height: 1.7; padding: 11px 13px;
+  }
+  #finalText:focus { outline: 2px solid rgba(217,119,87,0.3); border-color: #d97757; }
+  .final-btns { display: flex; flex-direction: column; gap: 8px; }
+  .final-btns .btn { padding: 10px 12px; font-size: 13px; }
+
+  .toast {
+    position: fixed; right: 22px; bottom: 22px; z-index: 999;
+    background: #2f2b26; color: #fff; padding: 10px 16px; border-radius: 9px; font-size: 12.5px;
+    box-shadow: 0 8px 28px rgba(0,0,0,0.25); opacity: 0; pointer-events: none; transform: translateY(8px); transition: all .2s;
+    max-width: 420px; line-height: 1.5;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-row">
+      <div class="title-wrap">
+        <h1>F-60 主题切换与外观自定义 · 自由混搭交互预览稿</h1>
+        <p>当前预览基于已入库的 <code>v4.0.0</code> ThemeEngine / ThemePack / SettingsSchema 底座设计。所有点击只改预览状态，绝不碰你的真实文件、系统设置或剪贴板。</p>
+      </div>
+      <div class="top-actions">
+        <button class="btn small" id="btnSimSystemTop" type="button">模拟系统：浅色</button>
+        <button class="btn small" id="btnResetTop" type="button">恢复推荐默认</button>
+        <button class="btn primary" id="btnQuickCopyTop" type="button">一键复制定稿组合</button>
+      </div>
+    </div>
+    <div class="guide-strip">
+      <span><b>怎么用：</b>右边点选项自由搭配（默认已填我推荐的组合），左边立即变样；三种视角可切着看。</span>
+      <span><b>ThemeEngine 四层楼原理：</b>① 基础兜底毛坯色票 → ② 主题包（或外部 .css）装修 → ③ 你选的 accent 色盘墙漆 → ④ CSS 片段个人贴纸（最后盖、优先级最高）。</span>
+      <span><b>调完满意：</b>滑到最底部（或点右上角按钮）复制「定稿组合」文本直接发回给我即可。</span>
+    </div>
+  </header>
+
+  <main class="layout-grid">
+    <!-- 左侧：预览区 -->
+    <section class="preview-col">
+      <div class="card">
+        <div class="preview-toolbar">
+          <div class="seg-bar" id="viewModeBar">
+            <button class="seg-btn active" data-view="panel" type="button">设置界面形态</button>
+            <button class="seg-btn" data-view="quick" type="button">顶栏快切浮层</button>
+            <button class="seg-btn" data-view="canvas" type="button">纯净窗口换肤画布</button>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            <button class="btn small" id="btnSimSnippet" type="button">开/关一段片段试试</button>
+            <label style="font-size:11.5px;color:#6c665c;display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+              <input type="checkbox" id="cbAnno" checked /> 显示参考框线
+            </label>
+          </div>
+        </div>
+        <div class="preview-stage">
+          <div class="app-window show-anno" id="appWindow">
+            <!-- 顶栏 -->
+            <div class="app-titlebar">
+              <span class="title-ic" title="侧栏收缩按钮（预览演示）">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="3"/><rect x="5.5" y="6.5" width="4" height="11" rx="1" fill="currentColor" stroke="none"/></svg>
+              </span>
+              <span class="app-logo">云</span>
+              <span class="app-brand">Cloudsidian</span>
+              <div class="tabs-strip" id="mockTabs">
+                <span class="m-tab active"><i class="dot"></i>F-60 主题外观预览.md</span>
+                <span class="m-tab"><i class="dot"></i>变量契约说明.md</span>
+                <span class="m-tab"><i class="dot"></i>每日复盘 12-27.md</span>
+              </div>
+              <div class="win-actions" id="mockWinActions"></div>
+            </div>
+
+            <!-- 主体 -->
+            <div class="app-body">
+              <aside class="app-sidebar">
+                <div class="sb-tools"><span class="sb-tool">＋</span><span class="sb-tool">▤</span><span class="sb-tool">✎</span><span class="sb-tool" style="color:var(--danger);">♲</span></div>
+                <div class="sb-seg"><span class="on">文件</span><span>搜索</span></div>
+                <div class="tree">
+                  <div class="t-row dir"><span class="t-ico">▾</span><span class="name">主题设计</span></div>
+                  <div class="t-sub">
+                    <div class="t-row active"><span class="t-ico">●</span><span class="name">F-60 主题外观预览.md</span></div>
+                    <div class="t-row"><span class="t-ico">●</span><span class="name">ThemePack 变量表.md</span></div>
+                  </div>
+                  <div class="t-row dir"><span class="t-ico">▸</span><span class="name">日常笔记</span></div>
+                  <div class="t-row"><span class="t-ico">●</span><span class="name">使用手册阅读摘录.md</span></div>
+                  <div class="t-row"><span class="t-ico">●</span><span class="name">CSS 片段玩法尝试.md</span></div>
+                </div>
+                <div class="sb-foot">
+                  <div class="vault-entry">
+                    <svg class="cube-ico" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L21 7v10l-9 5-9-5V7l9-5z" opacity=".9"/></svg>
+                    <span class="vname">Cloudsidian笔记库</span>
+                  </div>
+                  <div class="vault-path">D:\Notes\Cloudsidian笔记库</div>
+                </div>
+              </aside>
+
+              <div class="app-main">
+                <div class="app-subbar">
+                  <span class="crumb">Cloudsidian笔记库 › 主题设计 › <b>F-60 主题外观预览.md</b></span>
+                  <div class="sub-actions">
+                    <span class="mode-pill"><i class="d"></i>实时预览</span>
+                    <button class="win-btn" id="mockSubSun" type="button" title="副栏明暗快捷按钮（预览）">☀</button>
+                  </div>
+                </div>
+                <div class="editor-scroll">
+                  <div class="doc">
+                    <h1>外观与主题，怎么顺手怎么来</h1>
+                    <p>这是一段用来检验主题效果的<strong>真实 Markdown 版式</strong>。注意看粗体、行内代码 <code class="inline">accentColor</code> 和 <span class="mark-hl">琥珀色荧光标记</span> 在不同皮肤下的表现。</p>
+                    <blockquote>&gt; 第 2 层只写颜色变量的主题，没写到的颜色会自动从第 1 层保底色票兜底，绝不出白字白底。</blockquote>
+                    <div class="task-line"><button class="task-box checked" data-task="0" type="button">✓</button><span>领域 Store 拆分与解耦（v4.0.0 已完成）</span></div>
+                    <div class="task-line"><button class="task-box" data-task="1" type="button"></button><span>挑一套顺眼的主题切换界面（就是现在这一步）</span></div>
+                    <div class="code-card">
+                      <div class="code-head"><span>TS · ThemeApplyParams</span><button class="st-btn" style="font-size:10px;padding:1px 7px;" id="fakeCopyCode" type="button">复制代码</button></div>
+                      <pre class="code-pre"><span class="tok-k">interface</span> <span class="tok-f">ThemeApplyParams</span> {
+  <span class="tok-s">baseMode</span>: <span class="tok-f">'light'</span> | <span class="tok-f">'dark'</span>,
+  <span class="tok-s">themeId</span>: <span class="tok-f">string</span>,
+  <span class="tok-s">accentColor</span>: <span class="tok-f">string</span> | <span class="tok-k">null</span>  <span class="tok-c">// null = 用主题自带色</span>
+}</pre>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 底栏 -->
+            <footer class="app-statusbar">
+              <span>当前笔记路径：D:\Notes\Cloudsidian笔记库\主题设计\F-60 主题外观预览.md</span>
+              <div class="status-r"><span><i class="ok-dot"></i>已保存</span><span>328 字</span><span>Cloudsidian v4.0.0</span><span class="gear-mini">⚙</span></div>
+            </footer>
+
+            <!-- 主题设置界面原型 / 顶栏快切浮层挂载点 -->
+            <div id="overlayRoot"></div>
+            <div id="subModalRoot"></div>
+          </div>
+
+          <div class="preview-note" id="previewNoteBar"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 右侧：控制面板 -->
+    <aside class="ctrl-col" id="ctrlRoot">
+      <!-- 压力测试卡 -->
+      <div class="ctrl-card">
+        <div class="ctrl-title"><span class="num-badge" style="background:#e8eef7;color:#3b6ea8;">试</span>状态模拟与压力测试</div>
+        <p class="ctrl-sub">先看默认界面好看，再用下面开关挑毛病（不影响你选的选项本身）。</p>
+        <div class="sim-grid" id="simGroup">
+          <button class="sim-chip" data-sim="sysDark" type="button">模拟系统切深色</button>
+          <button class="sim-chip" data-sim="longName" type="button">超长主题名压力</button>
+          <button class="sim-chip" data-sim="emptySnip" type="button">无片段/外部主题空态</button>
+          <button class="sim-chip" data-sim="importExt" type="button">模拟导入 Nordic 外部主题</button>
+          <button class="sim-chip" data-sim="importBroken" type="button">模拟残缺外部主题(测兜底)</button>
+        </div>
+      </div>
+
+      <!-- 主题池多选 -->
+      <div class="ctrl-card">
+        <div class="ctrl-title"><span class="num-badge">池</span>首批内置主题池（勾选打包 + 点「试穿」上脸）</div>
+        <p class="ctrl-sub">「Claude 暖纸」是默认基础包必选。勾选决定 v4.0.0 后续正式版内置哪几套；点「试穿」只是临时换上看看，不会改变勾选。</p>
+        <div id="themePoolList"></div>
+      </div>
+
+      <!-- 维度 1 -->
+      <div class="ctrl-card">
+        <div class="ctrl-title"><span class="num-badge">1</span>主设置面板摆法（主题界面放在哪）</div>
+        <p class="ctrl-sub">切换后左边「设置界面形态」视角会真的变成对应界面结构。</p>
+        <div class="opt-list" data-group="layout" id="grp-layout"></div>
+      </div>
+
+      <!-- 维度 2 -->
+      <div class="ctrl-card">
+        <div class="ctrl-title"><span class="num-badge">2</span>顶栏快捷入口联动（小太阳/调色盘）</div>
+        <p class="ctrl-sub">选好后可点左上角「顶栏快切浮层」视角查看它的真实弹出效果。</p>
+        <div class="opt-list" data-group="topEntry" id="grp-topEntry"></div>
+      </div>
+
+      <!-- 维度 3 -->
+      <div class="ctrl-card">
+        <div class="ctrl-title"><span class="num-badge">3</span>主题选择控件样式</div>
+        <p class="ctrl-sub">用户在主题列表里挑皮肤时看到的控件形态。</p>
+        <div class="opt-list" data-group="picker" id="grp-picker"></div>
+      </div>
+
+      <!-- 维度 4 -->
+      <div class="ctrl-card">
+        <div class="ctrl-title"><span class="num-badge">4</span>明暗模式控件（含「跟随系统」）</div>
+        <p class="ctrl-sub">点上方「模拟系统切深色」可现场体验「跟随系统」自动换肤。</p>
+        <div class="opt-list" data-group="baseModeUi" id="grp-baseModeUi"></div>
+      </div>
+
+      <!-- 维度 5 -->
+      <div class="ctrl-card">
+        <div class="ctrl-title"><span class="num-badge">5</span>强调色色盘摆法</div>
+        <p class="ctrl-sub">对应 ThemeEngine 第 3 层（accentColor 非 null 才覆盖主题自带色）。</p>
+        <div class="opt-list" data-group="accentUi" id="grp-accentUi"></div>
+      </div>
+
+      <!-- 维度 6 -->
+      <div class="ctrl-card">
+        <div class="ctrl-title"><span class="num-badge">6</span>外部主题导入范围（首批边界）</div>
+        <p class="ctrl-sub">决定 F-60 第一批要不要碰「本地外部 .css 主题」。</p>
+        <div class="opt-list" data-group="externalScope" id="grp-externalScope"></div>
+      </div>
+
+      <!-- 维度 7 -->
+      <div class="ctrl-card">
+        <div class="ctrl-title"><span class="num-badge">7</span>CSS 代码片段（Snippets）摆法</div>
+        <p class="ctrl-sub">片段 = 个人微调 CSS 贴纸（第 4 层）。可勾选上方按钮开关片段看效果。</p>
+        <div class="opt-list" data-group="snippetsUi" id="grp-snippetsUi"></div>
+      </div>
+
+      <button class="btn" id="btnResetBottom" type="button" style="width:100%;padding:9px;">一键恢复推荐默认组合</button>
+    </aside>
+  </main>
+
+  <!-- 底部定稿卡 -->
+  <section class="final-wrap">
+    <div class="final-card">
+      <div class="final-head">
+        <h2>定稿组合（复制下面这段直接发回给我，即可进入预检）</h2>
+        <div style="display:flex;gap:8px;">
+          <button class="btn small" id="btnSelectAll" type="button">全选文本</button>
+        </div>
+      </div>
+      <p class="final-hint">文本实时随选项更新，且附带代码实现参数（色值、变量名、Schema 口径、层级顺序），避免实现时靠猜。<b>最下面「补充想法」区域可以直接打字写你的想法，切换上面选项不会冲掉你写的内容。</b></p>
+      <div class="final-body">
+        <textarea id="finalText" spellcheck="false" aria-label="定稿组合文本"></textarea>
+        <div class="final-btns">
+          <button class="btn primary" id="btnCopyFinal" type="button">一键复制定稿组合</button>
+          <button class="btn" id="btnSelectAll2" type="button">全选文本（手动 Ctrl+C）</button>
+          <div style="font-size:11px;color:#857e73;line-height:1.5;">复制成功会弹右下角提示；若浏览器限制剪贴板权限，会自动帮你全选文本并提示按 Ctrl+C。</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+  // 防模板字符串反引号冲突辅助
+  var BT = String.fromCharCode(96);
+
+  // ---------- 基础保底色票（对应 ThemeEngine 第 1 层 cs-theme-base：浅/深两套核心代表 token） ----------
+  var BASE_TOKENS = {
+    light: {
+      '--bg-window': '#f0ede6', '--bg-titlebar': '#e9e5dc', '--bg-sidebar': '#f0ede6',
+      '--bg-subbar': '#faf9f5', '--bg-editor': '#faf9f5', '--bg-elev': '#ffffff',
+      '--bg-input': '#ffffff', '--bg-btn': '#f3efe7', '--bg-btn-hover': '#ebe6dc',
+      '--bg-footer': '#ebe7de', '--bg-menu': '#ffffff', '--bg-modal': '#fcfaf6',
+      '--bg-modal-nav': '#f0ede6', '--bg-modal-footer': '#f4f1ea',
+      '--bg-hover': 'rgba(75,60,45,0.055)', '--bg-hover-strong': 'rgba(75,60,45,0.1)',
+      '--text-1': '#2b2926', '--text-2': '#6c665c', '--text-3': '#8e877b', '--text-faint': '#a39b8e',
+      '--accent': '#d97757', '--accent-fg': '#b54e31', '--accent-hover': '#c46040',
+      '--accent-soft': 'rgba(217,119,87,0.12)', '--accent-soft-strong': 'rgba(217,119,87,0.22)', '--accent-border': 'rgba(217,119,87,0.42)',
+      '--bg-active-soft': 'rgba(217,119,87,0.1)', '--border': '#e3dfd5', '--border-subtle': '#eae6dd',
+      '--border-strong': '#cfc8bb', '--border-input': '#cfc8bb', '--danger': '#d9534f',
+      '--vault-name-fg': '#1f1d1a'
+    },
+    dark: {
+      '--bg-window': '#211f1d', '--bg-titlebar': '#1b1a18', '--bg-sidebar': '#211f1d',
+      '--bg-subbar': '#272623', '--bg-editor': '#272623', '--bg-elev': '#302e2a',
+      '--bg-input': '#1f1e1c', '--bg-btn': '#2d2b27', '--bg-btn-hover': '#38352f',
+      '--bg-footer': '#1e1d1b', '--bg-menu': '#2d2b28', '--bg-modal': '#292825',
+      '--bg-modal-nav': '#211f1d', '--bg-modal-footer': '#242320',
+      '--bg-hover': 'rgba(255,250,240,0.05)', '--bg-hover-strong': 'rgba(255,250,240,0.09)',
+      '--text-1': '#ece8e0', '--text-2': '#ada69a', '--text-3': '#857e73', '--text-faint': '#6e685e',
+      '--accent': '#d97757', '--accent-fg': '#eb8c6d', '--accent-hover': '#e8896b',
+      '--accent-soft': 'rgba(217,119,87,0.15)', '--accent-soft-strong': 'rgba(217,119,87,0.25)', '--accent-border': 'rgba(217,119,87,0.45)',
+      '--bg-active-soft': 'rgba(217,119,87,0.14)', '--border': '#35322d', '--border-subtle': '#2f2d28',
+      '--border-strong': '#47433c', '--border-input': '#4c483f', '--danger': '#e06058',
+      '--vault-name-fg': '#ece8e0'
+    }
+  };
+
+  // 用 CSS 文本模拟主题包覆盖层（外部主题用 cssText 解析 --var: value）
+  function cssVarsBlock(lightObj, darkObj) {
+    function ser(o) {
+      return Object.keys(o).map(function (k) { return k + ': ' + o[k] + ';'; }).join(' ')
+    }
+    return {
+      lightCss: ':root { ' + ser(lightObj) + ' }',
+      darkCss: ':root { ' + ser(darkObj) + ' }'
+    };
+  }
+
+  // 候选内置主题池（Claude 暖纸必选默认；其余可勾选内置）
+  var POOL_THEMES = {
+    'builtin-claude': {
+      id: 'builtin-claude', name: 'Claude 暖纸', desc: '当前默认主题（陶土橘 + 奶油纸底）',
+      css: cssVarsBlock({}, {}) // 空覆盖 = 直接用第 1 层保底 Claude 色票
+    },
+    'builtin-obsidian': {
+      id: 'builtin-obsidian', name: '紫霄星环经典', desc: '早期经典紫主题回归（紫霄强调色）',
+      css: cssVarsBlock(
+        { '--bg-window': '#f6f5fa', '--bg-titlebar': '#ebe8f5', '--bg-sidebar': '#f3f2f9', '--bg-subbar': '#ffffff', '--bg-editor': '#ffffff', '--bg-elev': '#ffffff', '--bg-input': '#ffffff', '--bg-btn': '#efedf7', '--bg-btn-hover': '#e5e1f4', '--bg-footer': '#eae7f5', '--bg-menu': '#ffffff', '--bg-modal': '#fbfaff', '--bg-modal-nav': '#f1eff8', '--bg-modal-footer': '#f2f0f9', '--text-1': '#272436', '--text-2': '#5f5a73', '--text-3': '#8d87a1', '--accent': '#7c68ee', '--accent-fg': '#6347d8', '--accent-hover': '#6b56e3', '--accent-soft': 'rgba(124,104,238,0.12)', '--accent-soft-strong': 'rgba(124,104,238,0.22)', '--accent-border': 'rgba(124,104,238,0.42)', '--bg-active-soft': 'rgba(124,104,238,0.12)', '--border': '#e3e0ef', '--border-subtle': '#eae8f5', '--border-strong': '#cfc9e2', '--border-input': '#cfc9e2', '--vault-name-fg': '#2b2545' },
+        { '--bg-window': '#19191d', '--bg-titlebar': '#151519', '--bg-sidebar': '#19191d', '--bg-subbar': '#212126', '--bg-editor': '#1e1e22', '--bg-elev': '#2a2a31', '--bg-input': '#18181c', '--bg-btn': '#26262e', '--bg-btn-hover': '#32323c', '--bg-footer': '#151519', '--bg-menu': '#282830', '--bg-modal': '#222228', '--bg-modal-nav': '#19191d', '--bg-modal-footer': '#1c1c21', '--text-1': '#efedf8', '--text-2': '#b2adc7', '--text-3': '#837d9b', '--accent': '#8b7cf6', '--accent-fg': '#b5a8ff', '--accent-hover': '#9d8fff', '--accent-soft': 'rgba(139,124,246,0.16)', '--accent-soft-strong': 'rgba(139,124,246,0.28)', '--accent-border': 'rgba(139,124,246,0.48)', '--bg-active-soft': 'rgba(139,124,246,0.16)', '--border': '#32323d', '--border-subtle': '#2a2a34', '--border-strong': '#4b4961', '--border-input': '#4b4961', '--vault-name-fg': '#efedf8' }
+      )
+    },
+    'builtin-mint': {
+      id: 'builtin-mint', name: '墨玉护眼', desc: '柔和草木绿调，久看屏幕舒缓',
+      css: cssVarsBlock(
+        { '--bg-window': '#e9f1ea', '--bg-titlebar': '#dfeae0', '--bg-sidebar': '#e9f1ea', '--bg-subbar': '#f4f8f4', '--bg-editor': '#f5faf5', '--bg-elev': '#ffffff', '--bg-input': '#ffffff', '--bg-btn': '#e6f0e7', '--bg-btn-hover': '#dceadd', '--bg-footer': '#e2ede3', '--bg-menu': '#ffffff', '--bg-modal': '#f8fcf8', '--bg-modal-nav': '#eaf2ea', '--bg-modal-footer': '#eef5ee', '--text-1': '#213028', '--text-2': '#53665a', '--text-3': '#809185', '--accent': '#3d8f68', '--accent-fg': '#28744f', '--accent-hover': '#327d5b', '--accent-soft': 'rgba(61,143,104,0.12)', '--accent-soft-strong': 'rgba(61,143,104,0.22)', '--accent-border': 'rgba(61,143,104,0.4)', '--bg-active-soft': 'rgba(61,143,104,0.12)', '--border': '#d8e4d9', '--border-subtle': '#e2ece3', '--border-strong': '#c0d2c2', '--border-input': '#c0d2c2', '--vault-name-fg': '#1f3528' },
+        { '--bg-window': '#151d18', '--bg-titlebar': '#111813', '--bg-sidebar': '#151d18', '--bg-subbar': '#1b251f', '--bg-editor': '#1b251f', '--bg-elev': '#25322b', '--bg-input': '#131b16', '--bg-btn': '#212d26', '--bg-btn-hover': '#2b3a31', '--bg-footer': '#121914', '--bg-menu': '#222e27', '--bg-modal': '#1e2922', '--bg-modal-nav': '#151d18', '--bg-modal-footer': '#18211b', '--text-1': '#e4efe7', '--text-2': '#a8bdae', '--text-3': '#7c9382', '--accent': '#62c294', '--accent-fg': '#8adbb0', '--accent-hover': '#78cfa2', '--accent-soft': 'rgba(98,194,148,0.15)', '--accent-soft-strong': 'rgba(98,194,148,0.26)', '--accent-border': 'rgba(98,194,148,0.42)', '--bg-active-soft': 'rgba(98,194,148,0.15)', '--border': '#2f4035', '--border-subtle': '#28382e', '--border-strong': '#455d4e', '--border-input': '#455d4e', '--vault-name-fg': '#e4efe7' }
+      )
+    },
+    'builtin-ocean': {
+      id: 'builtin-ocean', name: '海盐雾蓝', desc: '清爽海盐蓝调，干净冷静',
+      css: cssVarsBlock(
+        { '--bg-window': '#e9eff5', '--bg-titlebar': '#dfe8f2', '--bg-sidebar': '#e9eff5', '--bg-subbar': '#f6f9fc', '--bg-editor': '#f8fbfe', '--bg-elev': '#ffffff', '--bg-input': '#ffffff', '--bg-btn': '#e8f0f8', '--bg-btn-hover': '#dce8f5', '--bg-footer': '#e2ebf4', '--bg-menu': '#ffffff', '--bg-modal': '#fbfdff', '--bg-modal-nav': '#eaf1f8', '--bg-modal-footer': '#eff4fa', '--text-1': '#1f2c3a', '--text-2': '#516477', '--text-3': '#8193a5', '--accent': '#3b82c4', '--accent-fg': '#2569aa', '--accent-hover': '#2e74b2', '--accent-soft': 'rgba(59,130,196,0.12)', '--accent-soft-strong': 'rgba(59,130,196,0.22)', '--accent-border': 'rgba(59,130,196,0.4)', '--bg-active-soft': 'rgba(59,130,196,0.11)', '--border': '#d8e3ee', '--border-subtle': '#e4ecf4', '--border-strong': '#bfcfdf', '--border-input': '#bfcfdf', '--vault-name-fg': '#1c2d40' },
+        { '--bg-window': '#141d28', '--bg-titlebar': '#101822', '--bg-sidebar': '#141d28', '--bg-subbar': '#1a2533', '--bg-editor': '#1a2533', '--bg-elev': '#243244', '--bg-input': '#131c27', '--bg-btn': '#1f2d3d', '--bg-btn-hover': '#2a3b50', '--bg-footer': '#111924', '--bg-menu': '#202d3d', '--bg-modal': '#1c2736', '--bg-modal-nav': '#141d28', '--bg-modal-footer': '#17202c', '--text-1': '#e6eff8', '--text-2': '#a7bbcf', '--text-3': '#7b91a8', '--accent': '#5ea3e8', '--accent-fg': '#8bc2f5', '--accent-hover': '#77b4ef', '--accent-soft': 'rgba(94,163,232,0.16)', '--accent-soft-strong': 'rgba(94,163,232,0.27)', '--accent-border': 'rgba(94,163,232,0.44)', '--bg-active-soft': 'rgba(94,163,232,0.15)', '--border': '#2c3d52', '--border-subtle': '#253548', '--border-strong': '#435974', '--border-input': '#435974', '--vault-name-fg': '#e6eff8' }
+      )
+    }
+  };
+
+  // 可模拟导入的外部主题（用真实 CSS 文本 cssText 表达）
+  var EXTERNAL_PRESETS = {
+    'ext-nordic': {
+      id: 'ext-nordic', name: 'Nordic 极光蓝', kind: 'external-css',
+      css: cssVarsBlock(
+        { '--bg-window': '#e5ebf2', '--bg-sidebar': '#e5ebf2', '--bg-subbar': '#f3f6fa', '--bg-editor': '#f6f9fc', '--bg-titlebar': '#dbe4ee', '--accent': '#5e81ac', '--accent-fg': '#4c6b92', '--accent-hover': '#52749b', '--accent-soft': 'rgba(94,129,172,0.14)', '--accent-soft-strong': 'rgba(94,129,172,0.25)', '--accent-border': 'rgba(94,129,172,0.42)', '--bg-active-soft': 'rgba(94,129,172,0.13)' },
+        { '--bg-window': '#2e3440', '--bg-sidebar': '#2e3440', '--bg-subbar': '#3b4252', '--bg-editor': '#353c4b', '--bg-titlebar': '#272c36', '--bg-btn': '#3b4252', '--bg-btn-hover': '#434c5e', '--bg-modal': '#2e3440', '--bg-modal-nav': '#272c36', '--bg-footer': '#272c36', '--text-1': '#eceff4', '--text-2': '#d8dee9', '--text-3': '#9aa5b8', '--border': '#434c5e', '--border-strong': '#4c566a', '--accent': '#88c0d0', '--accent-fg': '#8fbcbb', '--accent-soft': 'rgba(136,192,208,0.15)', '--accent-soft-strong': 'rgba(136,192,208,0.26)', '--accent-border': 'rgba(136,192,208,0.44)', '--bg-active-soft': 'rgba(136,192,208,0.15)' }
+      ),
+      baseMode: 'light'
+    },
+    'ext-broken': {
+      id: 'ext-broken', name: '残缺主题兜底测试.css', kind: 'external-css',
+      // 故意只写 4 个变量，其余全部应该由第 1 层保底色票兜底！
+      lightCss: ':root { --bg-editor: #fff6dc; --accent: #c2762a; --border: #d9c69a; --bg-modal: #fffaf0; }',
+      darkCss: ':root { --bg-editor: #23283b; --accent: #f0c674; --border: #3c4563; }'
+    }
+  };
+
+  function makeDefaultState() {
+    return {
+      themePool: ['builtin-claude', 'builtin-obsidian'], // 勾选打包的主题 id
+      triedThemeId: 'builtin-claude', // 当前在预览窗口里试穿的 themeId（默认等于主主题）
+      activeThemeId: 'builtin-claude',
+      layout: 'A',
+      topEntry: 'comboSun',
+      picker: 'dropdown',
+      baseModeUi: 'segmented',
+      accentUi: 'swatchesCustom',
+      externalScope: 'localOnly',
+      snippetsUi: 'collapseBottom',
+      baseMode: 'light', // 'light' | 'dark' | 'system'
+      simSystemMode: 'light', // 模拟操作系统的明暗
+      accentColor: null, // null = 主题默认色
+      settingsCat: 'theme', // 设置弹窗左侧当前点中的分类演示
+      snippetOpen: false, // 折叠片段卡是否展开
+      snippetsEnabled: { loose: false, accentH1: false, softQuote: false },
+      extLoaded: {}, // 已导入的外部主题 id -> true
+      modalOpen: false, // 管理主题子弹窗
+      viewMode: 'panel', // 'panel' | 'quick' | 'canvas'
+      showAnno: true,
+      simLong: false,
+      simEmpty: false
+    };
+  }
+
+  var state = makeDefaultState();
+  var customNoteTail = ''; // 记录用户在分隔线以下写的补充想法，防止重算时冲掉
+  var NOTE_DIVIDER = '\n———— 补充想法（直接在此行下面打字写你的想法，切换选项不会冲掉）————\n';
+
+  var GROUPS = {
+    layout: [
+      { v: 'A', t: 'A · 内嵌设置弹窗 · 新增「主题」分类', rec: true, d: 'Obsidian 同款布局：设置左栏多一个「主题」分类，集中管主题/明暗/色盘/外部主题/片段；原「外观与侧栏」保留其余设置。' },
+      { v: 'B', t: 'B · 内嵌设置弹窗 · 并入现有「外观与侧栏」', d: '不新增分类，保持原 3 个分类；在「外观与侧栏」页顶部放主题与色彩区块，下面接原有设置项。' },
+      { v: 'C', t: 'C · 独立「主题画廊」大弹窗', d: '另开一个宽画廊窗口（约 920px 宽）：左边主题缩略卡画廊，右边大预览与色彩调节，设置弹窗只留一个「打开主题画廊…」入口。' }
+    ],
+    topEntry: [
+      { v: 'comboSun', t: '顶栏小太阳组合钮 + 快切浮层', rec: true, d: '点太阳图标仍一键切深/浅；点旁边小箭头（或顶栏调色盘）弹出快切浮层切主题/色盘，与设置页双向同步。' },
+      { v: 'paletteSeparate', t: '太阳钮不变，旁加独立「调色盘」图标按钮', d: '小太阳保持原逻辑；新增一枚调色盘图标，点击直接弹出主题快切浮层，职责最清晰不混淆。' },
+      { v: 'keepSun', t: '顶栏完全不变（保持一键切深浅），主题只在设置里换', d: '顶栏不加任何新按钮；想要极简顶栏选这个（点「顶栏快切浮层」视角可查看原样效果）。' }
+    ],
+    picker: [
+      { v: 'dropdown', t: '主题下拉框 + 右侧「管理…」按钮', rec: true, d: 'Obsidian 经典摆法（你截图里的样子）：下拉列出全部主题，旁边「管理…」按钮打开已安装主题列表。' },
+      { v: 'cards', t: '色票缩略卡片网格（一眼看色选主题）', d: '每个主题一张带三色缩略条的小卡片，两列网格排列，选中高亮描边；视觉最直观。' },
+      { v: 'hybrid', t: '紧凑下拉 + 当前主题色票预览条', d: '上面是下拉框 +「管理…」按钮，下面紧跟一条 5 格色票预览条，既省空间又能直接看到当前主题配色。' }
+    ],
+    baseModeUi: [
+      { v: 'segmented', t: '三档分段胶囊「浅色 / 深色 / 跟随系统」', rec: true, d: '最像 Obsidian 又多了跟随系统。对应 Schema 新增 kind: segmented（或在面板定制渲染），baseMode 存 light / dark / system。' },
+      { v: 'select', t: '下拉三选一（复用现有 select 控件）', d: '直接用现有 Schema 的 select 下拉实现，不用新增控件类型，改动最小。' },
+      { v: 'switchPair', t: '两档「浅/深」胶囊 + 下方「跟随系统」开关', d: '开关开着时禁用上方浅深胶囊并自动跟随系统，关掉后恢复手动切换。' }
+    ],
+    accentUi: [
+      { v: 'swatchesCustom', t: '6 个预设色圆点 + 自定义色块 + 恢复主题默认', rec: true, d: '点圆点或色盘立即写入 accentColor；点「恢复主题默认」把 accentColor 设回 null，露出当前主题自带强调色。' },
+      { v: 'swatchesOnly', t: '仅一排 6 个精选色圆点（极简）', d: '只给 6 个调和好的预设色，界面最干净，不提供自由取色框。' },
+      { v: 'hexWide', t: '色块取色器 + hex 输入框（专业精确）', d: '适合喜欢自己记色号、输入精确 #rrggbb 颜色的进阶玩家。' }
+    ],
+    externalScope: [
+      { v: 'localOnly', t: '本地外部 .css 主题（文件夹 + 导入文件），不做联网商店', rec: true, d: '支持放 .css 进主题目录或点按钮导入，本地优先、离线可用、安全边界清晰。以后想要商店再单独立项。' },
+      { v: 'folderOnly', t: '仅自动读取主题文件夹（手动复制 .css 进去）', d: '像老派编辑器一样只扫文件夹，提供「打开主题文件夹 / 刷新列表」，界面最素净。' },
+      { v: 'noneBuiltinOnly', t: '首批只做「内置主题切换」，外部 .css 留到下一批', d: '第一步最稳最小：先把内置多套主题、明暗三档、色盘和片段做扎实；外部 .css 解析下批再加。' }
+    ],
+    snippetsUi: [
+      { v: 'collapseBottom', t: '底部「个人 CSS 片段」折叠卡（默认收起）', rec: true, d: '主题页底部一张折叠卡，平时收起不占空间，点开有开关列表和「打开片段文件夹 / 刷新」按钮。' },
+      { v: 'alwaysOpen', t: '直接平铺显示片段开关列表（Obsidian 平铺式）', d: '不折叠，直接把每个 .css 片段的开关一行行列在主题页底部，开关一眼可见。' },
+      { v: 'separateSubPage', t: '单独子页/跳转管理（主题页只留一行入口）', d: '主题页最底部只放一行「管理 CSS 代码片段 →」，点进去看片段列表。' }
+    ]
+  };
+
+  var PRESET_COLORS = [
+    { hex: '#d97757', name: '陶土橘' },
+    { hex: '#7c68ee', name: '紫霄紫' },
+    { hex: '#3b82c4', name: '海盐蓝' },
+    { hex: '#3d8f68', name: '翡翠绿' },
+    { hex: '#d9578a', name: '蔷薇粉' },
+    { hex: '#d99a2b', name: '琥珀金' }
+  ];
+
+  var DEMO_SNIPPETS = [
+    { key: 'loose', file: 'reading-loose.css', label: '放宽阅读行距至 2.05（片段示例 1）' },
+    { key: 'accentH1', file: 'heading-accent-color.css', label: '一级标题染上当前强调色（片段示例 2）' },
+    { key: 'softQuote', file: 'soft-quote-radius.css', label: '引用块圆角加粗柔化（片段示例 3）' }
+  ];
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function hexToRgb(hex) {
+    var h = hex.replace('#', '');
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    var n = parseInt(h, 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+
+  function adjustColor(hex, ratio) {
+    var rgb = hexToRgb(hex);
+    var target = ratio < 0 ? [0, 0, 0] : [255, 255, 255];
+    var p = Math.abs(ratio);
+    var out = rgb.map(function (c, i) { return Math.round(c + (target[i] - c) * p); });
+    return '#' + out.map(function (c) { return ('0' + c.toString(16)).slice(-2); }).join('');
+  }
+
+  function deriveAccent(hex, mode) {
+    var rgb = hexToRgb(hex).join(',');
+    return {
+      '--accent': hex,
+      '--accent-fg': mode === 'dark' ? adjustColor(hex, 0.28) : adjustColor(hex, -0.22),
+      '--accent-hover': adjustColor(hex, mode === 'dark' ? 0.12 : -0.12),
+      '--accent-soft': 'rgba(' + rgb + ',0.13)',
+      '--accent-soft-strong': 'rgba(' + rgb + ',0.23)',
+      '--accent-border': 'rgba(' + rgb + ',0.44)',
+      '--bg-active-soft': 'rgba(' + rgb + ',0.12)'
+    };
+  }
+
+  // 模拟 ThemeEngine 从 CSS 文本中解析 :root { --var: value; } 块
+  function parseCssVars(cssText) {
+    var out = {};
+    var re = /(--[a-zA-Z0-9-]+)\s*:\s*([^;{}]+);/g;
+    var m;
+    while ((m = re.exec(cssText)) !== null) {
+      out[m[1]] = m[2].trim();
+    }
+    return out;
+  }
+
+  function getResolvedMode() {
+    return state.baseMode === 'system' ? state.simSystemMode : state.baseMode;
+  }
+
+  function getExternalTheme(id) {
+    return EXTERNAL_PRESETS[id] || null;
+  }
+
+  function getAvailableThemes() {
+    // 内置主题池中被勾选打包的才在列表中（默认主题始终在）
+    var list = [];
+    Object.keys(POOL_THEMES).forEach(function (id) {
+      if (id === 'builtin-claude' || state.themePool.indexOf(id) !== -1) list.push(POOL_THEMES[id]);
+    });
+    if (state.externalScope !== 'noneBuiltinOnly' && !state.simEmpty) {
+      Object.keys(state.extLoaded).forEach(function (id) {
+        if (state.extLoaded[id] && EXTERNAL_PRESETS[id]) {
+          var et = EXTERNAL_PRESETS[id];
+          list.push({ id: et.id, name: state.simLong && id === 'ext-nordic' ? et.name + ' · 用户超长自定义收藏特别版' : et.name, kind: 'external-css', ext: et });
+        }
+      });
+    }
+    if (state.simLong) {
+      // 给当前列表第一个非默认主题也加长名测试省略号
+      list.forEach(function (item, i) {
+        if (i === 0 && item.id !== 'builtin-claude') item = item;
+      });
+    }
+    return list;
+  }
+
+  function getThemeDisplayName(id) {
+    var t = getThemeListEntry(id);
+    if (!t) return id;
+    var nm = t.name;
+    if (state.simLong && (id === state.activeThemeId || id === 'builtin-obsidian')) {
+      nm = nm + ' · 开发者超长自定义特别纪念版主题包 v2';
+    }
+    return nm;
+  }
+
+  function getThemeListEntry(id) {
+    if (POOL_THEMES[id]) {
+      if (id !== 'builtin-claude' && state.themePool.indexOf(id) === -1) return null;
+      var item = POOL_THEMES[id];
+      return { id: item.id, name: item.name, kind: 'builtin', pack: item };
+    }
+    if (state.extLoaded[id] && EXTERNAL_PRESETS[id] && state.externalScope !== 'noneBuiltinOnly' && !state.simEmpty) {
+      return { id: EXTERNAL_PRESETS[id].id, name: EXTERNAL_PRESETS[id].name, kind: 'external-css', ext: EXTERNAL_PRESETS[id] };
+    }
+    return null;
+  }
+
+  // 按 ThemeEngine 四层叠加顺序计算当前预览窗口颜色变量
+  function computeLayeredTokens() {
+    var mode = getResolvedMode();
+    // 第 1 层：基础保底色票
+    var tokens = Object.assign({}, BASE_TOKENS[mode]);
+    // 第 2 层：主题 Token / 外部 CSS 文本解析后的变量
+    var activeId = state.activeThemeId;
+    if (activeId === 'builtin-claude' || state.themePool.indexOf(activeId) !== -1 || POOL_THEMES[activeId] && activeId === 'builtin-claude') {
+      if (POOL_THEMES[activeId] && (activeId === 'builtin-claude' || state.themePool.indexOf(activeId) !== -1)) {
+        var cssObj = POOL_THEMES[activeId].css;
+        Object.assign(tokens, parseCssVars(mode === 'dark' ? cssObj.darkCss : cssObj.lightCss));
+      } else {
+        state.activeThemeId = 'builtin-claude';
+      }
+    } else if (getExternalTheme(activeId) && state.extLoaded[activeId] && state.externalScope !== 'noneBuiltinOnly' && !state.simEmpty) {
+      var ext = EXTERNAL_PRESETS[activeId];
+      var txt = ext.css ? (mode === 'dark' ? ext.css.darkCss : ext.css.lightCss) : (mode === 'dark' ? ext.darkCss : ext.lightCss);
+      Object.assign(tokens, parseCssVars(txt || ''));
+    } else {
+      state.activeThemeId = 'builtin-claude';
+    }
+
+    // 第 3 层：accent 色盘覆盖（null 时为空，保留主题自带 accent）
+    if (state.accentColor) {
+      Object.assign(tokens, deriveAccent(state.accentColor, mode));
+    }
+    return tokens;
+  }
+
+  function activeThemeListDisplayName(id) {
+    return getThemeDisplayName(id);
+  }
+
+  // ---------- 渲染预览窗口外壳、色票变量与状态 ----------
+  var appEl = document.getElementById('appWindow');
+
+  function renderAppSkin() {
+    var mode = getResolvedMode();
+    appEl.dataset.mode = mode;
+    appEl.dataset.long = state.simLong ? '1' : '0';
+    appEl.classList.toggle('show-anno', state.showAnno);
+    appEl.classList.toggle('snip-loose', !!state.snippetsEnabled.loose);
+    appEl.classList.toggle('snip-accent-h1', !!state.snippetsEnabled.accentH1);
+    appEl.classList.toggle('snip-soft-quote', !!state.snippetsEnabled.softQuote);
+
+    var tokens = computeLayeredTokens();
+    Object.keys(tokens).forEach(function (k) {
+      appEl.style.setProperty(k, tokens[k]);
+    });
+
+    // 顶栏右侧按钮按顶栏入口维度真实现场渲染
+    var winAct = document.getElementById('mockWinActions');
+    var sunActive = state.viewMode === 'quick' ? ' active-accent' : '';
+    var sunSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2.5 12h2M19.5 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+    var palSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1" fill="currentColor"/><circle cx="12" cy="7.5" r="1" fill="currentColor"/><circle cx="15.5" cy="10" r="1" fill="currentColor"/><path d="M12 21c1.5-2 1.2-3.5 0-4.5-1.2-1-1.5-2.5 0-3.5"/></svg>';
+    var html = '';
+    if (state.topEntry === 'keepSun') {
+      html += '<button class="win-btn' + (state.viewMode === 'quick' ? '' : '') + '" id="pvTopSunBtn" title="顶栏明暗切换（保持原样）" type="button">' + sunSvg + '</button>';
+    } else if (state.topEntry === 'comboSun') {
+      html += '<div style="display:inline-flex;align-items:center;background:var(--bg-btn);border:1px solid var(--border);border-radius:6px;margin-right:4px;">' +
+        '<button class="win-btn" id="pvTopSunBtn" style="width:28px;border-radius:6px 0 0 6px;" title="点击一键切深浅（预览）" type="button">' + sunSvg + '</button>' +
+        '<button class="win-btn' + sunActive + '" id="pvTopComboArrow" style="width:20px;border-left:1px solid var(--border);border-radius:0 6px 6px 0;font-size:10px;" title="展开主题与外观快切浮层" type="button">▾</button></div>';
+    } else {
+      html += '<button class="win-btn" id="pvTopSunBtn" title="明暗切换" type="button">' + sunSvg + '</button>';
+      html += '<button class="win-btn' + sunActive + '" id="pvTopPaletteBtn" title="主题快切调色盘" type="button" style="margin-right:4px;">' + palSvg + '</button>';
+    }
+    html += '<button class="win-btn" type="button" title="最小化（预览不响应）">—</button><button class="win-btn" type="button" title="最大化（预览不响应）">□</button><button class="win-btn" type="button" title="关闭（预览不响应）">×</button>';
+    winAct.innerHTML = html;
+  }
+
+  // ---------- 主题控件片段渲染（供设置面板和顶栏浮层复用） ----------
+  function renderThemePickerInner(compactForQuick) {
+    var avail = getAvailableThemes();
+    var curName = activeThemeListDisplayName(state.activeThemeId);
+    var curEntry = getThemeListEntry(state.activeThemeId) || avail[0];
+
+    function miniSwatchStrip(id) {
+      var toks = {};
+      if (POOL_THEMES[id]) {
+        Object.assign(toks, BASE_TOKENS.light, parseCssVars(POOL_THEMES[id].css.lightCss));
+      } else if (EXTERNAL_PRESETS[id]) {
+        var ex = EXTERNAL_PRESETS[id];
+        Object.assign(toks, BASE_TOKENS.light, parseCssVars(ex.css ? ex.css.lightCss : ex.lightCss));
+      }
+      return '<div class="palette-bar">' +
+        '<i style="background:' + esc(toks['--bg-editor']) + '"></i>' +
+        '<i style="background:' + esc(toks['--bg-sidebar']) + '"></i>' +
+        '<i style="background:' + esc(toks['--text-1']) + '"></i>' +
+        '<i style="background:' + esc(toks['--accent']) + '"></i>' +
+        '<i style="background:' + esc(toks['--border-strong']) + '"></i></div>';
+    }
+
+    if (state.picker === 'dropdown' || compactForQuick) {
+      var opts = avail.map(function (t) {
+        var lbl = getThemeDisplayName(t.id) + (t.kind === 'external-css' ? '（外部）' : '');
+        return '<option value="' + esc(t.id) + '"' + (t.id === state.activeThemeId ? ' selected' : '') + '>' + esc(lbl) + '</option>';
+      }).join('');
+      var btnHtml = compactForQuick ? '' : '<button class="st-btn" data-action="open-manage" type="button" title="查看和管理已安装主题">管理…</button>';
+      return '<div class="sel-with-btn"><select class="ui-select" data-role="theme-select" aria-label="选择主题">' + opts + '</select>' + btnHtml + '</div>';
+    }
+
+    if (state.picker === 'cards' && !compactForQuick) {
+      var cards = avail.map(function (t) {
+        var isExt = t.kind === 'external-css';
+        var tId = t.id;
+        var stripHtml = '';
+        if (POOL_THEMES[tId]) {
+          var lt = Object.assign({}, BASE_TOKENS.light, parseCssVars(POOL_THEMES[tId].css.lightCss));
+          var dk = Object.assign({}, BASE_TOKENS.dark, parseCssVars(POOL_THEMES[tId].css.darkCss));
+          stripHtml = '<div class="tmc-strip"><i style="background:' + esc(lt['--bg-editor']) + ';flex:1.3"></i><i style="background:' + esc(lt['--accent']) + '"></i><i style="background:' + esc(dk['--bg-editor']) + ';flex:1.3"></i><i style="background:' + esc(dk['--accent']) + '"></i></div>';
+        } else {
+          var ex = EXTERNAL_PRESETS[tId];
+          var lt2 = Object.assign({}, BASE_TOKENS.light, parseCssVars(ex.css ? ex.css.lightCss : ex.lightCss));
+          stripHtml = '<div class="tmc-strip"><i style="background:' + esc(lt2['--bg-editor']) + ';flex:1.6"></i><i style="background:' + esc(lt2['--accent']) + '"></i><i style="background:' + esc(lt2['--border-strong']) + '"></i></div>';
+        }
+        var duoHtml = '';
+        if (POOL_THEMES[tId]) {
+          var ltn = Object.assign({}, BASE_TOKENS.light, parseCssVars(POOL_THEMES[tId].css.lightCss));
+          var dkn = Object.assign({}, BASE_TOKENS.dark, parseCssVars(POOL_THEMES[tId].css.darkCss));
+          duoHtml = '<div class="tmc-duo"><i style="background:' + esc(ltn['--bg-editor']) + '"></i><i style="background:' + esc(dkn['--bg-editor']) + '"></i><span class="bar" style="background:' + esc(ltn['--accent']) + '"></span></div>';
+        } else {
+          var exn = EXTERNAL_PRESETS[tId];
+          var lte = Object.assign({}, BASE_TOKENS.light, parseCssVars(exn.css ? exn.css.lightCss : exn.lightCss));
+          duoHtml = '<div class="tmc-duo"><i style="background:' + esc(lte['--bg-editor']) + '"></i><i style="background:' + esc(lte['--bg-sidebar']) + '"></i><span class="bar" style="background:' + esc(lte['--accent']) + '"></span></div>';
+        }
+        return '<button class="theme-mini-card' + (tId === state.activeThemeId ? ' sel' : '') + '" data-theme-pick="' + esc(tId) + '" type="button">' +
+          '<div class="tmc-top"><span class="tmc-name" title="' + esc(getThemeDisplayName(tId)) + '">' + esc(getThemeDisplayName(tId)) + '</span>' + (isExt ? '<span class="tag-ext">外部</span>' : '') + '</div>' + duoHtml + '</button>';
+      }).join('');
+      return '<div style="width:100%;max-width:100%;">' +
+        '<div class="theme-cards-grid">' + cards + '</div>' +
+        '<div style="display:flex;justify-content:flex-end;margin-top:7px;"><button class="st-btn" data-action="open-manage" type="button">管理已安装主题…</button></div></div>';
+    }
+
+    // hybrid
+    var opts2 = avail.map(function (t) {
+      return '<option value="' + esc(t.id) + '"' + (t.id === state.activeThemeId ? ' selected' : '') + '>' + esc(getThemeDisplayName(t.id)) + (t.kind === 'external-css' ? '（外部）' : '') + '</option>';
+    }).join('');
+    return '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px;">' +
+      '<div class="sel-with-btn"><select class="ui-select" data-role="theme-select">' + opts2 + '</select><button class="st-btn" data-action="open-manage" type="button">管理…</button></div>' +
+      miniSwatchStrip(state.activeThemeId) + '</div>';
+  }
+
+  function renderBaseModeControlInner(compact) {
+    var cur = state.baseMode;
+    var labelSys = '跟随系统';
+    if (state.baseModeUi === 'segmented' || compact) {
+      return '<div class="seg-3" role="group" aria-label="基础明暗模式">' +
+        '<button type="button" data-bm="light" class="' + (cur === 'light' ? 'on' : '') + '">浅色</button>' +
+        '<button type="button" data-bm="dark" class="' + (cur === 'dark' ? 'on' : '') + '">深色</button>' +
+        '<button type="button" data-bm="system" class="' + (cur === 'system' ? 'on' : '') + '">' + labelSys + '</button></div>';
+    }
+    if (state.baseModeUi === 'select') {
+      return '<select class="ui-select" data-role="bm-select" style="min-width:140px;">' +
+        '<option value="light"' + (cur === 'light' ? ' selected' : '') + '>浅色</option>' +
+        '<option value="dark"' + (cur === 'dark' ? ' selected' : '') + '>深色</option>' +
+        '<option value="system"' + (cur === 'system' ? ' selected' : '') + '>跟随系统</option></select>';
+    }
+    // switchPair
+    var isSys = cur === 'system';
+    var effMode = getResolvedMode();
+    return '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;">' +
+      '<div class="seg-3" style="' + (isSys ? 'opacity:.45;pointer-events:none;' : '') + '">' +
+      '<button type="button" data-bm="light" class="' + (effMode === 'light' ? 'on' : '') + '">浅色</button>' +
+      '<button type="button" data-bm="dark" class="' + (effMode === 'dark' ? 'on' : '') + '">深色</button></div>' +
+      '<label style="display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--text-2);cursor:pointer;">跟随系统当前外观' +
+      '<button class="mini-switch' + (isSys ? ' on' : '') + '" data-action="toggle-sys-mode" type="button" role="switch" aria-checked="' + isSys + '"></button></label></div>';
+  }
+
+  function renderAccentControlInner(compact) {
+    var cur = state.accentColor;
+    var dots = PRESET_COLORS.map(function (c) {
+      var on = cur && cur.toLowerCase() === c.hex.toLowerCase();
+      return '<button class="sw-dot' + (on ? ' on' : '') + '" style="background:' + c.hex + ';" data-accent="' + c.hex + '" title="' + c.name + ' ' + c.hex + '" type="button" aria-label="选择强调色' + c.name + '"></button>';
+    }).join('');
+    if (compact) {
+      var resetDot = '<button class="sw-dot" style="background:var(--bg-btn);font-size:11px;line-height:1;color:var(--text-2);" data-accent="null" title="恢复主题默认色（accentColor=null）" type="button">↺</button>';
+      return '<div class="swatch-row">' + dots + resetDot + '</div>';
+    }
+    if (state.accentUi === 'swatchesOnly') {
+      return '<div class="swatch-row">' + dots + '</div>';
+    }
+    if (state.accentUi === 'hexWide') {
+      var hexVal = cur || tokensCurrentAccent();
+      return '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">' +
+        '<label class="color-input-wrap" title="点击打开系统取色器"><input type="color" data-role="color-picker" value="' + esc(hexVal) + '" /></label>' +
+        '<input type="text" class="ui-select" data-role="hex-input" style="min-width:92px;width:92px;font-family:Consolas,monospace;font-size:11.5px;" value="' + esc(cur || '') + '" placeholder="' + esc(cur ? cur : '主题默认') + '" />' +
+        '<button class="st-btn" data-accent="null" type="button" title="清空 accentColor 回主题默认">默认</button></div>';
+    }
+    // swatchesCustom
+    var defaultDot = '<button class="sw-reset-pill' + (!cur ? ' on' : '') + '" data-accent="null" title="恢复主题默认强调色（accentColor=null）" type="button">默认</button>';
+    return '<div class="swatch-row">' + defaultDot + dots +
+      '<label class="color-input-wrap" title="自定义任意颜色（写入 accentColor）"><input type="color" data-role="color-picker" value="' + esc(cur || tokensCurrentAccent()) + '" /></label></div>';
+  }
+
+  function tokensCurrentAccent() {
+    return computeLayeredTokens()['--accent'] || '#d97757';
+  }
+
+  function renderExternalSectionInner() {
+    if (state.externalScope === 'noneBuiltinOnly') {
+      return '<div class="opt-desc" style="margin-top:8px;color:var(--text-3);">外部 .css 主题解析放在下一批（本批专注内置主题、明暗三档、色盘与片段）。</div>';
+    }
+    var hasExt = Object.keys(state.extLoaded).some(function (k) { return state.extLoaded[k]; }) && !state.simEmpty;
+    var btns = '<div class="ext-btns">' +
+      (state.externalScope === 'localOnly' ? '<button class="st-btn" data-action="sim-import-nordic" type="button">＋ 导入 .css 主题</button>' : '') +
+      '<button class="st-btn" data-action="toast-open-folder" data-folder="themes" type="button">打开主题文件夹</button>' +
+      '<button class="st-btn" data-action="open-manage" type="button">管理（' + (hasExt ? getAvailableThemes().filter(function (t) { return t.kind === 'external-css'; }).length : 0) + ' 外部）</button></div>';
+    return '<div class="opt-row-wrap" style="display:block;padding:9px 0;border-bottom:1px solid var(--border);">' +
+      '<div class="opt-name">外部 CSS 主题 <span class="tag-ext">第 2 层 cssText 注入</span></div>' +
+      '<div class="opt-desc">主题目录：' + BT + 'userData/themes/*.css' + BT + '；只读取 CSS 文本内联注入 ThemeEngine，不使用外链 link、绝不执行 JS。</div>' + btns + '</div>';
+  }
+
+  function renderSnippetsSectionInner() {
+    if (state.snippetsUi === 'separateSubPage') {
+      var onCnt = Object.keys(state.snippetsEnabled).filter(function (k) { return state.snippetsEnabled[k]; }).length;
+      return '<div class="t-row-opt"><div class="opt-txt"><div class="opt-name">CSS 代码片段（个人补丁层）<span class="tag-mini">第 4 层</span></div>' +
+        '<div class="opt-desc">当前已启用 ' + onCnt + ' 个片段。片段在主题与色盘之后加载，只改细节不改主题源文件。</div></div>' +
+        '<button class="st-btn" data-action="goto-snippets-page" type="button">管理 CSS 片段 →</button></div>';
+    }
+
+    var isOpen = state.snippetsUi === 'alwaysOpen' ? true : state.snippetOpen;
+    var showEmpty = state.simEmpty;
+    var rows = '';
+    if (showEmpty) {
+      rows = '<div class="opt-desc" style="padding:8px 2px;color:var(--text-3);">片段文件夹里还没有 .css 片段。点下方「打开片段文件夹」放入 .css 文件后点「刷新」即可显示。</div>';
+    } else {
+      rows = DEMO_SNIPPETS.map(function (s) {
+        var on = !!state.snippetsEnabled[s.key];
+        return '<div class="snip-row"><span class="snip-file" title="' + esc(s.label) + '">' + esc(s.file) + '<span style="color:var(--text-3);font-family:inherit;margin-left:5px;">' + esc(s.label) + '</span></span>' +
+          '<button class="mini-switch' + (on ? ' on' : '') + '" data-snip-key="' + s.key + '" type="button" role="switch" aria-checked="' + on + '" aria-label="启用片段 ' + esc(s.file) + '"></button></div>';
+      }).join('');
+    }
+    var toolbar = '<div class="ext-btns" style="margin-top:5px;">' +
+      '<button class="st-btn" data-action="toast-open-folder" data-folder="snippets" type="button">打开片段文件夹</button>' +
+      '<button class="st-btn" data-action="toast-refresh" type="button">刷新片段列表</button></div>';
+    var headHtml = '<div class="snip-head" ' + (state.snippetsUi === 'collapseBottom' ? 'data-action="toggle-snip-fold" role="button"' : '') + '>' +
+      '<span>CSS 代码片段（个人微调补丁）<span class="tag-mini" style="margin-left:5px;">第 4 层</span></span>' +
+      (state.snippetsUi === 'collapseBottom' ? '<span style="color:var(--text-3);font-size:12px;">' + (isOpen ? '▾ 收起' : '▸ 展开') + '</span>' : '<span style="color:var(--text-3);font-weight:400;font-size:11px;">后加载覆盖主题</span>') + '</div>';
+    return '<div class="snip-card">' + headHtml + (isOpen ? '<div class="snip-body">' + rows + toolbar + '</div>' : '') + '</div>';
+  }
+
+  // ---------- 三种主面板形态渲染 ----------
+  var curSettingsPage = 'main'; // 'main' | 'snippetsSub'
+  function renderPanelOverlay() {
+    var root = document.getElementById('overlayRoot');
+    var inner = '';
+
+    if (state.layout === 'C') {
+      // 独立主题画廊大弹窗
+      var avail = getAvailableThemes();
+      var galCards = avail.map(function (t) {
+        var lt = Object.assign({}, BASE_TOKENS.light);
+        if (POOL_THEMES[t.id]) Object.assign(lt, parseCssVars(POOL_THEMES[t.id].css.lightCss));
+        else if (t.ext) Object.assign(lt, parseCssVars(t.ext.css ? t.ext.css.lightCss : t.ext.lightCss));
+        var sel = t.id === state.activeThemeId ? ' sel' : '';
+        return '<button class="theme-mini-card' + sel + '" style="width:100%;margin-bottom:7px;" data-theme-pick="' + esc(t.id) + '" type="button">' +
+          '<div class="tmc-top"><span class="tmc-name">' + esc(getThemeDisplayName(t.id)) + '</span>' + (t.kind === 'external-css' ? '<span class="tag-ext">外部</span>' : '') + '</div>' +
+          '<div class="tmc-strip"><i style="background:' + esc(lt['--bg-editor']) + ';flex:1.5"></i><i style="background:' + esc(lt['--bg-sidebar']) + '"></i><i style="background:' + esc(lt['--accent']) + '"></i></div></button>';
+      }).join('');
+      inner = '<div class="stage-overlay"><div class="gallery-shell" data-anno="独立主题画廊大弹窗（点左侧卡片直接换肤）" class="gallery-shell">' +
+        '<div class="gal-head"><h3>主题与外观画廊</h3><div style="display:flex;gap:8px;align-items:center;"><button class="st-btn" data-action="open-manage" type="button">已安装主题管理</button><button class="st-close" data-action="close-to-canvas" type="button" title="收起画廊看底层软件">×</button></div></div>' +
+        '<div class="gal-body"><div class="gal-left"><div class="opt-desc" style="margin:0 2px 8px;">选择主题（当前：' + esc(activeThemeListDisplayName(state.activeThemeId)) + '）</div>' +
+        '<div class="' + (state.showAnno ? '' : '') + '">' + galCards + '</div>' +
+        (state.externalScope !== 'noneBuiltinOnly' ? '<button class="st-btn" style="width:100%;margin-top:4px;" data-action="sim-import-nordic" type="button">＋ 导入外部 .css</button>' : '') + '</div>' +
+        '<div class="gal-right">' +
+          '<div class="t-row-opt"><div class="opt-txt"><div class="opt-name">当前主题：' + esc(activeThemeListDisplayName(state.activeThemeId)) + '</div><div class="opt-desc">在右侧软件背景可实时看到完整编辑器换肤效果（点 × 收起弹窗看全屏）</div></div>' + renderAccentControlInner(true) + '</div>' +
+          '<div class="t-row-opt"><div class="opt-txt"><div class="opt-name">基础明暗模式</div><div class="opt-desc">当前生效：' + (getResolvedMode() === 'dark' ? '深色' : '浅色') + (state.baseMode === 'system' ? '（跟随系统）' : '') + '</div></div>' + renderBaseModeControlInner(false) + '</div>' +
+          renderSnippetsSectionInner() +
+        '</div></div></div></div>';
+      root.innerHTML = inner;
+      if (state.showAnno) {
+        var gal = root.querySelector('.gallery-shell');
+        gal.classList.add('anno');
+        gal.setAttribute('data-anno', '独立主题画廊大弹窗');
+      }
+      return;
+    }
+
+    // layout A 或 B：内嵌设置弹窗
+    var cats = [];
+    if (state.layout === 'A') {
+      cats = [
+        { id: 'editor', label: '编辑器', isNew: false },
+        { id: 'theme', label: '主题', isNew: true },
+        { id: 'appear', label: '外观与侧栏', isNew: false },
+        { id: 'vault', label: '文件与仓库', isNew: false }
+      ];
+      if (state.settingsCat !== 'theme' && state.settingsCat !== 'editor' && state.settingsCat !== 'appear' && state.settingsCat !== 'vault') state.settingsCat = 'theme';
+      if (state.settingsCat === 'editor' || state.settingsCat === 'vault' || state.settingsCat === 'appear') {
+        // 用户点了其它分类，展示原有设置示意
+      }
+    } else {
+      cats = [
+        { id: 'editor', label: '编辑器', isNew: false },
+        { id: 'appear', label: '外观与侧栏', isNew: false },
+        { id: 'vault', label: '文件与仓库', isNew: false }
+      ];
+      state.settingsCat = 'appear';
+    }
+
+    var activeCat = state.settingsCat;
+    var navHtml = cats.map(function (c) {
+      return '<div class="st-nav-item' + (c.id === activeCat ? ' active' : '') + '" data-cat="' + c.id + '" role="button">' +
+        '<span>' + c.label + '</span>' + (c.isNew ? '<span class="new-badge">新</span>' : '') + '</div>';
+    }).join('');
+
+    var bodyHtml = '';
+    var headTitle = '';
+
+    if (activeCat === 'theme' || (state.layout === 'B' && activeCat === 'appear')) {
+      headTitle = state.layout === 'A' ? '主题与外观' : '外观与侧栏';
+      if (curSettingsPage === 'snippetsSub' && state.snippetsUi === 'separateSubPage') {
+        headTitle = 'CSS 代码片段';
+        bodyHtml = '<div style="margin-bottom:6px;"><button class="st-btn" data-action="back-to-theme-main" type="button">← 返回主题设置</button></div>' + renderSnippetsSectionInner().replace('管理 CSS 片段 →', '刷新') +
+          '<div class="opt-desc" style="margin-top:10px;">（演示：独立片段子页直接展示全部片段开关列表）</div>';
+        // 子页单独平铺列表
+        bodyHtml = '<div style="margin-bottom:8px;"><button class="st-btn" data-action="back-to-theme-main" type="button">← 返回主题</button></div>' + renderSnippetsFlatOnly();
+      } else {
+        var annoCls = state.showAnno ? 'anno' : '';
+        var themeZoneInner = '';
+
+        // 1. 主题选择控件
+        var pickerAnno = state.showAnno ? ' anno anno-blue' : '';
+        themeZoneInner += '<div class="t-row-opt' + (state.picker === 'cards' ? ' style="align-items:flex-start;flex-direction:column;"' : '') + '" style="' + (state.picker === 'cards' ? 'flex-direction:column;align-items:stretch;' : '') + '">' +
+          '<div class="opt-txt" style="' + (state.picker === 'cards' ? 'margin-bottom:7px;' : '') + '"><div class="opt-name">主题' + (curEntryBadge()) + '</div>' +
+          '<div class="opt-desc">当前：<b>' + esc(activeThemeListDisplayName(state.activeThemeId)) + '</b>（存储键 <code>themeId</code>）</div></div>' +
+          '<div style="' + (state.picker === 'cards' ? 'width:100%;' : '') + '">' + renderThemePickerInner(false) + '</div></div>';
+
+        // 2. 明暗控件
+        themeZoneInner += '<div class="t-row-opt"><div class="opt-txt"><div class="opt-name">基础颜色 / 明暗模式</div>' +
+          '<div class="opt-desc">接管原 12 项里的「界面明暗外观」，双向同步同一 <code>baseMode</code>；新增可选「跟随系统」。</div></div>' +
+          renderBaseModeControlInner(false) + '</div>';
+
+        // 3. 强调色色盘
+        themeZoneInner += '<div class="t-row-opt"><div class="opt-txt"><div class="opt-name">主题色 / 强调色盘</div>' +
+          '<div class="opt-desc">存储键 <code>accentColor</code>；「默认 / ↺」表示恢复主题默认色（存 <code>null</code>），实时作用于第 3 层覆盖。</div></div>' +
+          renderAccentControlInner(false) + '</div>';
+
+        // 4. 外部主题
+        if (state.externalScope !== 'noneBuiltinOnly') themeZoneInner += renderExternalSectionInner();
+
+        // 5. CSS 片段
+        themeZoneInner += renderSnippetsSectionInner();
+
+        bodyHtml = '<div class="' + (state.layout === 'B' ? (state.showAnno ? 'anno' : '') + '" data-anno="新增「主题与色彩」区块（下方绿框为原有保留设置）' : '') + '" style="margin-bottom:8px;">' + themeZoneInner + '</div>';
+
+        if (state.layout === 'B') {
+          bodyHtml += renderOriginalAppearItems();
+        } else {
+          bodyHtml += '<div class="opt-desc" style="padding:8px 2px 0;color:var(--text-3);">提示：原「外观与侧栏」分类里的「界面明暗外观」下拉已搬到这里统一管理，不会重复出现两个明暗设置。</div>';
+        }
+      }
+    } else if (activeCat === 'appear') {
+      headTitle = '外观与侧栏';
+      bodyHtml = renderOriginalAppearItems();
+    } else if (activeCat === 'editor') {
+      headTitle = '编辑器';
+      bodyHtml = renderPlaceholderSettings([
+        ['实时预览（Live Preview）', '开启隐藏 Markdown 标记的实时预览', true],
+        ['自动软换行', '长段落超宽时视觉折行', true],
+        ['引用块 > 显示范围', '仅当前光标所在行显示 / 整块显示', 'select']
+      ]);
+    } else {
+      headTitle = '文件与仓库';
+      bodyHtml = renderPlaceholderSettings([
+        ['目录树默认展开层数', 'level1 / all / none', 'select'],
+        ['重启恢复上次笔记', '启动软件时自动打开上次阅读笔记', true],
+        ['搜索分组标题点击', '只展开/收起（默认）', 'select']
+      ]);
+    }
+
+    inner = '<div class="stage-overlay"><div class="settings-shell">' +
+      '<aside class="st-nav"><div class="st-nav-title">设置</div><div class="' + (state.layout === 'A' && activeCat === 'theme' && state.showAnno ? 'anno' : '') + '" data-anno="新增「主题」分类" style="border-radius:8px;">' + navHtml + '</div>' +
+      '<div class="st-nav-foot">Ctrl + , 开关设置<br/>所有更改即时生效<br/>Esc 关闭</div></aside>' +
+      '<section class="st-main"><div class="st-head"><h3>' + esc(headTitle) + '</h3><button class="st-close" data-action="close-to-canvas" type="button" title="关闭设置（预览中切到纯净画布看全软件）">×</button></div>' +
+      '<div class="st-body">' + bodyHtml + '</div>' +
+      '<div class="st-foot"><button class="st-btn" data-action="toast-reset" type="button">恢复默认设置</button><span>即时生效并自动保存</span></div>' +
+      '</section></div></div>';
+    root.innerHTML = inner;
+  }
+
+  function curEntryBadge() {
+    var e = getThemeListEntry(state.activeThemeId);
+    return e && e.kind === 'external-css' ? ' <span class="tag-ext">外部 CSS 主题</span>' : '';
+  }
+
+  function renderSnippetsFlatOnly() {
+    var rows = DEMO_SNIPPETS.map(function (s) {
+      var on = !!state.snippetsEnabled[s.key];
+      return '<div class="t-row-opt"><div class="opt-txt"><div class="opt-name" style="font-family:Consolas,monospace;font-size:12px;">' + esc(s.file) + '</div><div class="opt-desc">' + esc(s.label) + '</div></div>' +
+        '<button class="mini-switch' + (on ? ' on' : '') + '" data-snip-key="' + s.key + '" type="button" role="switch" aria-checked="' + on + '"></button></div>';
+    }).join('');
+    return '<div>' + rows +
+      '<div class="ext-btns" style="margin-top:10px;"><button class="st-btn" data-action="toast-open-folder" data-folder="snippets" type="button">打开片段文件夹</button><button class="st-btn" data-action="toast-refresh" type="button">刷新列表</button></div></div>';
+  }
+
+  function renderOriginalAppearItems() {
+    var items = [
+      ['小箭头旋转动画', '展开文件夹时小箭头平滑旋转', true],
+      ['自动软换行与面包屑', '面包屑副栏显示开关与侧栏宽度记忆', true],
+      ['引用块显示跟随设置', '引用竖线与背景色随当前主题 Token 自动换肤', false]
+    ];
+    var rows = items.map(function (it) {
+      return '<div class="t-row-opt"><div class="opt-txt"><div class="opt-name">' + esc(it[0]) + '</div><div class="opt-desc">' + esc(it[1]) + '</div></div>' +
+        (it[2] ? '<button class="mini-switch on" data-action="noop-switch" type="button" aria-label="演示开关"></button>' : '<span class="tag-mini">已变量化</span>') + '</div>';
+    }).join('');
+    return '<div class="' + (state.layout === 'B' && state.showAnno ? 'anno-green' : '') + '" data-anno="原设置项保留区（原「界面明暗外观」已并入上方统一管理）">' + rows + '</div>';
+  }
+
+  function renderPlaceholderSettings(list) {
+    return list.map(function (it) {
+      return '<div class="t-row-opt"><div class="opt-txt"><div class="opt-name">' + esc(it[0]) + '</div><div class="opt-desc">' + esc(it[1]) + '</div></div>' +
+        (it[2] === true ? '<button class="mini-switch on" data-action="noop-switch" type="button" aria-label="演示开关"></button>' : '<select class="ui-select" style="min-width:120px;"><option>默认选项</option></select>') + '</div>';
+    }).join('');
+  }
+
+  // ---------- 顶栏快切浮层视角渲染 ----------
+  function renderQuickOverlay() {
+    var root = document.getElementById('overlayRoot');
+    if (state.topEntry === 'keepSun') {
+      root.innerHTML = '<div class="stage-overlay" style="background:transparent;pointer-events:none;"><div style="position:absolute;top:42px;right:96px;pointer-events:auto;background:var(--bg-elev);color:var(--text-1);border:1px solid var(--border-strong);border-radius:8px;padding:10px 13px;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,0.18);max-width:280px;">当前维度 2 选了「顶栏完全不变」：这里仍是原来的小太阳按钮，点击只切换深/浅色。<div style="margin-top:7px;"><button class="st-btn" data-action="preview-temp-palette" type="button">临时看一眼快切浮层效果</button></div></div></div>';
+      return;
+    }
+    var html = '<div class="quick-pop" data-role="quick-popover">' +
+      '<div class="qp-title"><span>快速切换主题与外观</span><span style="font-size:11px;color:var(--text-3);font-weight:400;">与设置页同步</span></div>' +
+      '<div class="qp-sec" style="margin-top:4px;"><div class="qp-label">主题</div><div style="display:flex;justify-content:stretch;">' +
+      renderThemePickerInner(true).replace('class="ui-select"', 'class="ui-select" style="width:100%;max-width:100%;min-width:0;"') + '</div></div>' +
+      '<div class="qp-sec"><div class="qp-label">明暗（当前：' + (getResolvedMode() === 'dark' ? '深色' : '浅色') + '）</div>' + renderBaseModeControlInner(true) + '</div>' +
+      '<div class="qp-sec"><div class="qp-label">强调色（点 ↺ 恢复主题自带色）</div>' + renderAccentControlInner(true) + '</div>' +
+      '<button class="qp-link" data-action="open-full-panel" type="button">打开完整主题设置 →</button></div>';
+    root.innerHTML = html;
+  }
+
+  function renderOverlay() {
+    var subRoot = document.getElementById('subModalRoot');
+    if (state.viewMode === 'panel') renderPanelOverlay();
+    else if (state.viewMode === 'quick') renderQuickOverlay();
+    else document.getElementById('overlayRoot').innerHTML = '';
+
+    // 管理已安装主题子弹窗
+    if (state.modalOpen) {
+      var themes = getAvailableThemes();
+      var rows = themes.map(function (t) {
+        var isCur = t.id === state.activeThemeId;
+        var ext = t.kind === 'external-css';
+        return '<div class="mtheme-row"><div><div style="font-weight:600;">' + esc(getThemeDisplayName(t.id)) + '</div><div class="opt-desc">' + (ext ? '外部文件 · userData/themes/' + esc(t.id) + '.css' : '内置主题包 · themeRegistry 注册') + '</div></div>' +
+          '<div style="display:flex;gap:5px;align-items:center;flex-shrink:0;">' +
+          (isCur ? '<span class="tag-mini">使用中</span>' : '<button class="st-btn" style="font-size:11px;padding:3px 8px;" data-use-theme="' + esc(t.id) + '" type="button">使用</button>') +
+          (ext ? '<button class="st-btn" style="font-size:11px;padding:3px 8px;color:var(--danger);" data-remove-ext="' + esc(t.id) + '" type="button">移除</button>' : '') +
+          '</div></div>';
+      }).join('');
+      subRoot.innerHTML = '<div class="sub-modal-mask"><div class="sub-modal" role="dialog" aria-label="已安装主题管理">' +
+        '<div class="subm-head"><span>已安装主题管理</span><button class="st-close" data-action="close-manage" type="button">×</button></div>' +
+        '<div class="subm-body"><div class="opt-desc" style="margin-bottom:6px;">演示保护规则：如果「移除」的是当前正在使用的主题，会自动切回默认 Claude 暖纸（可试着移除正在用的外部主题看效果）。</div>' + rows + '</div>' +
+        '<div class="subm-foot"><button class="st-btn" data-action="toast-open-folder" data-folder="themes" type="button">打开主题文件夹</button><button class="st-btn accent" data-action="close-manage" type="button">完成</button></div></div></div>';
+    } else {
+      subRoot.innerHTML = '';
+    }
+  }
+
+  // ---------- 右侧控制面板渲染（同步 active 类，不重绘卡片节点以保留滚动位置） ----------
+  function buildControlCards() {
+    Object.keys(GROUPS).forEach(function (key) {
+      var container = document.getElementById('grp-' + key);
+      container.innerHTML = GROUPS[key].map(function (opt) {
+        return '<button class="opt-card" data-group-key="' + key + '" data-val="' + opt.v + '" type="button" aria-pressed="false">' +
+          '<div class="opt-card-title">' + esc(opt.t) + (opt.rec ? '<span class="opt-rec">推荐</span>' : '') + '</div>' +
+          '<div class="opt-card-desc">' + esc(opt.d) + '</div></button>';
+      }).join('');
+    });
+  }
+
+  function renderPoolList() {
+    var wrap = document.getElementById('themePoolList');
+    wrap.innerHTML = Object.keys(POOL_THEMES).map(function (id) {
+      var t = POOL_THEMES[id];
+      var required = id === 'builtin-claude';
+      var checked = required || state.themePool.indexOf(id) !== -1;
+      var lt = Object.assign({}, BASE_TOKENS.light, parseCssVars(t.css.lightCss));
+      var tried = state.activeThemeId === id && state.baseMode !== '__never';
+      var modeBg = getResolvedMode();
+      var stripBg = modeBg === 'dark' ? parseCssVars(t.css.darkCss)['--bg-editor'] || BASE_TOKENS.dark['--bg-editor'] : lt['--bg-editor'];
+      return '<div class="pool-item' + (checked ? ' checked' : '') + '">' +
+        '<label class="pool-left" ' + (required ? 'style="cursor:default;"' : '') + '>' +
+        '<input type="checkbox" class="pool-cb" data-pool-id="' + id + '"' + (checked ? ' checked' : '') + (required ? ' disabled' : '') + ' />' +
+        '<span class="pool-strip"><i style="background:' + esc(lt['--bg-sidebar']) + ';"></i><i style="background:' + esc(stripBg) + ';"></i><i style="background:' + esc(lt['--accent']) + ';"></i></span>' +
+        '<div style="min-width:0;"><div class="pool-name">' + esc(t.name) + '</div><div class="pool-tag">' + (required ? '默认必选' : (checked ? '已勾选内置' : '未勾选内置')) + '</div></div></label>' +
+        '<div class="pool-actions"><button class="pool-try' + (state.activeThemeId === id ? ' tried' : '') + '" data-try-theme="' + id + '" type="button">试穿</button></div></div>';
+    }).join('');
+  }
+
+  function syncControls() {
+    Object.keys(GROUPS).forEach(function (key) {
+      var btns = document.querySelectorAll('[data-group-key="' + key + '"]');
+      btns.forEach(function (b) {
+        var on = state[key] === b.getAttribute('data-val');
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    });
+    // 视角分段按钮
+    document.querySelectorAll('#viewModeBar .seg-btn').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-view') === state.viewMode);
+    });
+    // 模拟开关高亮
+    document.querySelector('[data-sim="sysDark"]').classList.toggle('blue-active', state.simSystemMode === 'dark');
+    document.querySelector('[data-sim="longName"]').classList.toggle('active', state.simLong);
+    document.querySelector('[data-sim="emptySnip"]').classList.toggle('active', state.simEmpty);
+    document.querySelector('[data-sim="importExt"]').classList.toggle('blue-active', !!state.extLoaded['ext-nordic']);
+    document.querySelector('[data-sim="importBroken"]').classList.toggle('blue-active', !!state.extLoaded['ext-broken']);
+
+    document.getElementById('cbAnno').checked = state.showAnno;
+    document.getElementById('btnSimSystemTop').textContent = '模拟系统：' + (state.simSystemMode === 'dark' ? '深色' : '浅色');
+  }
+
+  function renderPreviewNote() {
+    var el = document.getElementById('previewNoteBar');
+    var modeTxt = state.baseMode === 'system' ? ('跟随系统（当前系统模拟为' + (state.simSystemMode === 'dark' ? '深' : '浅') + '色）') : (state.baseMode === 'dark' ? '固定深色' : '固定浅色');
+    el.innerHTML =
+      '<span class="lg"><i style="background:#d97757;"></i>当前试穿主题：<b>' + esc(activeThemeListDisplayName(state.activeThemeId)) + '</b></span>' +
+      '<span class="lg">明暗：' + esc(modeTxt) + '（解析结果：' + getResolvedMode() + '）</span>' +
+      '<span class="lg">accentColor：<code>' + esc(state.accentColor || 'null（用主题自带色）') + '</code></span>' +
+      '<span class="lg" style="color:#9c6b2b;">图例：<i style="border:2px dashed #e58a2b;background:transparent;"></i>橙虚线=新增区 <i style="border:2px dashed #4a8ee8;background:transparent;"></i>蓝虚线=新控件 <i style="border:2px dashed #4d9b63;background:transparent;"></i>绿虚线=原有保留项</span>';
+  }
+
+  // ---------- 定稿文本生成（含实现参数；保留用户手写补充） ----------
+  function layoutParam(v) {
+    if (v === 'A') return '设置弹窗左侧分类改为 4 类（editor 编辑器 / theme 主题(新) / appear 外观与侧栏 / vault 文件与仓库），弹窗尺寸保持现有约 780×550（若主题卡片略挤可在预检放宽至 820px 并实测），新增分类 id = theme；原「外观与侧栏」里的「界面明暗外观」下移动到主题页统一管理（原通用列表不再重复渲染该项，加上主题页新控件用户可见设置大项仍为 12 项）';
+    if (v === 'B') return '保持设置弹窗原 3 分类（editor / appear / vault），在 appear「外观与侧栏」页顶部插入「主题与色彩」区块（内含主题选择、明暗控件、色盘、外部主题入口、片段区），下方接原有保留设置项（原「界面明暗外观」下拉并入上方新明暗控件，不重复渲染两行）';
+    return '新增独立「主题画廊」大弹窗（约 920×600，左主题画廊列表宽约 260px、右侧大预览与调节区）；设置弹窗保持原结构，外观分类中加一个「打开主题画廊…」按钮，两处对 baseMode 双向同步同一 settingsState.baseMode';
+  }
+  function topEntryParam(v) {
+    if (v === 'comboSun') return '顶栏小太阳改为组合按钮：左半图标点击仍执行原 baseMode light↔dark 切换（若当前 system 则按当前解析色切到相反固定档），右半小箭头点击切换 topQuickOpen 状态弹出主题快切浮层（含主题下拉、明暗、色盘与「打开完整主题设置」入口），与设置页共享同一 Store 状态';
+    if (v === 'paletteSeparate') return '保留顶栏原小太阳一键切深浅按钮完全不动，在其右侧新增一枚调色盘图标按钮（SVG currentColor，aria-label=主题快速切换），点击切换主题快切浮层；浮层内改动与设置页双向同步';
+    return '顶栏按钮完全不变（小太阳保持原一键切 baseMode 深/浅逻辑），不加快切浮层，主题/色盘只在设置界面中切换';
+  }
+  function pickerParam(v) {
+    if (v === 'dropdown') return '主题列表使用 <select> 下拉（选项来自 themeRegistry 全部已注册主题，外部主题后缀「（外部）」），右侧紧跟「管理…」按钮打开「已安装主题管理」子弹窗（列表含「使用」「移除外部主题」，正在使用的外部主题被移除时自动回退内置默认 Claude 暖纸并持久化 themeId）';
+    if (v === 'cards') return '主题列表用 2 列色票缩略卡片网格渲染（每卡含主题名、外部/内置徽标、浅/深底色与强调色迷你色条），点击卡片选中并持久化 themeId；下方提供「管理已安装主题…」按钮';
+    return '上方为紧凑主题 <select> + 右侧「管理…」按钮，下方紧跟当前主题 5 格色票预览条（底色/侧栏色/正文色/强调色/边框色，直接读取当前解析后的 CSS 变量值）';
+  }
+  function bmUiParam(v) {
+    var pre = '`baseMode` 新增可选值 \'system\'（类型从 \'light\'|\'dark\' 扩为 \'light\'|\'dark\'|\'system\'，同步更新 settings.ts 与 Schema validate/fromRaw/默认值；ThemeEngine 遇到 system 时用 window.matchMedia(\'(prefers-color-scheme: dark)\') 解析实际 light/dark 并 addEventListener(\'change\') 监听系统切换自动换肤）';
+    if (v === 'segmented') return pre + '；UI 控件为三选一胶囊分段按钮（若 Schema kind 不新增 segmented 则由主题专用面板渲染胶囊并调 updateSettingAction({ baseMode })）';
+    if (v === 'select') return pre + '；UI 直接复用现有 Schema select 下拉（kind: \'select\'，choices = light 浅色 / dark 深色 / system 跟随系统）';
+    return pre + '；UI 为两档浅/深胶囊 + 「跟随系统当前外观」开关（勾开关写 baseMode=\'system\' 并禁用上方胶囊，关开关恢复最近一次的固定浅/深值）';
+  }
+  function accentParam(v) {
+    var common = '`accentColor` 为 null 时 ThemeEngine 第 3 层 `cs-theme-overrides` 输出空串露出主题包自带 accent；非 null（#rrggbb）时在第 3 层写入 `--accent` 及派生的 `--accent-fg`、`--accent-hover`、`--accent-soft`、`--accent-soft-strong`、`--accent-border`（rgba 透明度派生，保证浅/深可读）';
+    if (v === 'swatchesCustom') return '预设 6 色圆点（' + PRESET_COLORS.map(function (c) { return c.name + ' ' + c.hex; }).join('、') + '）+ 「恢复主题默认」按钮（点击写 null）+ 自定义取色器 input[type=color]；' + common;
+    if (v === 'swatchesOnly') return '仅 6 个预设色圆点（' + PRESET_COLORS.map(function (c) { return c.hex; }).join(' ') + '）+ 首个「默认」色位（写 null）；' + common;
+    return '取色块 input[type=color] + hex 文本输入框（提交前正则 /^#[0-9a-fA-F]{6}$/ 严格校验，非法值不写入并提示）+ 「默认」按钮（写 null）；' + common;
+  }
+  function extParam(v) {
+    if (v === 'localOnly') return '首批包含本地外部 .css 主题（不做联网商店）：外部主题存放 userData/themes/*.css；主进程按五层新增「扫描 .css 列表 / 读取 .css 文本（限制在主题目录内防 ../ 越界，单文件大小上限如 512KB）/ 导入复制外部 .css 到主题目录」接口，CSS 文本经 IPC 传给渲染层内联进 ThemeEngine 第 2 层 cssText（绝不使用 <link> 和 JS 执行）；导入非本主题目录文件时做同名去重不覆盖；外部主题在列表与「管理」子弹窗中带「外部」徽标';
+    if (v === 'folderOnly') return '首批仅自动扫描读取 userData/themes/*.css 并在界面提供「打开主题文件夹（shell.openPath）」与「刷新列表」按钮，不提供界面导入文件对话框；读取仍走主进程内联文本注入第 2 层 cssText，不做联网商店';
+    return '首批只做内置主题切换（外部 .css 解析整体留到下一批）：本批不建 themes 目录 IPC 读取链路，仅在主题列表读取内置注册表主题，代码改动最小最稳';
+  }
+  function snipParam(v) {
+    var store = '片段启用状态持久化为新增设置字段 `enabledSnippets: string[]`（默认 []，持久化字段因此由 14 个变为 15 个，visibleInPanel 在通用列表设为 false 由片段专用开关列表渲染，存文件名数组），片段 CSS 文本由主进程从 userData/snippets/*.css 读取后统一注入第 4 层独立 <style id="cs-snippets">（位于基础→主题→accent 三层之后，优先级最高）';
+    if (v === 'collapseBottom') return '主题页底部「个人 CSS 片段」折叠卡默认收起（点击展开/收起）+ 片段文件名开关行 +「打开片段文件夹 / 刷新列表」按钮；' + store;
+    if (v === 'alwaysOpen') return '主题页底部平铺显示所有片段的开关列表（不折叠）+ 每行开关 + 顶部刷新/打开文件夹按钮；' + store;
+    return '主题页底部只显示一行「CSS 代码片段（已启用 N 个）」和「管理 CSS 片段 →」按钮，点击进入片段管理子视图展示列表；' + store;
+  }
+
+  function renderFinalText() {
+    var ta = document.getElementById('finalText');
+    // 保存当前分隔线以下的手打补充（若用户手动改过）
+    var curVal = ta.value;
+    var dIdx = curVal.indexOf(NOTE_DIVIDER);
+    if (dIdx >= 0 && ta.dataset.lastAuto !== curVal) {
+      customNoteTail = curVal.slice(dIdx + NOTE_DIVIDER.length);
+    } else if (ta.dataset.lastAuto !== curVal) {
+      // 用户直接在文本中改了其它地方：若包含分隔线已处理，否则以当前 customNoteTail 保留
+    }
+
+    var poolIds = state.themePool.filter(function (id) { return id !== 'builtin-claude'; });
+    var poolNames = ['Claude 暖纸 builtin-claude（默认必选）'].concat(poolIds.map(function (id) { return POOL_THEMES[id].name + ' ' + id; })).join(' + ');
+
+    var body =
+      'F-60 主题切换与外观自定义 定稿组合：\n' +
+      '0. 首批内置主题池（勾选打包） = ' + poolNames + '（候选未勾选的不打包：' +
+        Object.keys(POOL_THEMES).filter(function (id) { return poolIds.indexOf(id) === -1 && id !== 'builtin-claude'; }).map(function (id) { return POOL_THEMES[id].name; }).join('、') + '；可在主题池注册表 themes 目录下每套独立 ThemePack 注册）。\n' +
+      '1. 主设置面板摆法 = ' + state.layout + '（实现参数：' + layoutParam(state.layout) + '）。\n' +
+      '2. 顶栏快捷入口联动 = ' + state.topEntry + '（实现参数：' + topEntryParam(state.topEntry) + '）。\n' +
+      '3. 主题选择控件样式 = ' + state.picker + '（实现参数：' + pickerParam(state.picker) + '）。\n' +
+      '4. 明暗模式控件 = ' + state.baseModeUi + '（实现参数：' + bmUiParam(state.baseModeUi) + '）。\n' +
+      '5. 强调色色盘摆法 = ' + state.accentUi + '（实现参数：' + accentParam(state.accentUi) + '）。\n' +
+      '6. 外部主题首批范围 = ' + state.externalScope + '（实现参数：' + extParam(state.externalScope) + '）。\n' +
+      '7. CSS 代码片段摆法 = ' + state.snippetsUi + '（实现参数：' + snipParam(state.snippetsUi) + '）。\n' +
+      '固定边界规则（已含在上述参数，单独强调供验收）：ThemeEngine 固定 <style> 顺序为 cs-theme-base（第1层兜底）→ cs-theme-tokens（第2层主题包/外部 CSS）→ cs-theme-overrides（第3层 accent）→ 新增第4层 cs-snippets（个人片段最后盖）；所有持久化字段走 settingsSchema 单源校验与 vault-state.json 持久化；切主题/色盘继续不派发 CM6 事务、不动光标与撤销栈；不做联网社区主题商店。';
+
+    var full = body + NOTE_DIVIDER + customNoteTail;
+    ta.value = full;
+    ta.dataset.lastAuto = full;
+  }
+
+  function renderAll() {
+    renderAppSkin();
+    renderPoolList();
+    renderOverlay();
+    syncControls();
+    renderPreviewNote();
+    renderFinalText();
+  }
+
+  // ---------- 非阻塞 toast ----------
+  var toastTimer = null;
+  function showToast(msg) {
+    var t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2800);
+  }
+
+  // ---------- 事件委托（按钮统一改 state 后 renderAll） ----------
+  document.getElementById('ctrlRoot').addEventListener('click', function (e) {
+    var card = e.target.closest('.opt-card[data-group-key]');
+    if (card) {
+      var g = card.getAttribute('data-group-key');
+      var v = card.getAttribute('data-val');
+      state[g] = v;
+      // 切换布局时做友好的视角归位，让用户立即看到所选布局的效果
+      if (g === 'layout') {
+        state.viewMode = 'panel';
+        state.settingsCat = state.layout === 'A' ? 'theme' : 'appear';
+        curSettingsPage = 'main';
+      }
+      if (g === 'snippetsUi') state.snippetOpen = true;
+      renderAll();
+      return;
+    }
+
+    var poolCb = e.target.closest('.pool-cb');
+    if (poolCb) {
+      var pid = poolCb.getAttribute('data-pool-id');
+      if (pid === 'builtin-claude') return;
+      var idx = state.themePool.indexOf(pid);
+      if (idx === -1) state.themePool.push(pid);
+      else state.themePool.splice(idx, 1);
+      renderAll();
+      return;
+    }
+
+    var tryBtn = e.target.closest('[data-try-theme]');
+    if (tryBtn) {
+      state.activeThemeId = tryBtn.getAttribute('data-try-theme');
+      state.accentColor = null; // 试穿整套主题时先看它原生配色
+      state.baseMode = 'light';
+      renderAll();
+      showToast('已「试穿」' + getThemeDisplayName(state.activeThemeId) + '（勾选框决定是否打包进正式版）');
+      return;
+    }
+
+    var simBtn = e.target.closest('.sim-chip[data-sim]');
+    if (simBtn) {
+      handleSim(simBtn.getAttribute('data-sim'));
+    }
+  });
+
+  document.getElementById('themePoolList').addEventListener('change', function (e) {
+    var cb = e.target.closest('.pool-cb');
+    if (!cb) return;
+    var pid = cb.getAttribute('data-pool-id');
+    if (pid === 'builtin-claude') return;
+    var idx = state.themePool.indexOf(pid);
+    if (cb.checked && idx === -1) state.themePool.push(pid);
+    else if (!cb.checked && idx !== -1) state.themePool.splice(idx, 1);
+    renderAll();
+  });
+
+  document.getElementById('themePoolList').addEventListener('click', function (e) {
+    var tryB = e.target.closest('[data-try-theme]');
+    if (tryB) {
+      state.activeThemeId = tryB.getAttribute('data-try-theme');
+      state.accentColor = null;
+      state.baseMode = 'light';
+      renderAll();
+      showToast('已试穿「' + getThemeDisplayName(state.activeThemeId) + '」');
+      return;
+    }
+    // 点击 pool-item 区域（非按钮）也能切换勾选，但 input 本身由 change 处理
+    if (e.target.tagName !== 'INPUT') {
+      var item = e.target.closest('.pool-item');
+      if (item) {
+        var cb = item.querySelector('.pool-cb');
+        if (cb && !cb.disabled) {
+          cb.checked = !cb.checked;
+          var pid = cb.getAttribute('data-pool-id');
+          var idx = state.themePool.indexOf(pid);
+          if (cb.checked && idx === -1) state.themePool.push(pid);
+          else if (!cb.checked && idx !== -1) state.themePool.splice(idx, 1);
+          renderAll();
+        }
+      }
+    }
+  });
+
+  function handleSim(kind) {
+    if (kind === 'sysDark') {
+      state.simSystemMode = state.simSystemMode === 'dark' ? 'light' : 'dark';
+      renderAll();
+      showToast('已把「模拟操作系统」切成 ' + (state.simSystemMode === 'dark' ? '深色' : '浅色') + (state.baseMode === 'system' ? '；因为你选了「跟随系统」，软件窗口已自动跟随换肤！' : '；当前软件设为固定' + (state.baseMode === 'dark' ? '深' : '浅') + '色，所以未受影响（可选「跟随系统」体验自动跟随）'));
+      return;
+    }
+    if (kind === 'longName') {
+      state.simLong = !state.simLong;
+      renderAll();
+      showToast(state.simLong ? '已开启超长主题名测试：观察下拉、卡片和侧栏标题是否省略号截断不撑破' : '已恢复普通主题名');
+      return;
+    }
+    if (kind === 'emptySnip') {
+      state.simEmpty = !state.simEmpty;
+      renderAll();
+      showToast(state.simEmpty ? '已模拟「空文件夹」空态：外部主题与片段列表清空（片段折叠卡内可展开看空态文案）' : '已恢复默认演示片段');
+      return;
+    }
+    if (kind === 'importExt') {
+      if (state.externalScope === 'noneBuiltinOnly') {
+        showToast('当前维度 6 选了「外部主题留到下一批」，先改维度 6 为「本地外部 .css 主题」即可体验导入');
+        return;
+      }
+      state.extLoaded['ext-nordic'] = true;
+      state.activeThemeId = 'ext-nordic';
+      state.accentColor = null;
+      renderAll();
+      showToast('已模拟导入外部主题「Nordic 极光蓝」并换上（仅内存演示，未写磁盘）');
+      return;
+    }
+    if (kind === 'importBroken') {
+      if (state.externalScope === 'noneBuiltinOnly') {
+        showToast('当前维度 6 关闭了外部主题，先改维度 6 为本地外部 .css 主题再测残缺主题兜底');
+        return;
+      }
+      state.extLoaded['ext-broken'] = true;
+      state.activeThemeId = 'ext-broken';
+      state.accentColor = null;
+      renderAll();
+      showToast('已导入只写了 4 个颜色变量的「残缺外部主题」：观察界面只有编辑器底色/强调色变了，其余全部自动用第 1 层保底色兜底、完全没坏！');
+    }
+  }
+
+  // 预览区（含覆盖层/浮层/子弹窗/模拟窗口按钮）统一事件委托
+  appEl.addEventListener('click', function (e) {
+    var taskBtn = e.target.closest('.task-box');
+    if (taskBtn) {
+      taskBtn.classList.toggle('checked');
+      taskBtn.textContent = taskBtn.classList.contains('checked') ? '✓' : '';
+      showToast('预览演示：点击任务复选框切换勾选（真实软件会自动改写磁盘 Markdown 并保存）');
+      return;
+    }
+    if (e.target.closest('#fakeCopyCode')) {
+      showToast('预览演示：真实软件此处调用主进程剪贴板写入纯代码文本（本预览不碰剪贴板）');
+      return;
+    }
+
+    var catEl = e.target.closest('[data-cat]');
+    if (catEl) {
+      state.settingsCat = catEl.getAttribute('data-cat');
+      curSettingsPage = 'main';
+      renderAll();
+      return;
+    }
+
+    var bmBtn = e.target.closest('[data-bm]');
+    if (bmBtn) {
+      state.baseMode = bmBtn.getAttribute('data-bm');
+      renderAll();
+      return;
+    }
+
+    var acBtn = e.target.closest('[data-accent]');
+    if (acBtn) {
+      var val = acBtn.getAttribute('data-accent');
+      state.accentColor = val === 'null' ? null : val;
+      renderAll();
+      return;
+    }
+
+    var tp = e.target.closest('[data-theme-pick]');
+    if (tp) {
+      state.activeThemeId = tp.getAttribute('data-theme-pick');
+      state.accentColor = null; // 换主题默认露出新主题自带 accent，用户可再点色盘覆盖
+      renderAll();
+      return;
+    }
+
+    var sn = e.target.closest('[data-snip-key]');
+    if (sn) {
+      var k = sn.getAttribute('data-snip-key');
+      state.snippetsEnabled[k] = !state.snippetsEnabled[k];
+      renderAll();
+      return;
+    }
+
+    var ut = e.target.closest('[data-use-theme]');
+    if (ut) {
+      state.activeThemeId = ut.getAttribute('data-use-theme');
+      renderAll();
+      return;
+    }
+    var rm = e.target.closest('[data-remove-ext]');
+    if (rm) {
+      var rid = rm.getAttribute('data-remove-ext');
+      delete state.extLoaded[rid];
+      if (state.activeThemeId === rid) {
+        state.activeThemeId = 'builtin-claude';
+        state.accentColor = null;
+        showToast('你移除的正是当前正在使用的外部主题：已自动安全回退到默认 Claude 暖纸（保护规则演示生效）');
+      } else {
+        showToast('已移除外部主题（仅内存演示，未动真实磁盘文件）');
+      }
+      renderAll();
+      return;
+    }
+
+    var actEl = e.target.closest('[data-action]');
+    if (actEl) {
+      var act = actEl.getAttribute('data-action');
+      if (act === 'open-manage') { state.modalOpen = true; renderAll(); }
+      else if (act === 'close-manage') { state.modalOpen = false; renderAll(); }
+      else if (act === 'close-to-canvas') { state.viewMode = 'canvas'; renderAll(); showToast('已收起设置面板，现在看到的是完整窗口换肤效果；可点上方「设置界面形态」切回'); }
+      else if (act === 'open-full-panel') {
+        state.viewMode = 'panel';
+        if (state.layout === 'A') state.settingsCat = 'theme';
+        renderAll();
+      } else if (act === 'toggle-snip-fold') { state.snippetOpen = !state.snippetOpen; renderAll(); }
+      else if (act === 'toggle-sys-mode') { state.baseMode = state.baseMode === 'system' ? (state.simSystemMode === 'dark' ? 'dark' : 'light') : 'system'; renderAll(); }
+      else if (act === 'goto-snippets-page') { curSettingsPage = 'snippetsSub'; renderAll(); }
+      else if (act === 'back-to-theme-main') { curSettingsPage = 'main'; renderAll(); }
+      else if (act === 'sim-import-nordic') {
+        state.extLoaded['ext-nordic'] = true;
+        state.activeThemeId = 'ext-nordic';
+        state.accentColor = null;
+        renderAll();
+        showToast('已模拟导入并启用外部主题 Nordic 极光蓝（真实软件此处会弹文件选择框并把 .css 复制到主题目录）');
+      } else if (act === 'toast-open-folder') {
+        var f = actEl.getAttribute('data-folder');
+        showToast('真实软件此处将调用主进程 shell.openPath 打开 ' + (f === 'themes' ? 'userData/themes' : 'userData/snippets') + ' 文件夹（本预览不打开系统窗口）');
+      } else if (act === 'toast-refresh') {
+        showToast('真实软件此处重新扫描目录下 .css 文件并刷新片段列表（预览演示列表已是最新）');
+      } else if (act === 'toast-reset') {
+        showToast('真实软件此处调用 resetSettingsAction 恢复默认（本预览请点右侧控制面板的「恢复推荐默认组合」）');
+      } else if (act === 'noop-switch') {
+        showToast('这是原有设置项的占位演示，本预览主要体验主题区控件');
+      } else if (act === 'preview-temp-palette') {
+        // 临时看浮层：临时改 topEntry 为 paletteSeparate 并提示未改 state? 为方便直接切并提示
+        state.topEntry = 'paletteSeparate';
+        renderAll();
+        showToast('已为你切到「顶栏独立调色盘按钮」看看浮层效果（右侧维度 2 选中态已同步）');
+      }
+      return;
+    }
+
+    // 顶栏真实按钮交互（在预览中直接可点）
+    if (e.target.closest('#pvTopSunBtn')) {
+      if (state.baseMode === 'system') state.baseMode = state.simSystemMode === 'dark' ? 'light' : 'dark';
+      else state.baseMode = state.baseMode === 'dark' ? 'light' : 'dark';
+      renderAll();
+      return;
+    }
+    if (e.target.closest('#mockSubSun')) {
+      if (state.baseMode === 'system') state.baseMode = state.simSystemMode === 'dark' ? 'light' : 'dark';
+      else state.baseMode = state.baseMode === 'dark' ? 'light' : 'dark';
+      renderAll();
+      return;
+    }
+    if (e.target.closest('#pvTopComboArrow') || e.target.closest('#pvTopPaletteBtn')) {
+      if (state.viewMode === 'quick') state.viewMode = 'panel';
+      else state.viewMode = 'quick';
+      renderAll();
+      return;
+    }
+  });
+
+  appEl.addEventListener('change', function (e) {
+    if (e.target.matches('[data-role="theme-select"]')) {
+      state.activeThemeId = e.target.value;
+      state.accentColor = null;
+      renderAll();
+      return;
+    }
+    if (e.target.matches('[data-role="bm-select"]')) {
+      state.baseMode = e.target.value;
+      renderAll();
+      return;
+    }
+    if (e.target.matches('[data-role="color-picker"]')) {
+      state.accentColor = e.target.value;
+      renderAll();
+      return;
+    }
+  });
+
+  appEl.addEventListener('input', function (e) {
+    if (e.target.matches('[data-role="hex-input"]')) {
+      var v = e.target.value.trim();
+      if (v === '') { state.accentColor = null; renderAll(); return; }
+      if (/^#[0-9a-fA-F]{6}$/.test(v)) { state.accentColor = v; renderAll(); }
+    }
+  });
+
+  // 视角分段栏
+  document.getElementById('viewModeBar').addEventListener('click', function (e) {
+    var b = e.target.closest('.seg-btn[data-view]');
+    if (!b) return;
+    state.viewMode = b.getAttribute('data-view');
+    if (state.viewMode === 'panel') {
+      if (state.layout === 'A') state.settingsCat = 'theme';
+      else if (state.layout === 'B') state.settingsCat = 'appear';
+    }
+    renderAll();
+  });
+
+  // 顶部/底部辅助按钮
+  document.getElementById('btnSimSystemTop').addEventListener('click', function () { handleSim('sysDark'); });
+  document.getElementById('btnSimSnippet').addEventListener('click', function () {
+    // 轮流开启演示片段，方便一键体验 CSS 片段效果
+    if (!state.snippetsEnabled.loose) state.snippetsEnabled.loose = true;
+    else if (!state.snippetsEnabled.accentH1) state.snippetsEnabled.accentH1 = true;
+    else if (!state.snippetsEnabled.softQuote) state.snippetsEnabled.softQuote = true;
+    else state.snippetsEnabled = { loose: false, accentH1: false, softQuote: false };
+    renderAll();
+    var onList = Object.keys(state.snippetsEnabled).filter(function (k) { return state.snippetsEnabled[k]; }).length;
+    showToast('已切换预览 CSS 片段开关（当前启用 ' + onList + '/3 段）：观察左侧编辑器行距、标题色或引用块实时变化');
+  });
+  document.getElementById('cbAnno').addEventListener('change', function (e) {
+    state.showAnno = e.target.checked;
+    renderAll();
+  });
+
+  function resetRecommended() {
+    var keepNote = customNoteTail;
+    state = makeDefaultState();
+    state.viewMode = 'panel';
+    customNoteTail = keepNote;
+    curSettingsPage = 'main';
+    renderAll();
+    showToast('已恢复推荐默认组合（你的「补充想法」已保留未清）');
+  }
+  document.getElementById('btnResetTop').addEventListener('click', resetRecommended);
+  document.getElementById('btnResetBottom').addEventListener('click', resetRecommended);
+
+  function selectAllText() {
+    var ta = document.getElementById('finalText');
+    ta.focus();
+    ta.select();
+    showToast('已全选下方定稿文本，按 Ctrl+C 即可复制');
+  }
+  document.getElementById('btnSelectAll').addEventListener('click', selectAllText);
+  document.getElementById('btnSelectAll2').addEventListener('click', selectAllText);
+
+  // 一键复制：现代 clipboard API -> 降级 execCommand -> 全选提示手动 Ctrl+C（绝不静默失败）
+  async function copyFinalText() {
+    renderFinalText(); // 确保用最新状态拼好并保留尾部补充
+    var ta = document.getElementById('finalText');
+    var text = ta.value;
+    var ok = false;
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      try { await navigator.clipboard.writeText(text); ok = true; } catch (err) { ok = false; }
+    }
+    if (!ok) {
+      try {
+        ta.focus();
+        ta.select();
+        ok = document.execCommand('copy');
+      } catch (err2) { ok = false; }
+    }
+    if (ok) {
+      showToast('已复制定稿组合！直接粘贴发给我就行（可在文本框末尾接着写补充想法）');
+    } else {
+      ta.focus();
+      ta.select();
+      showToast('浏览器限制了自动剪贴板权限：已为你全选文本，请按 Ctrl+C 复制');
+    }
+  }
+  document.getElementById('btnCopyFinal').addEventListener('click', copyFinalText);
+  document.getElementById('btnQuickCopyTop').addEventListener('click', copyFinalText);
+
+  // 键盘仅处理非输入态的 Esc 收起子弹窗；输入框/textarea 内打字绝不劫持
+  document.addEventListener('keydown', function (e) {
+    var tag = e.target && e.target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (e.key === 'Escape' && state.modalOpen) {
+      e.preventDefault();
+      state.modalOpen = false;
+      renderAll();
+    }
+  });
+
+  buildControlCards();
+  renderAll();
+})();
+</script>
+</body>
+</html>

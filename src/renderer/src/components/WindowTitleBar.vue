@@ -9,6 +9,7 @@ import { toggleSidebarCollapsedAction, vaultState } from '../core/stores/vaultSt
 // 结构：左侧 Logo+Cloudsidian → 标签列表（可横向收缩滚动） → 弹性拖拽空白区 →（副栏隐藏时的模式胶囊） → 样式 1 三窗口按钮
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { TabDragEngine } from '../tabDragEngine'
+import ThemeComboButton from './ThemeComboButton.vue'
 
 const tabsListRef = ref<HTMLDivElement | null>(null)
 const isMaximized = ref<boolean>(false)
@@ -57,10 +58,6 @@ watch(
     el?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }
 )
-
-function toggleColorModeFromBar(): void {
-  void updateSettingAction({ baseMode: settingsState.baseMode === 'light' ? 'dark' : 'light' })
-}
 
 function toggleLivePreviewFromBar(): void {
   void updateSettingAction({ livePreviewEnabled: !settingsState.livePreviewEnabled })
@@ -225,50 +222,7 @@ onBeforeUnmount(() => {
         >{{ settingsState.livePreviewEnabled ? '实时预览' : '源码模式' }}
       </button>
 
-      <button
-        class="theme-mode-btn"
-        type="button"
-        :title="
-          settingsState.baseMode === 'light'
-            ? '当前为 Claude 暖纸浅色，点击切换为暖墨深色（框架占位）'
-            : '当前为暖墨深色占位，点击切回 Claude 暖纸浅色'
-        "
-        :aria-label="settingsState.baseMode === 'light' ? '切换为暖墨深色' : '切换为暖纸浅色'"
-        data-action="toggle-color-mode-bar"
-        @click="toggleColorModeFromBar"
-      >
-        <svg
-          v-if="settingsState.baseMode === 'light'"
-          viewBox="0 0 24 24"
-          width="13"
-          height="13"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.8"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <circle cx="12" cy="12" r="4" />
-          <path
-            d="M12 2.5v2M12 19.5v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2.5 12h2M19.5 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"
-          />
-        </svg>
-        <svg
-          v-else
-          viewBox="0 0 24 24"
-          width="13"
-          height="13"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.8"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z" />
-        </svg>
-      </button>
+      <ThemeComboButton action-key="toggle-color-mode-bar" />
     </div>
 
     <!-- 右侧自绘窗口三按钮（样式 1：经典直角贴边，关闭悬停红） -->
@@ -539,30 +493,6 @@ onBeforeUnmount(() => {
 
 .mode-btn.active .mode-dot {
   background-color: var(--mode-btn-active-dot);
-}
-
-.theme-mode-btn {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 1px solid var(--theme-btn-border);
-  border-radius: 50%;
-  background-color: var(--theme-btn-bg);
-  color: var(--theme-btn-fg);
-  cursor: pointer;
-  transition:
-    background-color 0.12s ease,
-    color 0.12s ease,
-    border-color 0.12s ease;
-}
-.theme-mode-btn:hover {
-  background-color: var(--theme-btn-hover-bg);
-  color: var(--theme-btn-hover-fg);
-  border-color: var(--accent-border);
 }
 
 /* 经典直角贴边窗口按钮 */

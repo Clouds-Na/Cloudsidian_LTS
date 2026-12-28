@@ -4,14 +4,22 @@ import {
   updateSettingAction,
   settingsState
 } from '../core/stores/settingsStore'
-import { closeSettings, uiState } from '../core/stores/uiStore'
+import {
+  appearanceUiState,
+  closeManageThemes,
+  closeSettings,
+  settingsNavState,
+  uiState
+} from '../core/stores/uiStore'
+import type { SettingsCategoryId } from '../core/stores/uiStore'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { buildSelectPatch, getVisibleSettingsSchema } from '../../../shared/settingsSchema'
-import type { SettingsGroupId } from '../../../shared/settingsSchema'
+import { buildSelectPatch, getListSettingsSchema } from '../../../shared/settingsSchema'
 import type { AppSettings } from '../../../shared/settings'
+import ThemeAppearanceSection from './ThemeAppearanceSection.vue'
+import AppearanceManageModal from './AppearanceManageModal.vue'
 
-type CategoryId = SettingsGroupId
-type SettingItem = ReturnType<typeof getVisibleSettingsSchema>[number]
+type CategoryId = SettingsCategoryId
+type SettingItem = ReturnType<typeof getListSettingsSchema>[number]
 
 const categories: Array<{ id: CategoryId; title: string }> = [
   { id: 'editor', title: '编辑器' },
@@ -19,8 +27,8 @@ const categories: Array<{ id: CategoryId; title: string }> = [
   { id: 'vault', title: '文件与仓库' }
 ]
 
-// 由声明式 Schema 直接生成可见项（visibleInPanel:false 的内部占位字段不会出现在面板）
-const items: SettingItem[] = getVisibleSettingsSchema()
+// 通用 v-for 列表项（排除由顶部主题区块渲染的 baseMode 明暗胶囊；appear 组 3 行 + editor 5 + vault 3 = 11 行）
+const items: SettingItem[] = getListSettingsSchema()
 
 const activeCategory = ref<CategoryId>('editor')
 const closeBtnRef = ref<HTMLButtonElement | null>(null)
@@ -70,17 +78,39 @@ function onWindowKeydownCapture(e: KeyboardEvent): void {
   if (e.key === 'Escape') {
     e.preventDefault()
     e.stopPropagation()
+    // Esc 分层：先只关闭上层「已安装主题管理」子弹窗，再按一次才关设置弹窗
+    if (appearanceUiState.manageThemesOpen) {
+      closeManageThemes()
+      return
+    }
     closeSettings()
   }
+}
+
+function applyRequestedCategory(): void {
+  const req = settingsNavState.requestedCategory
+  if (req === 'editor' || req === 'appear' || req === 'vault') {
+    activeCategory.value = req
+  }
+  settingsNavState.requestedCategory = ''
 }
 
 watch(
   () => uiState.settingsOpen,
   (open, _old, onCleanup) => {
     if (!open) return
+    applyRequestedCategory()
     window.addEventListener('keydown', onWindowKeydownCapture, true)
     onCleanup(() => window.removeEventListener('keydown', onWindowKeydownCapture, true))
     nextTick(() => closeBtnRef.value?.focus())
+  }
+)
+
+// 设置弹窗已打开时，外部再次请求直达某分类（例如浮层「打开完整主题设置 →」）
+watch(
+  () => settingsNavState.requestedCategory,
+  (req) => {
+    if (uiState.settingsOpen && req) applyRequestedCategory()
   }
 )
 
@@ -133,6 +163,7 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="settings-body">
+          <ThemeAppearanceSection v-if="activeCategory === 'appear'" />
           <div v-for="item in visibleItems" :key="item.key" class="s-opt-row">
             <div class="s-opt-text">
               <div class="s-opt-name">{{ item.name }}</div>
@@ -180,6 +211,7 @@ onBeforeUnmount(() => {
         </div>
       </section>
     </div>
+    <AppearanceManageModal />
   </div>
 </template>
 

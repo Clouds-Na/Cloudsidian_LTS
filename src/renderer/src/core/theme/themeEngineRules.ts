@@ -1,16 +1,21 @@
-// 主题引擎纯规则（F-80-1）：零 DOM 依赖，可在 Node 直接单测
-import type { BaseMode } from '../../../../shared/settings'
-import type { ThemeApplyParams, ThemePack } from './themeTypes'
+// 主题引擎纯规则：零 DOM 依赖，可在 Node 直接单测
+import { normalizeEnabledSnippetsFromRaw } from '../../../../shared/appearance'
+import type { ResolvedThemeParams, ThemeApplyParams, ThemePack } from './themeTypes'
 
 export const DEFAULT_THEME_ID = 'builtin-claude'
 export const THEME_STYLE_SELECTOR = ':root[data-theme]'
 
-/** 解析最终应用参数：未知 themeId 回落内置 Claude，非法 baseMode 回落 light，非法 accentColor 回落 null */
+/**
+ * 解析最终应用参数：未知 themeId 回落内置 Claude，非法 baseMode 回落 light；
+ * baseMode === 'system' 时按传入的 systemMode（来自系统 prefers-color-scheme）解析成确定的 light/dark。
+ */
 export function resolveEffectiveTheme(
   raw: Partial<ThemeApplyParams>,
-  getPack: (id: string) => ThemePack | undefined
-): ThemeApplyParams {
-  const baseMode: BaseMode = raw.baseMode === 'dark' ? 'dark' : 'light'
+  getPack: (id: string) => ThemePack | undefined,
+  systemMode: 'light' | 'dark' = 'light'
+): ResolvedThemeParams {
+  const baseMode: 'light' | 'dark' =
+    raw.baseMode === 'system' ? systemMode : raw.baseMode === 'dark' ? 'dark' : 'light'
   const requestedId =
     typeof raw.themeId === 'string' && raw.themeId.length > 0 ? raw.themeId : DEFAULT_THEME_ID
   const pack = getPack(requestedId)
@@ -19,7 +24,8 @@ export function resolveEffectiveTheme(
     typeof raw.accentColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(raw.accentColor)
       ? raw.accentColor
       : null
-  return { baseMode, themeId, accentColor }
+  const enabledSnippets = normalizeEnabledSnippetsFromRaw(raw.enabledSnippets)
+  return { baseMode, themeId, accentColor, enabledSnippets }
 }
 
 /** 把 token 字典序列化为 CSS 规则（固定选择器保证与静态 :root[data-theme=...] 同特异性且靠后胜出） */
@@ -34,6 +40,17 @@ export function serializeTokensToCss(
   }
   if (lines.length === 0) return ''
   return `${selector} {\n${lines.join('\n')}\n}`
+}
+
+/**
+ * 外部 CSS 根变量选择器规范化（F-60 预检排雷）：
+ * 第 1 层保底色票用 `:root[data-theme]`（特异性 0-2-0），外部裸 `:root` 特异性 0-1-0 会被压住。
+ * 把裸 `:root` 或 `:root[...]` 统一提升为 `:root[data-theme]`，同特异性且位于第 2 层 activeTokens 之后靠后胜出。
+ * 注意：不能用 \b:root（冒号是非单词字符，字符串开头或空格后 \b 不成立），必须用负向后顾 (?<![\w-])。
+ */
+export function normalizeExternalCssVars(cssText: string): string {
+  if (typeof cssText !== 'string' || cssText.length === 0) return ''
+  return cssText.replace(/(?<![\w-]):root(?:\s*\[[^\]]*\])?(?=\s*\{)/g, THEME_STYLE_SELECTOR)
 }
 
 export function hexToRgb(hex: string): { r: number; g: number; b: number } {
@@ -78,7 +95,7 @@ export function contrastRatio(hexA: string, hexB: string): number {
 /** 从色盘单个 hex 推导整套 accent 变量（前景色自动保证与基底画布对比度 >= 4.5） */
 export function deriveAccentTokens(
   accentColor: string | null,
-  baseMode: BaseMode
+  baseMode: 'light' | 'dark'
 ): Record<string, string> {
   if (!accentColor || !/^#[0-9a-fA-F]{6}$/.test(accentColor)) return {}
   const { r, g, b } = hexToRgb(accentColor)

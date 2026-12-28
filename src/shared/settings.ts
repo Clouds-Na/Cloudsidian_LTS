@@ -5,10 +5,10 @@ export type DefaultExpandMode = 'level1' | 'level2' | 'all' | 'none'
 export type QuoteRevealMode = 'block' | 'line'
 /** 搜索分组标题点击行为（F-56）：collapse 只展开/收起；expandAndJump 展开跳第一处·收起不跳；openOnly 仅打开不改折叠 */
 export type SearchGroupClickBehavior = 'collapse' | 'expandAndJump' | 'openOnly'
-/** 基础明暗基调（F-80-1 由 colorMode 迁移为 baseMode）：light 浅色基底（默认），dark 深色基底；'system' 留待 F-60 扩展 */
-export type BaseMode = 'light' | 'dark'
+/** 基础明暗基调（F-80-1 由 colorMode 迁移为 baseMode；F-60 扩展 system 跟随系统）：light 浅色 / dark 深色 / system 跟随系统 */
+export type BaseMode = 'light' | 'dark' | 'system'
 
-/** 持久化设置字段（当前共 14 个存储字段：12 个面板可见设置项 + themeId / accentColor 两个面板暂隐藏占位字段；默认值与校验由 settingsSchema.ts 统一驱动） */
+/** 持久化设置字段（自 F-60 起共 15 个存储字段：12 个面板可见设置大项 + themeId / accentColor / enabledSnippets 三个由主题专用区块渲染的持久化字段；默认值与校验由 settingsSchema.ts 统一驱动） */
 export interface AppSettings {
   /** 实时预览（Live Preview）开关；false 为源码模式，与副栏模式按钮同步 */
   livePreviewEnabled: boolean
@@ -32,12 +32,14 @@ export interface AppSettings {
   quoteRevealMode: QuoteRevealMode
   /** 全局搜索分组标题整行点击行为（F-56，默认 'collapse' 只展开/收起） */
   searchGroupClickBehavior: SearchGroupClickBehavior
-  /** 基础明暗基调（F-80-1）：默认 'light'，'dark' 为深色基底；替代旧 colorMode 字段 */
+  /** 基础明暗基调：'light' 默认浅色 / 'dark' 深色 / 'system' 跟随系统（替代旧 colorMode 字段） */
   baseMode: BaseMode
-  /** 主题包 ID（F-80-1 占位持久化，面板暂隐藏 visibleInPanel:false）：默认 'builtin-claude' */
+  /** 当前主题包 ID（内置 4 套或 'ext:文件名.css'；visibleInPanel:false 由主题专用下拉渲染） */
   themeId: string
-  /** 主题点缀色覆盖（F-80-1 占位持久化，面板暂隐藏）：null 表示用主题默认色，否则 #RRGGBB */
+  /** 主题点缀色覆盖：null 表示用主题自带色，否则 #RRGGBB（visibleInPanel:false 由色盘渲染） */
   accentColor: string | null
+  /** 已启用的个人 CSS 片段文件名数组（F-60 第 15 个持久化字段，visibleInPanel:false 由片段开关列表渲染） */
+  enabledSnippets: string[]
 }
 
 export const AUTOSAVE_DELAY_CHOICES_MS = [500, 1000, 2000, 3000] as const
@@ -48,4 +50,4 @@ export const QUOTE_REVEAL_MODES = ['line', 'block'] as const
 
 export const SEARCH_GROUP_CLICK_BEHAVIORS = ['collapse', 'expandAndJump', 'openOnly'] as const
 
-export const BASE_MODES = ['light', 'dark'] as const
+export const BASE_MODES = ['light', 'dark', 'system'] as const

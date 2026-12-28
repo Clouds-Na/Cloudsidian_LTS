@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { disposeExternalFileSync, initExternalFileSync } from './core/flows/externalSyncFlow'
 import { closeTabAction, cycleTabAction, loadWorkspace } from './core/flows/tabFlow'
+import { initAppearanceAssetsFlow } from './core/flows/appearanceFlow'
 import { openGlobalSearchShortcutAction } from './core/stores/searchStore'
 import { settingsState } from './core/stores/settingsStore'
 import { saveActiveNote, tabsState } from './core/stores/tabsStore'
@@ -77,7 +78,7 @@ function onCaptureKeydown(e: KeyboardEvent): void {
 
 onMounted(() => {
   initExternalFileSync()
-  void loadWorkspace()
+  void loadWorkspace().then(() => initAppearanceAssetsFlow())
   window.addEventListener('keydown', onGlobalKeydown)
   window.addEventListener('keydown', onCaptureKeydown, true)
 })
@@ -223,7 +224,7 @@ const saveStatusText = computed<string>(() => {
         <span v-if="tabsState.activeFilePath" class="status-chars"
           >{{ tabsState.draft.length }} 字</span
         >
-        <span class="status-version">Cloudsidian v4.0.0</span>
+        <span class="status-version">Cloudsidian v4.1.0</span>
         <button
           class="settings-gear-btn"
           type="button"

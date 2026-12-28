@@ -5,6 +5,7 @@ import icon from '../../resources/icon.png?asset'
 import { registerVaultIpc } from './ipc/vault.ipc'
 import { registerNoteIpc } from './ipc/note.ipc'
 import { registerWindowIpc, attachWindowMaximizePush } from './ipc/window.ipc'
+import { registerAppearanceIpc } from './ipc/appearance.ipc'
 import { startVaultWatchForWindow, stopVaultWatchForApp } from './ipc/watch.ipc'
 import { restoreLastVault } from './services/vaultService'
 import { readAppState, updateAppState } from './fs/vaultFs'
@@ -179,6 +180,7 @@ app.whenReady().then(async () => {
   registerVaultIpc(userDataDir)
   registerNoteIpc()
   registerWindowIpc()
+  registerAppearanceIpc(userDataDir)
   await restoreLastVault(userDataDir)
 
   await createWindow(userDataDir)

@@ -2,6 +2,8 @@ import { contextBridge, ipcRenderer } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 import { NOTE_IPC, VAULT_IPC, VAULT_WATCH_CHANNEL } from '../shared/vault'
 import { WINDOW_IPC } from '../shared/window'
+import { APPEARANCE_IPC } from '../shared/appearance'
+import type { AppearanceFolderKind } from '../shared/appearance'
 import type { AppSettings } from '../shared/settings'
 import type { SearchInVaultResult } from '../shared/search'
 import type {
@@ -28,6 +30,12 @@ const api: VaultApi = {
     ipcRenderer.invoke(VAULT_IPC.saveSidebarCollapsed, collapsed),
   saveSettings: (patch: Partial<AppSettings>): Promise<AppSettings> =>
     ipcRenderer.invoke(VAULT_IPC.saveSettings, patch),
+  getAppearanceAssets: () => ipcRenderer.invoke(APPEARANCE_IPC.getAssets),
+  importExternalTheme: () => ipcRenderer.invoke(APPEARANCE_IPC.importTheme),
+  removeExternalTheme: (fileName: string) =>
+    ipcRenderer.invoke(APPEARANCE_IPC.removeTheme, fileName),
+  openAppearanceFolder: (kind: AppearanceFolderKind) =>
+    ipcRenderer.invoke(APPEARANCE_IPC.openFolder, kind),
   onVaultExternalEvent: (callback: (event: ExternalVaultEvent) => void): (() => void) => {
     const listener = (_event: unknown, data: ExternalVaultEvent): void => {
       callback(data)
